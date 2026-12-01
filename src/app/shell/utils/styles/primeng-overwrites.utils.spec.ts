@@ -26,6 +26,7 @@ describe('primeNg overwrites utils', () => {
     const warning = jest.spyOn(console, 'warn').mockImplementation()
     const triggerElement = document.createElement('i')
     triggerElement.dataset['styleId'] = 'product|app'
+    document.body.appendChild(triggerElement)
     globalThis.onecxTriggerElement = triggerElement
     const primeNg = dynamicDocument.createElementFromPrimeNg({ this: {} }, 'i')
     expect(primeNg.dataset[dataIntermediateStyleIdKey]).toBe('product|app')
@@ -33,6 +34,7 @@ describe('primeNg overwrites utils', () => {
     globalThis.onecxTriggerElement = null
     const contextElement = document.createElement('b')
     contextElement.dataset['styleId'] = 'product|app'
+    document.body.appendChild(contextElement)
     const primeNgWithContext = dynamicDocument.createElementFromPrimeNg(
       { this: { el: { nativeElement: contextElement } } },
       'b'

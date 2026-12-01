@@ -29,8 +29,7 @@ export function createShellLiveAnnouncerElement(doc: Document): HTMLElement {
   el.id = 'onecx-shell-live-announcer'
   // Unique class — never removed by an MFE's LiveAnnouncer._createLiveElement(), which only targets
   // '.cdk-live-announcer-element'.
-  el.classList.add('onecx-shell-live-announcer')
-  el.classList.add('cdk-visually-hidden')
+  el.classList.add('onecx-shell-live-announcer', 'cdk-visually-hidden')
   el.setAttribute('aria-atomic', 'true')
   el.setAttribute('aria-live', 'polite')
   if (doc.body) doc.body.appendChild(el)

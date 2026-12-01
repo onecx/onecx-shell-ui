@@ -3,7 +3,12 @@ import { TestBed } from '@angular/core/testing'
 import { Event, NavigationEnd, NavigationSkipped, NavigationSkippedCode, Router } from '@angular/router'
 import { Subject } from 'rxjs'
 
-import { NavigationFocusService, TITLE_MAX_WAIT_MS, TITLE_SETTLE_MS } from './navigation-focus.service'
+import {
+  NavigationFocusService,
+  TITLE_MAX_WAIT_MS,
+  TITLE_SETTLE_MS,
+  createShellLiveAnnouncerElement
+} from './navigation-focus.service'
 
 describe('NavigationFocusService', () => {
   let events: Subject<Event>
@@ -135,8 +140,24 @@ describe('NavigationFocusService', () => {
     expect(document.activeElement).toBe(document.getElementById(expectedId))
   })
 
-  it('handles navigations within one MFE and across MFEs, never leaving focus on the body', () => {
+  it('handles navigations within one MFE and across MFEs, never leaving focus on the body', async () => {
     interact()
+    const titles = ['App A - Workspace', 'App A Detail - Workspace', 'App B - Workspace']
+    const urls = ['/workspace/app-a/search', '/workspace/app-a/details/1', '/workspace/app-b']
+    for (let i = 0; i < urls.length; i++) {
+      menuLink.focus()
+      await setTitle(titles[i])
+      navigateTo(urls[i])
+      flushRender()
+      expect(document.activeElement).toBe(main)
+      flushTitle()
+    }
+    expect(announce).toHaveBeenCalledTimes(3)
+  })
+
+  it('stays quiet on consecutive navigations with the same title, but re-announces when it changes', async () => {
+    interact()
+    // three path changes that all settle on the same (unchanged) title
     for (const url of ['/workspace/app-a/search', '/workspace/app-a/details/1', '/workspace/app-b']) {
       menuLink.focus()
       navigateTo(url)
@@ -144,7 +165,18 @@ describe('NavigationFocusService', () => {
       expect(document.activeElement).toBe(main)
       flushTitle()
     }
-    expect(announce).toHaveBeenCalledTimes(3)
+    // same title every time -> announced once, not three times
+    expect(announce).toHaveBeenCalledTimes(1)
+
+    // a real change to a different title is announced again (A -> B)
+    menuLink.focus()
+    await setTitle('Other - Workspace')
+    navigateTo('/workspace/app-c')
+    flushRender()
+    expect(document.activeElement).toBe(main)
+    flushTitle()
+    expect(announce).toHaveBeenCalledTimes(2)
+    expect(announce).toHaveBeenLastCalledWith('Other - Workspace', 'polite')
   })
 
   it('announces the title once it is stable, after asynchronous title updates', async () => {
@@ -360,5 +392,25 @@ describe('NavigationFocusService', () => {
     navigateTo('/workspace/app-c')
     flushRender()
     expect(document.activeElement).toBe(menuLink)
+  })
+})
+
+describe('createShellLiveAnnouncerElement', () => {
+  const clobberLikeAnMfe = () => {
+    document.querySelectorAll('.cdk-live-announcer-element').forEach((el) => el.remove())
+  }
+
+  it('is connected, politely live, and survives an MFE creating its own announcer element', () => {
+    clobberLikeAnMfe()
+    document.getElementById('onecx-shell-live-announcer')?.remove()
+    const el = createShellLiveAnnouncerElement(document)
+
+    expect(el.isConnected).toBe(true)
+    expect(el.getAttribute('aria-live')).toBe('polite')
+    expect(el.getAttribute('aria-atomic')).toBe('true')
+    expect(el.classList.contains('cdk-live-announcer-element')).toBe(false)
+
+    clobberLikeAnMfe()
+    expect(el.isConnected).toBe(true)
   })
 })

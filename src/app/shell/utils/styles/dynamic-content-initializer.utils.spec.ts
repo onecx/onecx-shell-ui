@@ -1,4 +1,6 @@
 import { CONFIG_KEY, ConfigurationService, POLYFILL_SCOPE_MODE } from '@onecx/angular-integration-interface'
+import { Event as RouterEvent } from '@angular/router'
+import { Subject } from 'rxjs'
 
 import * as angularMaterial from './angular-material-overwrites.utils'
 import * as bodyOverwrites from './body-overwrites.utils'
@@ -17,6 +19,7 @@ describe('dynamicContentInitializer', () => {
     const configService = {
       getProperty
     } as unknown as ConfigurationService
+    const routerEvents = new Subject<RouterEvent>()
     const initializeSharedStyles = jest.spyOn(sharedStyles, 'ensureAngularComponentStylesContainStyleId')
     const initializeBody = jest.spyOn(bodyOverwrites, 'ensureBodyChangesIncludeStyleData')
     const initializeElement = jest.spyOn(dynamicContent, 'ensureCreateOnecxElement')
@@ -25,7 +28,7 @@ describe('dynamicContentInitializer', () => {
     const initializeMaterial = jest.spyOn(angularMaterial, 'ensureMaterialDynamicDataIncludesIntermediateStyleData')
     const initializeTrigger = jest.spyOn(triggerElement, 'initializeOnecxTriggerElementListener')
 
-    await dynamicContentInitializer(configService)
+    await dynamicContentInitializer(configService, routerEvents)
 
     expect(configService.getProperty).toHaveBeenCalledWith(CONFIG_KEY.POLYFILL_SCOPE_MODE)
     expect(initializeSharedStyles).toHaveBeenCalledTimes(1)

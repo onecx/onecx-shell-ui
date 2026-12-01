@@ -13,6 +13,7 @@ jest.mock('@onecx/angular-utils', () => {
 function setStyleTrigger(styleId: string, tagName: string): void {
   const trigger = document.createElement(tagName)
   trigger.dataset[dataStyleIdKey] = styleId
+  document.body.append(trigger)
   globalThis.onecxTriggerElement = trigger
 }
 
@@ -36,12 +37,12 @@ describe('body style data overwrites', () => {
 
     document.body.appendChild(child)
 
-    const wrapper = document.body.firstElementChild as HTMLElement
+    const wrapper = child.parentElement as HTMLElement
     expect(wrapper.dataset[dataStyleIdKey]).toBe('shell|app')
     expect(wrapper.firstElementChild).toBe(child)
     expect(child.dataset[dataStyleIdKey]).toBeUndefined()
     document.body.removeChild(child)
-    expect(document.body.firstElementChild).toBeNull()
+    expect(wrapper.isConnected).toBe(false)
     expect(wrapper.firstElementChild).toBe(child)
     expect(disconnect).toHaveBeenCalled()
   })

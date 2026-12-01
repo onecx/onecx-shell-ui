@@ -3,6 +3,7 @@ import {
   angular19Preloader,
   angular20Preloader,
   angular21Preloader,
+  angular22Preloader,
   react19Preloader,
   ensurePreloaderModuleLoaded,
   loadPreloaderModule
@@ -20,7 +21,14 @@ const registerPlugins = async () => {
 }
 
 window['onecxPreloaders'] ??= {}
-const preloaders = [angular18Preloader, angular19Preloader, angular20Preloader, angular21Preloader, react19Preloader]
+const preloaders = [
+  angular18Preloader,
+  angular19Preloader,
+  angular20Preloader,
+  angular21Preloader,
+  angular22Preloader,
+  react19Preloader
+]
 
 const bootstrapShell = async () => {
   await registerPlugins()

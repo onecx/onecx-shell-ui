@@ -413,4 +413,19 @@ describe('createShellLiveAnnouncerElement', () => {
     clobberLikeAnMfe()
     expect(el.isConnected).toBe(true)
   })
+
+  it('returns the element without appending it when document.body is not yet available', () => {
+    // A document with no <body> (e.g. built from a fragment / before the body is parsed) must not
+    // throw — the factory degrades to returning an unattached, still-correctly-configured element.
+    const doc = document.implementation.createHTMLDocument('no-body')
+    doc.body?.remove()
+    expect(doc.body).toBeNull()
+
+    const el = createShellLiveAnnouncerElement(doc)
+    expect(el.isConnected).toBe(false)
+    expect(el.id).toBe('onecx-shell-live-announcer')
+    expect(el.getAttribute('aria-live')).toBe('polite')
+    expect(el.getAttribute('aria-atomic')).toBe('true')
+    expect(el.classList.contains('cdk-visually-hidden')).toBe(true)
+  })
 })

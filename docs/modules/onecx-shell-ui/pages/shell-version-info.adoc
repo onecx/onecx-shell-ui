@@ -66,7 +66,7 @@ NOTE: The major Angular version in the application determines which OneCX librar
 For further details on version compatibility, refer to the following resources:
 
 * xref:documentation:onecx-portal-ui-libs:onecx-compatibility.adoc[OneCX Compatibility Documentation]
-* xref:onecx-docs-dev:guides/troubleshooting.adoc#shell-related[Troubleshooting for Shell Issues]
+* xref:documentation:docs-guides-ui:troubleshooting/shell-compatibility.adoc[Troubleshooting for Shell Issues]
 
 ==== React - Libs Version Compatibility
 
@@ -85,7 +85,7 @@ NOTE: The major React version in the application determines which OneCX library 
 For further details on version compatibility, refer to the following resources:
 
 * xref:documentation:onecx-portal-ui-libs:onecx-compatibility.adoc[OneCX Compatibility Documentation]
-* xref:onecx-docs-dev:guides/troubleshooting.adoc#shell-related[Troubleshooting for Shell Issues]
+* xref:documentation:docs-guides-ui:troubleshooting/shell-compatibility.adoc[Troubleshooting for Shell Issues]
 
 === Upgrading the Shell
 

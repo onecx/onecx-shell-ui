@@ -35,7 +35,6 @@ export function createShellLiveAnnouncerElement(doc: Document): HTMLElement {
   if (doc.body) doc.body.appendChild(el)
   return el
 }
-
 /** Shell scroll containers around the main region that return to the top on a route change. */
 export const SCROLL_CONTAINER_SELECTOR = '.onecx-body-center, .onecx-body-wrapper'
 /** Focus inside one of these belongs to a dialog that manages its own focus and must not be interrupted. */
@@ -61,14 +60,9 @@ export class NavigationFocusService implements OnDestroy {
   private readonly document = inject(DOCUMENT)
   private readonly ngZone = inject(NgZone)
 
-
   private readonly titleAnnouncer = new Subject<string>()
   private subscription?: Subscription
   private titleAnnouncerSubscription?: Subscription
-  private lastPath?: string
-  private userHasInteracted = false
-  private cancelPending?: () => void
-
   private lastPath?: string
   private userHasInteracted = false
   private cancelPending?: () => void
@@ -98,7 +92,7 @@ export class NavigationFocusService implements OnDestroy {
     this.removeInteractionListeners()
     this.cancelPending?.()
   }
-  
+
   private onNavigationEnd(event: NavigationEnd): void {
     const path = event.urlAfterRedirects.split(/[?#]/)[0]
     const previousPath = this.lastPath

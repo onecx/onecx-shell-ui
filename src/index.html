@@ -19,9 +19,10 @@
   </head>
   <body>
     <ocx-shell-root data-style-isolation data-style-id="shell-ui" data-no-portal-layout-styles></ocx-shell-root>
-    <!-- Decorative only: no heading or text (the shell provides the page heading), hidden from assistive technology -->
+    <!-- Decorative only: a visible "Welcome" heading + spinner, hidden from assistive technology (the shell provides the page heading) -->
     <div class="splash" aria-hidden="true">
       <div class="splash-content flex flex-column align-items-center gap-2">
+        <h1 class="splash-title">Welcome</h1>
         <svg
           class="splash-loader"
           width="60px"

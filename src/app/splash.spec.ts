@@ -14,9 +14,13 @@ describe('index.html splash screen', () => {
     expect(splash).not.toBeNull()
   })
 
-  it('has no heading, so the shell pages keep a single, translated h1', () => {
-    expect(splash.querySelector('h1, h2, h3, h4, h5, h6, [role="heading"]')).toBeNull()
-    expect(splash.textContent?.trim()).toBe('')
+  it('shows a visible "Welcome" heading for sighted users, kept hidden from assistive technology', () => {
+    const title = splash.querySelector('h1.splash-title')
+
+    expect(title?.textContent?.trim()).toBe('Welcome')
+    // Decorative: the whole splash is AT-hidden, so this h1 is never announced
+    // and the shell pages keep their single, translated h1.
+    expect(splash.getAttribute('aria-hidden')).toBe('true')
   })
 
   it('hides the decorative splash graphic from assistive technology', () => {

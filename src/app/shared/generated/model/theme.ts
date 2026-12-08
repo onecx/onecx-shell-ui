@@ -25,5 +25,7 @@ export interface Theme {
     assetsUpdateDate?: string;
     properties: string;
     overrides?: Array<ThemeOverride>;
+    fonts?: string;
+    customCssVariables?: string;
 }
 

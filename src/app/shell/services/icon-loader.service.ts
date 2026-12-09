@@ -12,6 +12,7 @@ export class ShellIconLoaderService {
   private readonly iconService = inject(IconServiceInterface)
   private readonly iconBffService = inject(IconBffService)
   private readonly themeService = inject(ThemeService)
+  private readonly DEFAULT_ICON_SIZE = 16
 
   init(): void {
     this.themeRefPromise = firstValueFrom(this.themeService.currentTheme$)
@@ -60,7 +61,7 @@ export class ShellIconLoaderService {
       const icon = iconMap.get(name) ?? null
       ensureProperty(globalThis, ['onecxIcons', name], icon)
       if (icon?.body) {
-        this.injectCss(name, icon.body, style)
+        this.injectCss(name, icon, style)
       }
     })
   }
@@ -76,8 +77,12 @@ export class ShellIconLoaderService {
     return style
   }
 
-  private injectCss(iconName: string, svgBody: string, style: HTMLStyleElement): void {
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">${svgBody}</svg>`
+  private injectCss(iconName: string, icon: IconCache, style: HTMLStyleElement): void {
+    const width = icon.width ?? this.DEFAULT_ICON_SIZE
+    const height = icon.height ?? this.DEFAULT_ICON_SIZE
+    const svg =
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">` +
+      `${icon.body}</svg>`
     const encoded = btoa(svg)
 
     style.textContent += `

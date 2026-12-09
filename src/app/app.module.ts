@@ -1,3 +1,5 @@
+import { DOCUMENT } from '@angular/common'
+import { LIVE_ANNOUNCER_ELEMENT_TOKEN } from '@angular/cdk/a11y'
 import { HTTP_INTERCEPTORS, HttpClient, provideHttpClient, withInterceptorsFromDi } from '@angular/common/http'
 import { inject, NgModule, provideAppInitializer, provideZoneChangeDetection } from '@angular/core'
 import { BrowserAnimationsModule } from '@angular/platform-browser/animations'
@@ -53,6 +55,7 @@ import { mapSlots } from './shell/utils/slot-names-mapper'
 import { ImageRepositoryService } from './shell/services/image-repository.service'
 import { MARKED_AS_WRAPPED } from './shell/utils/styles/shared-styles-host-overwrites.utils'
 import { ShellIconLoaderService } from './shell/services/icon-loader.service'
+import { createShellLiveAnnouncerElement, NavigationFocusService } from './shell/services/navigation-focus.service'
 import { ShellTitleStrategy } from './shell/services/shell-title.strategy'
 import { StylesheetAssetUrlInterceptor } from './shell/utils/styles/stylesheet-asset-url.interceptor'
 
@@ -343,7 +346,7 @@ declare global {
   }
 }
 
-export async function shareMfContainer() {
+export function shareMfContainer() {
   // @deprecated Use __FEDERATION__ instead of globalThis.onecxWebpackContainer
   window.onecxWebpackContainer = __FEDERATION__ // NOSONAR
 }
@@ -359,6 +362,13 @@ export async function shareMfContainer() {
   ],
   providers: [
     provideZoneChangeDetection({ eventCoalescing: true }),
+    // Stable shell live region so route-change title announcements survive MFE LiveAnnouncer instances
+    // that would otherwise detach CDK's default .cdk-live-announcer-element (see the service module).
+    {
+      provide: LIVE_ANNOUNCER_ELEMENT_TOKEN,
+      useFactory: (doc: Document) => createShellLiveAnnouncerElement(doc),
+      deps: [DOCUMENT]
+    },
     provideHttpClient(withInterceptorsFromDi()),
     { provide: HTTP_INTERCEPTORS, useClass: StylesheetAssetUrlInterceptor, multi: true },
     provideAppInitializer(() => {
@@ -431,6 +441,9 @@ export async function shareMfContainer() {
     { provide: BASE_PATH, useValue: './shell-bff' },
     provideAppInitializer(() => {
       return shellIconLoaderServiceInitializer(inject(ShellIconLoaderService))
+    }),
+    provideAppInitializer(() => {
+      inject(NavigationFocusService).init()
     })
   ],
   bootstrap: [AppComponent]

@@ -191,7 +191,6 @@ describe('PortalViewportComponent', () => {
       const emitTheme = false
       return createFixture({ name: 'theme' }, noProfile, noFavicon, defaultWorkspaceConfig, emitTheme)
     }
-
     const renderWithSlots = (slotsWithContent: string[]) => {
       const fixtureData = createLandmarkFixture()
       slotService().slotsWithContent$.next(slotsWithContent)
@@ -290,11 +289,8 @@ describe('PortalViewportComponent', () => {
     })
 
     it('keeps exactly one main landmark alongside the banner, navigation and contentinfo', () => {
-      const { fixture, element } = renderWithSlots([
-        'onecx-shell-header.start',
-        'onecx-shell-body-start.start',
-        'onecx-shell-body-footer.start'
-      ])
+      const slots = ['onecx-shell-header.start', 'onecx-shell-body-start.start', 'onecx-shell-body-footer.start']
+      const { fixture, element } = renderWithSlots(slots)
 
       const main = element.querySelectorAll('main, [role="main"]')
       expect(main).toHaveLength(1)
@@ -309,11 +305,8 @@ describe('PortalViewportComponent', () => {
 
     it('adds the landmarks when slot content appears', () => {
       const { fixture, element } = renderWithSlots([])
-      slotService().slotsWithContent$.next([
-        'onecx-shell-header.center',
-        'onecx-shell-body-start.end',
-        'onecx-shell-body-footer.start'
-      ])
+      const slots = ['onecx-shell-header.center', 'onecx-shell-body-start.end', 'onecx-shell-body-footer.start']
+      slotService().slotsWithContent$.next(slots)
       fixture.detectChanges()
 
       expectBanner(element)
@@ -323,11 +316,8 @@ describe('PortalViewportComponent', () => {
     })
 
     it('removes the landmarks again when slot content disappears', () => {
-      const { fixture, element } = renderWithSlots([
-        'onecx-shell-header.center',
-        'onecx-shell-body-start.end',
-        'onecx-shell-body-footer.start'
-      ])
+      const slots = ['onecx-shell-header.center', 'onecx-shell-body-start.end', 'onecx-shell-body-footer.start']
+      const { fixture, element } = renderWithSlots(slots)
       slotService().slotsWithContent$.next([])
       fixture.detectChanges()
 
@@ -366,13 +356,17 @@ describe('PortalViewportComponent', () => {
 
     it('keeps the skip link href in sync after SPA navigation', () => {
       const { fixture } = createFixture({ name: 'plain' }, null, of(undefined), null, false)
-      fixture.detectChanges()
-      globalThis.history.pushState({}, '', '/other')
-      fixture.detectChanges()
-
-      const link: HTMLAnchorElement = fixture.nativeElement.querySelector('a.onecx-skip-link')
-      expect(link.getAttribute('href')?.startsWith('/other')).toBe(true)
-      fixture.destroy()
+      const originalUrl = `${globalThis.location.pathname}${globalThis.location.search}`
+      try {
+        fixture.detectChanges()
+        globalThis.history.pushState({}, '', '/other')
+        fixture.detectChanges()
+        const link: HTMLAnchorElement = fixture.nativeElement.querySelector('a.onecx-skip-link')
+        expect(link.getAttribute('href')?.startsWith('/other')).toBe(true)
+      } finally {
+        globalThis.history.pushState({}, '', originalUrl)
+        fixture.destroy()
+      }
     })
 
     it('focuses the main element and prevents default navigation on click', () => {

@@ -1,0 +1,29 @@
+/*
+  Platform focus-ring baseline. No colour is hardcoded: OneCX themes change the palette per workspace,
+  so the ring follows the theme tokens published by the libs preset (onecx/internal-tasks#1070):
+
+    --p-onecx-focus-ring-color          contrast-checked ring colour (falls back to --primary-color, then to --primary-color-default)
+    --p-onecx-focus-ring-inverse-color  halo colour (falls back to --content-bg-color, then to --content-bg-color-default)
+    --p-focus-ring-width / --p-focus-ring-offset
+
+  The -default fallbacks come from theme_defaults.scss, imported by global-styles.scss before this file, so a
+  workspace theme that sets neither token still resolves a colour and the element keeps a keyboard focus indicator.
+
+  :where() keeps the selector at the specificity of a single pseudo-class, so any focus style of a remote or component
+  wins. A rule of the same specificity wins by stylesheet order.
+*/
+:where(a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex='-1'])):focus-visible {
+  outline: var(--p-focus-ring-width, 2px) solid
+    var(--p-onecx-focus-ring-color, var(--primary-color, var(--primary-color-default)));
+  outline-offset: var(--p-focus-ring-offset, 2px);
+  // halo fills the offset gap so the ring is visible on light and dark backgrounds; it replaces a resting box-shadow
+  box-shadow: 0 0 0 var(--p-focus-ring-offset, 2px)
+    var(--p-onecx-focus-ring-inverse-color, var(--content-bg-color, var(--content-bg-color-default)));
+}
+
+@media (forced-colors: active) {
+  :where(a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex='-1'])):focus-visible {
+    outline-color: Highlight;
+    box-shadow: none;
+  }
+}

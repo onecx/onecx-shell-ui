@@ -1,0 +1,24 @@
+name: Validate pull request labels
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, labeled, unlabeled]
+
+permissions: {}
+
+jobs:
+  labels:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require a category label
+        env:
+          PR_LABELS: ${{ toJSON(github.event.pull_request.labels) }}
+        run: |
+          node <<'NODE'
+          const labels = JSON.parse(process.env.PR_LABELS);
+          const categories = ['feature', 'fix', 'chore', 'refactor', 'documentation', 'dependencies', 'docker-image'];
+          if (!labels.some(label => categories.includes(label.name.toLowerCase()))) {
+            console.error(`::error::Add at least one category label: ${categories.join(', ')}`);
+            process.exit(1);
+          }
+          NODE

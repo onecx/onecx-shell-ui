@@ -4,21 +4,23 @@ on:
   pull_request:
     types: [opened, reopened, synchronize, labeled, unlabeled]
 
-permissions: {}
+permissions:
+  pull-requests: read
 
 jobs:
   labels:
     runs-on: ubuntu-latest
     steps:
       - name: Require a category label
-        env:
-          PR_LABELS: ${{ toJSON(github.event.pull_request.labels) }}
-        run: |
-          node <<'NODE'
-          const labels = JSON.parse(process.env.PR_LABELS);
-          const categories = ['feature', 'fix', 'chore', 'refactor', 'documentation', 'dependencies', 'docker-image'];
-          if (!labels.some(label => categories.includes(label.name.toLowerCase()))) {
-            console.error(`::error::Add at least one category label: ${categories.join(', ')}`);
-            process.exit(1);
-          }
-          NODE
+        uses: mheap/github-action-required-labels@23e10fde7e062233401931a0eece796cd9bf3177 # v5.6.0
+        with:
+          mode: minimum
+          count: 1
+          labels: |
+            feature
+            fix
+            chore
+            refactor
+            documentation
+            dependencies
+            docker-image

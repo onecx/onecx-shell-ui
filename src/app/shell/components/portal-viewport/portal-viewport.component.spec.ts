@@ -1,3 +1,4 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y'
 import { HttpClient } from '@angular/common/http'
 import { TestBed } from '@angular/core/testing'
 import { provideRouter } from '@angular/router'
@@ -10,6 +11,7 @@ import { UserProfile } from '@onecx/integration-interface'
 import { WorkspaceConfigBffService } from 'src/app/shared/generated/api/workspaceConfig.service'
 import { PortalViewportComponent } from './portal-viewport.component'
 import { RoutesService } from '../../services/routes.service'
+import { LOADING_ANNOUNCE_DELAY_MS } from '../app-loading-spinner/app-loading-spinner.component'
 
 class ResizeObserverMock {
   private readonly callback: ResizeObserverCallback

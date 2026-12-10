@@ -1,6 +1,7 @@
 {
   "SHELL": "",
   "SKIP_TO_MAIN_CONTENT": "Zum Hauptinhalt springen",
+  "LOADING": "Wird geladen",
   "PAGE_TITLES": {
     "ABOUT": "Über Shell",
     "ERROR": "Fehler",
@@ -14,7 +15,8 @@
   "LOGOUT": "Abmelden",
   "LOGOUT.TOOLTIP": "Abmelden und zur Anmeldeseite wechseln",
   "WELCOME": {
-    "TITLE": "Hallo"
+    "TITLE": "Hallo",
+    "WORKSPACE": "Workspace:"
   },
   "NOT_FOUND_PAGE": {
     "TITLE": "Die Seite konnte nicht gefunden werden.",

@@ -29,6 +29,8 @@ jest.setTimeout(60000)
 
 describe('Shell views accessibility (axe)', () => {
   let fixture: ComponentFixture<unknown> | undefined
+  /** jsdom does not implement ResizeObserver, so the portal viewport test installs a stub and restores it here. */
+  const originalResizeObserver = globalThis.ResizeObserver
 
   afterEach(() => {
     // destroyAfterEach is disabled in this project, so remove the host element explicitly
@@ -36,6 +38,7 @@ describe('Shell views accessibility (axe)', () => {
     fixture?.destroy()
     ;(fixture?.nativeElement as HTMLElement | undefined)?.remove()
     fixture = undefined
+    globalThis.ResizeObserver = originalResizeObserver
   })
 
   /** jsdom reports `page-has-heading-one` as incomplete, so the heading is asserted directly */
@@ -69,13 +72,12 @@ describe('Shell views accessibility (axe)', () => {
   }
 
   it('portal viewport has no violations and renders header and footer landmarks', async () => {
-    Object.assign(globalThis, {
-      ResizeObserver: class {
-        observe = jest.fn()
-        unobserve = jest.fn()
-        disconnect = jest.fn()
-      }
-    })
+    // the slot group needs ResizeObserver on mount; the afterEach restores the previous value
+    globalThis.ResizeObserver = class {
+      observe = jest.fn()
+      unobserve = jest.fn()
+      disconnect = jest.fn()
+    }
     const workspaceConfig = { getThemeFaviconByName: () => of() }
     const currentTheme$ = new ReplaySubject<Theme>(1)
     await TestBed.configureTestingModule({
@@ -130,7 +132,10 @@ describe('Shell views accessibility (axe)', () => {
 
   it('404 page has no violations', async () => {
     const element = await render(PageNotFoundComponent, [{ provide: AppStateService, useValue: appStateService }])
-    expect(element.querySelector('button')).not.toBeNull()
+    // the action is a routerLink anchor, not a button
+    const action = element.querySelector('#onecxNotFoundPageAction')
+    expect(action?.tagName).toBe('A')
+    expect(action?.textContent?.trim()).not.toBe('')
     expectSingleH1(element)
     await expectNoA11yViolations(element)
   })

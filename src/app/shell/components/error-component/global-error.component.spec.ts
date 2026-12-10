@@ -1,4 +1,4 @@
-import { TestBed } from '@angular/core/testing'
+import { ComponentFixture, TestBed } from '@angular/core/testing'
 import { ActivatedRoute, Router } from '@angular/router'
 import { TranslateModule, TranslateService } from '@ngx-translate/core'
 
@@ -43,6 +43,15 @@ describe('GlobalErrorComponent', () => {
   })
 
   describe('rendering', () => {
+    let currentFixture: ComponentFixture<GlobalErrorComponent> | undefined
+
+    // the tests below append their host to document.body, so remove it here: an assertion that fails
+    // before the end of the test body would otherwise leak the host into the following tests
+    afterEach(() => {
+      currentFixture?.nativeElement.remove()
+      currentFixture = undefined
+    })
+
     function render(lang: 'en' | 'de') {
       TestBed.configureTestingModule({
         imports: [GlobalErrorComponent, TranslateModule.forRoot()],
@@ -70,6 +79,7 @@ describe('GlobalErrorComponent', () => {
       })
       translate.use(lang)
       const fixture = TestBed.createComponent(GlobalErrorComponent)
+      currentFixture = fixture
       document.body.appendChild(fixture.nativeElement)
       fixture.detectChanges()
       return fixture
@@ -84,13 +94,11 @@ describe('GlobalErrorComponent', () => {
       expect(el.querySelector('h1')?.textContent?.trim()).toBe('Something went wrong')
       expect(el.querySelector('button')?.textContent?.trim()).toBe('Try again')
       expect(el.textContent).toContain('E42')
-      fixture.nativeElement.remove()
     })
 
     it('translates the button name to German', () => {
       const fixture = render('de')
       expect(fixture.nativeElement.querySelector('button').textContent.trim()).toBe('Erneut versuchen')
-      fixture.nativeElement.remove()
     })
 
     it('moves focus to the heading and requests no image', () => {
@@ -99,7 +107,6 @@ describe('GlobalErrorComponent', () => {
       expect(document.activeElement).toBe(h1)
       expect(h1.getAttribute('tabindex')).toBe('-1')
       expect(fixture.nativeElement.querySelector('img')).toBeNull()
-      fixture.nativeElement.remove()
     })
   })
 })

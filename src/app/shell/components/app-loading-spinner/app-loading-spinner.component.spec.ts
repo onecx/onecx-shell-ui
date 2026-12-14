@@ -117,4 +117,3 @@ describe('AppLoadingSpinnerComponent', () => {
     expect(announce).not.toHaveBeenCalled()
   })
 })
-

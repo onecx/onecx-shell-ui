@@ -179,4 +179,3 @@ export class NavigationFocusService implements OnDestroy {
     this.document.removeEventListener('pointerdown', this.onUserInteraction, true)
   }
 }
-

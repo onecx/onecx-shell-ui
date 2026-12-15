@@ -1,5 +1,6 @@
-import { TestBed } from '@angular/core/testing'
+import { ComponentFixture, TestBed } from '@angular/core/testing'
 import { ActivatedRoute, Router } from '@angular/router'
+import { TranslateModule, TranslateService } from '@ngx-translate/core'
 
 import { GlobalErrorComponent } from './global-error.component'
 
@@ -39,5 +40,73 @@ describe('GlobalErrorComponent', () => {
     const component = TestBed.runInInjectionContext(() => new GlobalErrorComponent())
     expect(component.errCode).toBe('E1001_FAILED_START')
     expect(component.backUrl).toBe('/')
+  })
+
+  describe('rendering', () => {
+    let currentFixture: ComponentFixture<GlobalErrorComponent> | undefined
+
+    // the tests below append their host to document.body, so remove it here: an assertion that fails
+    // before the end of the test body would otherwise leak the host into the following tests
+    afterEach(() => {
+      currentFixture?.nativeElement.remove()
+      currentFixture = undefined
+    })
+
+    function render(lang: 'en' | 'de') {
+      TestBed.configureTestingModule({
+        imports: [GlobalErrorComponent, TranslateModule.forRoot()],
+        providers: [
+          { provide: Router, useValue: { navigateByUrl: jest.fn() } },
+          { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: () => 'E42' } } } }
+        ]
+      })
+      const translate = TestBed.inject(TranslateService)
+      translate.setTranslation('en', {
+        GLOBAL_ERROR: {
+          TITLE: 'Something went wrong',
+          DESCRIPTION: 'desc',
+          ERROR_CODE: 'Error code:',
+          ACTION: 'Try again'
+        }
+      })
+      translate.setTranslation('de', {
+        GLOBAL_ERROR: {
+          TITLE: 'Etwas ist schiefgelaufen',
+          DESCRIPTION: 'desc',
+          ERROR_CODE: 'Fehlercode:',
+          ACTION: 'Erneut versuchen'
+        }
+      })
+      translate.use(lang)
+      const fixture = TestBed.createComponent(GlobalErrorComponent)
+      currentFixture = fixture
+      document.body.appendChild(fixture.nativeElement)
+      fixture.detectChanges()
+      return fixture
+    }
+
+    it('renders no own main landmark, a level 1 heading and a named button', () => {
+      const fixture = render('en')
+      const el: HTMLElement = fixture.nativeElement
+      // the shell frame (portal viewport) provides the single main landmark
+      expect(el.querySelector('main')).toBeNull()
+      expect(el.querySelectorAll('h1')).toHaveLength(1)
+      expect(el.querySelector('h1')?.textContent?.trim()).toBe('Something went wrong')
+      expect(el.querySelector('button')?.textContent?.trim()).toBe('Try again')
+      expect(el.textContent).toContain('E42')
+    })
+
+    it('translates the button name to German', () => {
+      const fixture = render('de')
+      expect(fixture.nativeElement.querySelector('button').textContent.trim()).toBe('Erneut versuchen')
+    })
+
+    it('moves focus to the heading and requests no image', () => {
+      const fixture = render('en')
+      const h1 = fixture.nativeElement.querySelector('h1')
+      expect(document.activeElement).toBe(h1)
+      expect(h1.getAttribute('tabindex')).toBe('-1')
+      expect(fixture.nativeElement.querySelector('img')).toBeNull()
+    })
   })
 })

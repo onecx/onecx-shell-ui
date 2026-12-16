@@ -8,6 +8,7 @@ import { BehaviorSubject, of, ReplaySubject } from 'rxjs'
 import { TranslateModule } from '@ngx-translate/core'
 import { AppStateService, Theme, ThemeService, UserService } from '@onecx/angular-integration-interface'
 import { provideTranslateTestingService } from '@onecx/angular-testing'
+import { provideSlotServiceMock } from '@onecx/angular-remote-components/mocks'
 
 import { ErrorPageComponent } from '../error/components/error-page/error-page.component'
 import { HomeComponent } from '../home/components/home/home.component'
@@ -90,7 +91,10 @@ describe('Shell views accessibility (axe)', () => {
         { provide: ThemeService, useValue: { currentTheme$ } },
         { provide: HttpClient, useValue: { get: () => of() } },
         { provide: RoutesService, useValue: { showContent$: of(true) } },
-        { provide: WorkspaceConfigBffService, useValue: workspaceConfig }
+        { provide: WorkspaceConfigBffService, useValue: workspaceConfig },
+        // the portal viewport asks the slot service whether a slot group has content, to expose its landmark
+        // only then; no assignment means an empty frame, which axe checks for empty landmarks
+        provideSlotServiceMock()
       ]
     })
       // slot groups load remote components, which are out of scope for unit tests
@@ -109,7 +113,8 @@ describe('Shell views accessibility (axe)', () => {
     const element = fixture.nativeElement as HTMLElement
 
     expect(element.querySelector('header')).not.toBeNull()
-    expect(element.querySelector('footer')).not.toBeNull()
+    // the footer is only in the DOM while its slot group has content, so an empty frame must not show it
+    expect(element.querySelector('footer')).toBeNull()
     // axe cannot decide `landmark-one-main` without layout (reports it as incomplete in jsdom), so assert it here
     expect(element.querySelectorAll('main, [role="main"]')).toHaveLength(1)
     // page level rule `region`: all content must be inside landmarks

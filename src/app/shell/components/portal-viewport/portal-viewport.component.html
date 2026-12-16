@@ -5,25 +5,32 @@
 <div class="onecx-viewport-wrapper">
   @if (themeService.currentTheme$ | async) {
   <!-- Header slot group -->
-  <header class="onecx-header" id="ocx_header">
-    <section [style.width]="'100%'" [attr.aria-label]="'Start'">
+  <!-- Exposed as banner only when the header slots have content -->
+  <header class="onecx-header" id="ocx_header" [attr.role]="(headerHasContent$ | async) ? null : 'none'">
+    <div [style.width]="'100%'">
       <ocx-shell-slot-group
         name="onecx-shell-header"
         direction="row"
         [slotInputs]="slotHeaderInputs"
         [slotOutputs]="slotHeaderOutputs"
       ></ocx-shell-slot-group>
-    </section>
+    </div>
   </header>
 
   <!-- SubHeader slot group -->
   <ocx-shell-slot-group class="onecx-subheader" name="onecx-shell-sub-header"></ocx-shell-slot-group>
   <div class="onecx-body-wrapper">
-    <!-- BodyStart slot group -->
+    <!--
+      BodyStart slot group (holds the menu), exposed as navigation only when it has content.
+      Limitation: slot-names-mapper.ts maps onecx-shell-horizontal-menu into the header slot
+      group, so a horizontal menu leaves this group empty and no navigation landmark is exposed.
+    -->
     <ocx-shell-slot-group
       class="onecx-body-start"
       name="onecx-shell-body-start"
       direction="column"
+      [attr.role]="(menuHasContent$ | async) ? 'navigation' : null"
+      [attr.aria-label]="(menuHasContent$ | async) ? ('SHELL_LANDMARKS.MAIN_NAVIGATION' | translate) : null"
     ></ocx-shell-slot-group>
     <div class="onecx-body-center">
       <!-- BodyHeader slot group -->
@@ -42,18 +49,26 @@
         <ocx-shell-loading-spinner></ocx-shell-loading-spinner>
         }
       </main>
-      <!-- BodyFooter slot group -->
-      <ocx-shell-slot-group class="onecx-body-footer" name="onecx-shell-body-footer"></ocx-shell-slot-group>
+      <!-- BodyFooter slot group (legacy footer slots are mapped here), the contentinfo unless the footer slot group has content -->
+      <ocx-shell-slot-group
+        class="onecx-body-footer"
+        name="onecx-shell-body-footer"
+        [attr.role]="(bodyFooterIsContentInfo$ | async) ? 'contentinfo' : null"
+      ></ocx-shell-slot-group>
     </div>
     <!-- BodyEnd slot group -->
     <ocx-shell-slot-group class="onecx-body-end" name="onecx-shell-body-end" direction="column"></ocx-shell-slot-group>
   </div>
 
-  <!-- Footer slot group -->
+  <!--
+    Footer slot group, mounted only with content (deliberate): while it is unmounted,
+    consumers subscribing to SLOT_GROUP_RESIZED events for onecx-shell-footer get none.
+  -->
+  @if (footerHasContent$ | async) {
   <footer>
     <ocx-shell-slot-group name="onecx-shell-footer"></ocx-shell-slot-group>
   </footer>
-  } @else {
+  } } @else {
   <div class="onecx-no-theme-main">
     <main class="onecx-no-theme-content relative" id="ocx_main_content" tabindex="-1" #mainRegion>
       <router-outlet></router-outlet>

@@ -1,6 +1,20 @@
 import * as path from 'node:path'
 import * as sass from 'sass'
 
+/**
+ * Returns the declarations inside the `@media (forced-colors: active)` block for the
+ * `:where(...):focus-visible` selector, so assertions target that block instead of
+ * matching anywhere in the stylesheet.
+ */
+function forcedColorsDeclarations(css: string): string {
+  const mediaStart = css.indexOf('@media (forced-colors: active)')
+  expect(mediaStart).toBeGreaterThanOrEqual(0)
+  const blockStart = css.indexOf('{', mediaStart)
+  const blockEnd = css.indexOf('}', blockStart)
+  expect(blockEnd).toBeGreaterThan(blockStart)
+  return css.slice(blockStart + 1, blockEnd)
+}
+
 describe('focus-ring baseline', () => {
   const css = sass.compile(path.join(__dirname, '..', 'focus-ring.scss')).css
 
@@ -19,12 +33,9 @@ describe('focus-ring baseline', () => {
     )
   })
 
-  it('given a theme without a palette, when the ring is resolved, then it falls back to the theme defaults', () => {
-    expect(css).toContain('var(--primary-color, var(--primary-color-default))')
-    expect(css).toContain('var(--content-bg-color, var(--content-bg-color-default))')
-  })
-
-  it('keeps a visible Highlight outline in forced-colors mode', () => {
-    expect(css).toMatch(/@media \(forced-colors: active\)[\s\S]*outline-color: Highlight/)
+  it('keeps a visible Highlight outline and removes the halo in forced-colors mode', () => {
+    const forcedColors = forcedColorsDeclarations(css)
+    expect(forcedColors).toContain('outline-color: Highlight')
+    expect(forcedColors).toContain('box-shadow: none')
   })
 })

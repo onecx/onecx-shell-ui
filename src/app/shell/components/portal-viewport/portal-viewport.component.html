@@ -20,7 +20,11 @@
   <!-- SubHeader slot group -->
   <ocx-shell-slot-group class="onecx-subheader" name="onecx-shell-sub-header"></ocx-shell-slot-group>
   <div class="onecx-body-wrapper">
-    <!-- BodyStart slot group (holds the menu), exposed as navigation only when it has content -->
+    <!--
+      BodyStart slot group (holds the menu), exposed as navigation only when it has content.
+      Limitation: slot-names-mapper.ts maps onecx-shell-horizontal-menu into the header slot
+      group, so a horizontal menu leaves this group empty and no navigation landmark is exposed.
+    -->
     <ocx-shell-slot-group
       class="onecx-body-start"
       name="onecx-shell-body-start"
@@ -31,8 +35,15 @@
     <div class="onecx-body-center">
       <!-- BodyHeader slot group -->
       <ocx-shell-slot-group class="onecx-body-header" name="onecx-shell-body-header"></ocx-shell-slot-group>
-      <main class="onecx-body" id="ocx_main_content" tabindex="-1" #mainRegion>
-        @if (!routesService || (routesService.showContent$ | async)) {
+      @let contentReady = !routesService || (routesService.showContent$ | async);
+      <main
+        class="onecx-body"
+        id="ocx_main_content"
+        tabindex="-1"
+        #mainRegion
+        [attr.aria-busy]="contentReady ? null : 'true'"
+      >
+        @if (contentReady) {
         <router-outlet></router-outlet>
         } @else {
         <ocx-shell-loading-spinner></ocx-shell-loading-spinner>
@@ -49,7 +60,10 @@
     <ocx-shell-slot-group class="onecx-body-end" name="onecx-shell-body-end" direction="column"></ocx-shell-slot-group>
   </div>
 
-  <!-- Footer slot group, not displayed without content -->
+  <!--
+    Footer slot group, mounted only with content (deliberate): while it is unmounted,
+    consumers subscribing to SLOT_GROUP_RESIZED events for onecx-shell-footer get none.
+  -->
   @if (footerHasContent$ | async) {
   <footer>
     <ocx-shell-slot-group name="onecx-shell-footer"></ocx-shell-slot-group>

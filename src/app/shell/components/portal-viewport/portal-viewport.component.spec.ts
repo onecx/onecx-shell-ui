@@ -1,3 +1,4 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y'
 import { HttpClient } from '@angular/common/http'
 import { TestBed } from '@angular/core/testing'
 import { provideRouter } from '@angular/router'
@@ -11,6 +12,7 @@ import { UserProfile } from '@onecx/integration-interface'
 import { WorkspaceConfigBffService } from 'src/app/shared/generated/api/workspaceConfig.service'
 import { PortalViewportComponent } from './portal-viewport.component'
 import { RoutesService } from '../../services/routes.service'
+import { LOADING_ANNOUNCE_DELAY_MS } from '../app-loading-spinner/app-loading-spinner.component'
 
 class ResizeObserverMock {
   private readonly callback: ResizeObserverCallback
@@ -191,7 +193,6 @@ describe('PortalViewportComponent', () => {
       const emitTheme = false
       return createFixture({ name: 'theme' }, noProfile, noFavicon, defaultWorkspaceConfig, emitTheme)
     }
-
     const renderWithSlots = (slotsWithContent: string[]) => {
       const fixtureData = createLandmarkFixture()
       slotService().slotsWithContent$.next(slotsWithContent)
@@ -290,11 +291,8 @@ describe('PortalViewportComponent', () => {
     })
 
     it('keeps exactly one main landmark alongside the banner, navigation and contentinfo', () => {
-      const { fixture, element } = renderWithSlots([
-        'onecx-shell-header.start',
-        'onecx-shell-body-start.start',
-        'onecx-shell-body-footer.start'
-      ])
+      const slots = ['onecx-shell-header.start', 'onecx-shell-body-start.start', 'onecx-shell-body-footer.start']
+      const { fixture, element } = renderWithSlots(slots)
 
       const main = element.querySelectorAll('main, [role="main"]')
       expect(main).toHaveLength(1)
@@ -309,11 +307,8 @@ describe('PortalViewportComponent', () => {
 
     it('adds the landmarks when slot content appears', () => {
       const { fixture, element } = renderWithSlots([])
-      slotService().slotsWithContent$.next([
-        'onecx-shell-header.center',
-        'onecx-shell-body-start.end',
-        'onecx-shell-body-footer.start'
-      ])
+      const slots = ['onecx-shell-header.center', 'onecx-shell-body-start.end', 'onecx-shell-body-footer.start']
+      slotService().slotsWithContent$.next(slots)
       fixture.detectChanges()
 
       expectBanner(element)
@@ -323,11 +318,8 @@ describe('PortalViewportComponent', () => {
     })
 
     it('removes the landmarks again when slot content disappears', () => {
-      const { fixture, element } = renderWithSlots([
-        'onecx-shell-header.center',
-        'onecx-shell-body-start.end',
-        'onecx-shell-body-footer.start'
-      ])
+      const slots = ['onecx-shell-header.center', 'onecx-shell-body-start.end', 'onecx-shell-body-footer.start']
+      const { fixture, element } = renderWithSlots(slots)
       slotService().slotsWithContent$.next([])
       fixture.detectChanges()
 
@@ -335,6 +327,21 @@ describe('PortalViewportComponent', () => {
       expect(element.querySelector('[role="navigation"]')).toBeNull()
       expect(element.querySelector('[aria-label="Main navigation"]')).toBeNull()
       expect(element.querySelector('[role="contentinfo"]')).toBeNull()
+      fixture.destroy()
+    })
+  })
+
+  describe('extensions slot', () => {
+    it('stays rendered outside the main landmark, so the toast live region can be announced', () => {
+      const { fixture } = createFixture({ name: 'plain' }, null, of(undefined), null, false)
+      fixture.detectChanges()
+      const slot: HTMLElement | null = fixture.nativeElement.querySelector('ocx-slot[name="onecx-shell-extensions"]')
+
+      expect(slot).not.toBeNull()
+      expect(slot?.classList).toContain('extensions-slot')
+      expect(slot?.hasAttribute('hidden')).toBe(false)
+      expect(slot?.getAttribute('aria-hidden')).toBeNull()
+      expect(slot?.closest('main')).toBeNull()
       fixture.destroy()
     })
   })
@@ -366,13 +373,17 @@ describe('PortalViewportComponent', () => {
 
     it('keeps the skip link href in sync after SPA navigation', () => {
       const { fixture } = createFixture({ name: 'plain' }, null, of(undefined), null, false)
-      fixture.detectChanges()
-      globalThis.history.pushState({}, '', '/other')
-      fixture.detectChanges()
-
-      const link: HTMLAnchorElement = fixture.nativeElement.querySelector('a.onecx-skip-link')
-      expect(link.getAttribute('href')?.startsWith('/other')).toBe(true)
-      fixture.destroy()
+      const originalUrl = `${globalThis.location.pathname}${globalThis.location.search}`
+      try {
+        fixture.detectChanges()
+        globalThis.history.pushState({}, '', '/other')
+        fixture.detectChanges()
+        const link: HTMLAnchorElement = fixture.nativeElement.querySelector('a.onecx-skip-link')
+        expect(link.getAttribute('href')?.startsWith('/other')).toBe(true)
+      } finally {
+        globalThis.history.pushState({}, '', originalUrl)
+        fixture.destroy()
+      }
     })
 
     it('focuses the main element and prevents default navigation on click', () => {
@@ -389,6 +400,70 @@ describe('PortalViewportComponent', () => {
       expect(document.activeElement).toBe(main)
       expect(link.getAttribute('href')).toContain('#ocx_main_content')
       fixture.nativeElement.remove()
+      fixture.destroy()
+    })
+  })
+
+  describe('loading state', () => {
+    const renderThemed = (showContent$?: BehaviorSubject<boolean>) => {
+      const data = createFixture({ name: 'plain' }, null, of(undefined), null, false)
+      data.component.routesService = (showContent$ ? { showContent$ } : undefined) as unknown as RoutesService
+      data.fixture.detectChanges()
+      data.currentTheme$.next({ name: 'plain' })
+      data.fixture.detectChanges()
+      const root: HTMLElement = data.fixture.nativeElement
+      return { ...data, root, main: () => root.querySelector('main') as HTMLElement }
+    }
+
+    afterEach(() => {
+      jest.useRealTimers()
+    })
+
+    it('marks the main region busy and shows a hidden spinner while the content is loading', () => {
+      const { fixture, main } = renderThemed(new BehaviorSubject(false))
+      const spinner = main().querySelector('[data-testid="ocx-shell-loading-spinner"]')
+
+      expect(main().getAttribute('aria-busy')).toBe('true')
+      expect(main().getAttribute('id')).toBe('ocx_main_content')
+      expect(spinner?.getAttribute('aria-hidden')).toBe('true')
+      expect(main().querySelector('[aria-live], [role="status"], [role="alert"]')).toBeNull()
+      expect(main().querySelector('router-outlet')).toBeNull()
+      fixture.destroy()
+    })
+
+    it('removes aria-busy and the spinner once the content is shown', () => {
+      const showContent$ = new BehaviorSubject(false)
+      const { fixture, main } = renderThemed(showContent$)
+
+      showContent$.next(true)
+      fixture.detectChanges()
+
+      expect(main().hasAttribute('aria-busy')).toBe(false)
+      expect(main().querySelector('ocx-shell-loading-spinner')).toBeNull()
+      expect(main().querySelector('router-outlet')).not.toBeNull()
+      fixture.destroy()
+    })
+
+    it('is not busy when no routes service is available', () => {
+      const { fixture, main } = renderThemed()
+
+      expect(main().hasAttribute('aria-busy')).toBe(false)
+      expect(main().querySelector('router-outlet')).not.toBeNull()
+      fixture.destroy()
+    })
+
+    it('announces "Loading" only once although loading is signalled repeatedly', async () => {
+      jest.useFakeTimers()
+      const showContent$ = new BehaviorSubject(false)
+      const { fixture } = renderThemed(showContent$)
+      const announce = jest.spyOn(TestBed.inject(LiveAnnouncer), 'announce').mockResolvedValue()
+
+      showContent$.next(false)
+      fixture.detectChanges()
+      await jest.advanceTimersByTimeAsync(5 * LOADING_ANNOUNCE_DELAY_MS)
+
+      expect(announce).toHaveBeenCalledTimes(1)
+      expect(announce).toHaveBeenCalledWith('LOADING', 'polite')
       fixture.destroy()
     })
   })

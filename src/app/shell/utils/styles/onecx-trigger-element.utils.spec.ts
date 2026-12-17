@@ -1,29 +1,73 @@
+import { Event as RouterEvent, NavigationEnd, NavigationStart } from '@angular/router'
 import { dataStyleIdKey } from '@onecx/angular-utils'
+import { Subject } from 'rxjs'
 
 import { getOnecxTriggerElement, initializeOnecxTriggerElementListener } from './onecx-trigger-element.utils'
 
-describe('OneCX trigger element utilities', () => {
+function createFallbackApp(styleId: string): HTMLDivElement {
+  const body = document.createElement('div')
+  body.className = 'onecx-body'
+  const app = document.createElement('div')
+  app.dataset[dataStyleIdKey] = styleId
+  body.appendChild(app)
+  document.body.appendChild(body)
+  return app
+}
+
+describe('initializeOnecxTriggerElementListener', () => {
   beforeEach(() => {
     document.body.innerHTML = ''
     globalThis.onecxTriggerElement = null
   })
 
-  it('tracks hover and focus targets', () => {
-    const addListener = jest.spyOn(document, 'addEventListener')
-    initializeOnecxTriggerElementListener()
+  it('given an interacted element is removed, when navigation ends, then its trigger reference is cleared', () => {
+    const warning = jest.spyOn(console, 'warn').mockImplementation()
+    const routerEvents = new Subject<RouterEvent>()
+    initializeOnecxTriggerElementListener(routerEvents)
     const hovered = document.createElement('button')
     const focused = document.createElement('input')
-    const mouseover = addListener.mock.calls.find(([type]) => type === 'mouseover')?.[1]
-    const focusin = addListener.mock.calls.find(([type]) => type === 'focusin')?.[1]
-
-    if (typeof mouseover !== 'function' || typeof focusin !== 'function') {
-      throw new Error('Trigger event listeners were not registered')
-    }
-    mouseover.call(document, { target: hovered } as unknown as Event)
-    focusin.call(document, { target: focused } as unknown as Event)
-
-    expect(globalThis.onecxTriggerElement).toBe(focused)
+    document.body.append(hovered, focused)
+    hovered.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
+    focused.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
     expect(getOnecxTriggerElement()).toBe(focused)
+
+    const app = createFallbackApp('fallback')
+    focused.remove()
+    routerEvents.next(new NavigationEnd(1, '/mfe', '/welcome'))
+
+    expect(globalThis.onecxTriggerElement).toBeNull()
+    expect(getOnecxTriggerElement()).toBe(app)
+    warning.mockRestore()
+  })
+
+  it('given a disconnected trigger, when a non-NavigationEnd router event occurs, then the trigger reference is kept', () => {
+    const routerEvents = new Subject<RouterEvent>()
+    initializeOnecxTriggerElementListener(routerEvents)
+    const disconnectedTrigger = document.createElement('button')
+    globalThis.onecxTriggerElement = disconnectedTrigger
+
+    routerEvents.next(new NavigationStart(1, '/welcome'))
+
+    expect(globalThis.onecxTriggerElement).toBe(disconnectedTrigger)
+  })
+
+  it('given a connected trigger, when navigation ends, then the trigger reference is kept', () => {
+    const routerEvents = new Subject<RouterEvent>()
+    initializeOnecxTriggerElementListener(routerEvents)
+    const connectedTrigger = document.createElement('button')
+    document.body.appendChild(connectedTrigger)
+    globalThis.onecxTriggerElement = connectedTrigger
+
+    routerEvents.next(new NavigationEnd(1, '/mfe', '/welcome'))
+
+    expect(getOnecxTriggerElement()).toBe(connectedTrigger)
+  })
+})
+
+describe('getOnecxTriggerElement', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    globalThis.onecxTriggerElement = null
   })
 
   it('returns null with a warning if the body container is absent', () => {
@@ -34,6 +78,16 @@ describe('OneCX trigger element utilities', () => {
       'OneCX Trigger Element is null, will fallback to app trigger element as content source.'
     )
     expect(warning).toHaveBeenCalledWith('OneCX Body Element not found. Could not create fallback trigger element.')
+    warning.mockRestore()
+  })
+
+  it('given the trigger is disconnected, when requested, then the connected app is used as fallback', () => {
+    const warning = jest.spyOn(console, 'warn').mockImplementation()
+    globalThis.onecxTriggerElement = document.createElement('button')
+    const app = createFallbackApp('fallback')
+
+    expect(getOnecxTriggerElement()).toBe(app)
+    expect(globalThis.onecxTriggerElement).toBeNull()
     warning.mockRestore()
   })
 

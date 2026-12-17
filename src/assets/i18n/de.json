@@ -1,6 +1,7 @@
 {
   "SHELL": "",
   "SKIP_TO_MAIN_CONTENT": "Zum Hauptinhalt springen",
+  "LOADING": "Wird geladen",
   "PAGE_TITLES": {
     "ABOUT": "Über Shell",
     "ERROR": "Fehler",
@@ -14,7 +15,8 @@
   "LOGOUT": "Abmelden",
   "LOGOUT.TOOLTIP": "Abmelden und zur Anmeldeseite wechseln",
   "WELCOME": {
-    "TITLE": "Hallo"
+    "TITLE": "Hallo",
+    "WORKSPACE": "Workspace:"
   },
   "NOT_FOUND_PAGE": {
     "TITLE": "Die Seite konnte nicht gefunden werden.",
@@ -50,5 +52,14 @@
     "HEADER_LEFT": "Kopfzeile links",
     "HEADER_CENTER": "Kopfzeile mitte",
     "HEADER_RIGHT": "Kopfzeile rechts"
+  },
+  "SHELL_LANDMARKS": {
+    "MAIN_NAVIGATION": "Hauptnavigation"
+  },
+  "GLOBAL_ERROR": {
+    "TITLE": "Etwas ist schiefgelaufen",
+    "DESCRIPTION": "Die Anwendung konnte nicht gestartet werden. Bitte versuchen Sie es erneut. Wenn das Problem weiterhin besteht, wenden Sie sich an Ihre Administration.",
+    "ERROR_CODE": "Fehlercode:",
+    "ACTION": "Erneut versuchen"
   }
 }

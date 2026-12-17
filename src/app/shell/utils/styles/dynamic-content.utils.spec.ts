@@ -32,6 +32,7 @@ describe('dynamic content utils', () => {
 
     const triggerElement = document.createElement('button')
     triggerElement.dataset[dataStyleIdKey] = 'product|app'
+    document.body.appendChild(triggerElement)
     globalThis.onecxTriggerElement = triggerElement
     const fromTrigger = dynamicDocument.createOnecxElement({ this: {} }, 'button')
     expect(fromTrigger.dataset[dataIntermediateStyleIdKey]).toBe('product|app')

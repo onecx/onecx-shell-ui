@@ -2,7 +2,7 @@ import config from './module-federation.config'
 import { withModuleFederation } from '@nx/angular/module-federation'
 import { ModifySourcePlugin, ReplaceOperation } from 'modify-source-webpack-plugin'
 import { createPreloaderWebpackConfig } from '../angular-preloader-webpack.config'
-import { PRIMENG_THEME_LISTENER_REPLACEMENTS } from './primeng-theme-listener-patch'
+import { PRIMENG_THEME_LISTENER_REPLACEMENTS } from '../primeng-theme-listener-patch'
 
 export default createPreloaderWebpackConfig({
   config,

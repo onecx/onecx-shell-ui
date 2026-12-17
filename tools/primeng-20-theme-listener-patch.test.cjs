@@ -1,6 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { patchPrimeNgBaseComponentSource } = require('../pre_loaders/angular-20/primeng-theme-listener-patch.js')
+const { patchPrimeNgBaseComponentSource } = require('../pre_loaders/primeng-theme-listener-patch.js')
 
 const PRIMENG_20_4_0_BASE_COMPONENT_SNIPPET = `
 class BaseComponent {

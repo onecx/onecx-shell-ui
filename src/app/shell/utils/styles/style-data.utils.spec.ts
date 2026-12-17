@@ -41,7 +41,7 @@ describe('style data utilities', () => {
     expect(dataWrapper.dataset[dataMfeElementKey]).toBe('')
   })
 
-  it('does nothing when stopping observation for an unobserved wrapper', () => {
+  it('given an unobserved wrapper, when stopping observation, then no error is thrown', () => {
     expect(() => stopObservingStyleDataWrapper(createWrapper())).not.toThrow()
   })
 

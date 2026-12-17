@@ -20,18 +20,28 @@ describe('initializeOnecxTriggerElementListener', () => {
     globalThis.onecxTriggerElement = null
   })
 
-  it('given an interacted element is removed, when navigation ends, then its trigger reference is cleared', () => {
-    const warning = jest.spyOn(console, 'warn').mockImplementation()
+  it('given hover and focus events, when dispatched on connected elements, then the latest target is stored as trigger', () => {
     const routerEvents = new Subject<RouterEvent>()
     initializeOnecxTriggerElementListener(routerEvents)
     const hovered = document.createElement('button')
     const focused = document.createElement('input')
     document.body.append(hovered, focused)
+
     hovered.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
     focused.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
-    expect(getOnecxTriggerElement()).toBe(focused)
 
+    expect(getOnecxTriggerElement()).toBe(focused)
+  })
+
+  it('given an interacted element is removed, when navigation ends, then its trigger reference is cleared', () => {
+    const warning = jest.spyOn(console, 'warn').mockImplementation()
+    const routerEvents = new Subject<RouterEvent>()
+    initializeOnecxTriggerElementListener(routerEvents)
+    const focused = document.createElement('input')
+    document.body.appendChild(focused)
+    focused.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
     const app = createFallbackApp('fallback')
+
     focused.remove()
     routerEvents.next(new NavigationEnd(1, '/mfe', '/welcome'))
 

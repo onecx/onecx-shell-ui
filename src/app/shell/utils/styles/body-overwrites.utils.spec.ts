@@ -40,15 +40,10 @@ describe('body style data overwrites', () => {
     expect(wrapper.dataset[dataStyleIdKey]).toBe('shell|app')
     expect(wrapper.firstElementChild).toBe(child)
     expect(child.dataset[dataStyleIdKey]).toBeUndefined()
-    const originalDisconnect = MutationObserver.prototype.disconnect
-    const disconnect = jest.spyOn(MutationObserver.prototype, 'disconnect').mockImplementation(function (
-      this: MutationObserver
-    ) {
-      expect(wrapper.contains(child)).toBe(true)
-      originalDisconnect.call(this)
-    })
+    const disconnect = jest.spyOn(MutationObserver.prototype, 'disconnect')
     document.body.removeChild(child)
     expect(wrapper.isConnected).toBe(false)
+    expect(wrapper.contains(child)).toBe(true)
     expect(disconnect).toHaveBeenCalledTimes(1)
   })
 

@@ -406,9 +406,9 @@ export function shareMfContainer() {
     }),
     provideAppInitializer(() => {
       // Load dynamic content initializer lazily to avoid static import
-      const deps = [inject(ConfigurationService), inject(Router).events] as const
+      const [configService, routerEvents] = [inject(ConfigurationService), inject(Router).events]
       return import('./shell/utils/styles/dynamic-content-initializer.utils').then(({ dynamicContentInitializer }) =>
-        dynamicContentInitializer(...deps)
+        dynamicContentInitializer(configService, routerEvents)
       )
     }),
     provideAppInitializer(() => {

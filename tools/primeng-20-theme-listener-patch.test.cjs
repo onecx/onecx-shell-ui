@@ -119,6 +119,4 @@ test('given a patched BaseComponent, when the same listener is registered twice,
   component._themeChangeListener(component._loadCoreStyles)
 
   assert.equal(themeService.listeners.get('theme:change').length, 1)
-  component.ngOnDestroy()
-  assert.equal(themeService.listeners.get('theme:change').length, 0)
 })

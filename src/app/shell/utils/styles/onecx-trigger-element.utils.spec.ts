@@ -4,14 +4,20 @@ import { Subject } from 'rxjs'
 
 import { getOnecxTriggerElement, initializeOnecxTriggerElementListener } from './onecx-trigger-element.utils'
 
-function createFallbackApp(styleId: string): HTMLDivElement {
+function createFallbackApp(): HTMLDivElement {
   const body = document.createElement('div')
   body.className = 'onecx-body'
   const app = document.createElement('div')
-  app.dataset[dataStyleIdKey] = styleId
+  app.dataset[dataStyleIdKey] = 'fallback'
   body.appendChild(app)
   document.body.appendChild(body)
   return app
+}
+
+function setupTriggerListener(): Subject<RouterEvent> {
+  const routerEvents = new Subject<RouterEvent>()
+  initializeOnecxTriggerElementListener(routerEvents)
+  return routerEvents
 }
 
 describe('initializeOnecxTriggerElementListener', () => {
@@ -21,8 +27,7 @@ describe('initializeOnecxTriggerElementListener', () => {
   })
 
   it('given hover and focus events, when dispatched on connected elements, then the latest target is stored as trigger', () => {
-    const routerEvents = new Subject<RouterEvent>()
-    initializeOnecxTriggerElementListener(routerEvents)
+    setupTriggerListener()
     const hovered = document.createElement('button')
     const focused = document.createElement('input')
     document.body.append(hovered, focused)
@@ -35,12 +40,11 @@ describe('initializeOnecxTriggerElementListener', () => {
 
   it('given an interacted element is removed, when navigation ends, then its trigger reference is cleared', () => {
     const warning = jest.spyOn(console, 'warn').mockImplementation()
-    const routerEvents = new Subject<RouterEvent>()
-    initializeOnecxTriggerElementListener(routerEvents)
+    const routerEvents = setupTriggerListener()
     const focused = document.createElement('input')
     document.body.appendChild(focused)
     focused.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
-    const app = createFallbackApp('fallback')
+    const app = createFallbackApp()
 
     focused.remove()
     routerEvents.next(new NavigationEnd(1, '/mfe', '/welcome'))
@@ -51,8 +55,7 @@ describe('initializeOnecxTriggerElementListener', () => {
   })
 
   it('given a disconnected trigger, when a non-NavigationEnd router event occurs, then the trigger reference is kept', () => {
-    const routerEvents = new Subject<RouterEvent>()
-    initializeOnecxTriggerElementListener(routerEvents)
+    const routerEvents = setupTriggerListener()
     const disconnectedTrigger = document.createElement('button')
     globalThis.onecxTriggerElement = disconnectedTrigger
 
@@ -62,8 +65,7 @@ describe('initializeOnecxTriggerElementListener', () => {
   })
 
   it('given a connected trigger, when navigation ends, then the trigger reference is kept', () => {
-    const routerEvents = new Subject<RouterEvent>()
-    initializeOnecxTriggerElementListener(routerEvents)
+    const routerEvents = setupTriggerListener()
     const connectedTrigger = document.createElement('button')
     document.body.appendChild(connectedTrigger)
     globalThis.onecxTriggerElement = connectedTrigger
@@ -94,7 +96,7 @@ describe('getOnecxTriggerElement', () => {
   it('given the trigger is disconnected, when requested, then the connected app is used as fallback', () => {
     const warning = jest.spyOn(console, 'warn').mockImplementation()
     globalThis.onecxTriggerElement = document.createElement('button')
-    const app = createFallbackApp('fallback')
+    const app = createFallbackApp()
 
     expect(getOnecxTriggerElement()).toBe(app)
     expect(globalThis.onecxTriggerElement).toBeNull()

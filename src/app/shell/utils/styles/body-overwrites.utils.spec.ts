@@ -10,27 +10,30 @@ jest.mock('@onecx/angular-utils', () => {
   return { ...actual, isCssScopeRuleSupported: jest.fn() }
 })
 
-function setStyleTrigger(styleId: string, tagName: 'div' | 'button') {
-  const trigger = document.createElement(tagName)
+function setStyleTrigger(styleId: string) {
+  const trigger = document.createElement('div')
   trigger.dataset[dataStyleIdKey] = styleId
   document.body.append(trigger)
   globalThis.onecxTriggerElement = trigger
 }
 
-describe('body style data overwrites', () => {
-  beforeEach(() => {
-    document.body.innerHTML = ''
-    globalThis.onecxTriggerElement = null
-    jest.restoreAllMocks()
-  })
+function resetBodyOverwrites() {
+  document.body.innerHTML = ''
+  globalThis.onecxTriggerElement = null
+  jest.restoreAllMocks()
+}
 
-  afterEach(() => {
-    Reflect.deleteProperty(document.body, 'appendChild')
-    Reflect.deleteProperty(document.body, 'removeChild')
-  })
+function cleanupBodyOverwrites() {
+  Reflect.deleteProperty(document.body, 'appendChild')
+  Reflect.deleteProperty(document.body, 'removeChild')
+}
 
-  it('wraps body children with inherited style data and removes their wrapper', () => {
-    setStyleTrigger('shell|app', 'div')
+describe('body style wrapper lifecycle', () => {
+  beforeEach(resetBodyOverwrites)
+  afterEach(cleanupBodyOverwrites)
+
+  it('given a styled trigger, when a child is appended to body, then it is wrapped with inherited style data', () => {
+    setStyleTrigger('shell|app')
     ensureBodyChangesIncludeStyleData(undefined)
     const child = document.createElement('main')
 
@@ -40,12 +43,27 @@ describe('body style data overwrites', () => {
     expect(wrapper.dataset[dataStyleIdKey]).toBe('shell|app')
     expect(wrapper.firstElementChild).toBe(child)
     expect(child.dataset[dataStyleIdKey]).toBeUndefined()
+  })
+
+  it('given a wrapped body child, when the child is removed from body, then the wrapper is removed and its observer is disconnected', () => {
+    setStyleTrigger('shell|app')
+    ensureBodyChangesIncludeStyleData(undefined)
+    const child = document.createElement('main')
+    document.body.appendChild(child)
+    const wrapper = child.parentElement as HTMLElement
     const disconnect = jest.spyOn(MutationObserver.prototype, 'disconnect')
+
     document.body.removeChild(child)
+
     expect(wrapper.isConnected).toBe(false)
     expect(wrapper.contains(child)).toBe(true)
     expect(disconnect).toHaveBeenCalledTimes(1)
   })
+})
+
+describe('body style data overwrites', () => {
+  beforeEach(resetBodyOverwrites)
+  afterEach(cleanupBodyOverwrites)
 
   it('leaves text and blacklisted body children unwrapped', () => {
     ensureBodyChangesIncludeStyleData(undefined)
@@ -96,7 +114,7 @@ describe('body style data overwrites', () => {
     expect(child.dataset[dataStyleIdKey]).toBeUndefined()
     overlay.removeChild(child)
 
-    setStyleTrigger('trigger|app', 'button')
+    setStyleTrigger('trigger|app')
     const unstyledChild = document.createElement('button')
     overlay.appendChild(unstyledChild)
     expect(overlay.dataset[dataStyleIdKey]).toBe('trigger|app')

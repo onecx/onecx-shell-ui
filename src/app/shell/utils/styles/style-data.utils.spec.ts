@@ -91,11 +91,11 @@ describe('style data utilities', () => {
     expect(emptyIntermediate.dataset[dataIntermediateNoPortalLayoutStylesKey]).toBeUndefined()
     expect(emptyIntermediate.dataset[dataIntermediateMfeElementKey]).toBeUndefined()
   })
+})
 
-  it('removes style data recursively and removes an empty observed wrapper', async () => {
+describe('removeStyleDataRecursive', () => {
+  it('given nested elements with style data, when removing style data recursively, then style attributes are cleared', () => {
     const wrapper = createWrapper({ styleId: 'app', noPortalLayoutStyles: '', mfeElement: '' })
-    document.body.appendChild(wrapper)
-    const disconnect = jest.spyOn(MutationObserver.prototype, 'disconnect')
     const child = document.createElement('span')
     appendIntermediateStyleData(child, { styleId: 'app', noPortalLayoutStyles: '', mfeElement: '' })
     child.dataset[dataStyleIsolationKey] = ''
@@ -105,23 +105,49 @@ describe('style data utilities', () => {
     wrapper.append(child, document.createTextNode('text'))
 
     removeStyleDataRecursive(wrapper)
+
     expect(child.dataset[dataStyleIsolationKey]).toBeUndefined()
     expect(child.dataset[dataIntermediateStyleIdKey]).toBeUndefined()
-
-    observeStyleDataWrapper(wrapper)
-    wrapper.removeChild(child)
-    await new Promise((resolve) => setTimeout(resolve, 0))
-    expect(wrapper.isConnected).toBe(true)
-    wrapper.removeChild(wrapper.firstChild!)
-    await new Promise((resolve) => setTimeout(resolve, 0))
-
-    expect(wrapper.isConnected).toBe(false)
-    expect(disconnect).toHaveBeenCalledTimes(1)
   })
 
   it('skips data cleanup when given an element without a dataset', () => {
     const element = { dataset: undefined, children: [] } as unknown as HTMLElement
 
     expect(() => removeStyleDataRecursive(element)).not.toThrow()
+  })
+})
+
+describe('observeStyleDataWrapper', () => {
+  afterEach(() => {
+    document.body.innerHTML = ''
+    jest.restoreAllMocks()
+  })
+
+  it('given an observed wrapper with multiple nodes, when one child is removed, then the wrapper stays connected', async () => {
+    const wrapper = createWrapper({ styleId: 'app', noPortalLayoutStyles: '', mfeElement: '' })
+    const child = document.createElement('span')
+    wrapper.append(child, document.createTextNode('text'))
+    document.body.appendChild(wrapper)
+    observeStyleDataWrapper(wrapper)
+
+    wrapper.removeChild(child)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(wrapper.isConnected).toBe(true)
+  })
+
+  it('given an observed wrapper with one node, when the last node is removed, then the wrapper is removed and its observer is disconnected', async () => {
+    const wrapper = createWrapper({ styleId: 'app', noPortalLayoutStyles: '', mfeElement: '' })
+    const text = document.createTextNode('text')
+    wrapper.appendChild(text)
+    document.body.appendChild(wrapper)
+    const disconnect = jest.spyOn(MutationObserver.prototype, 'disconnect')
+    observeStyleDataWrapper(wrapper)
+
+    wrapper.removeChild(text)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(wrapper.isConnected).toBe(false)
+    expect(disconnect).toHaveBeenCalledTimes(1)
   })
 })

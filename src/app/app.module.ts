@@ -15,7 +15,6 @@ import {
   CONFIG_KEY,
   ConfigurationService,
   POLYFILL_SCOPE_MODE,
-  RemoteComponentsService,
   ThemeService,
   UserService
 } from '@onecx/angular-integration-interface'
@@ -32,26 +31,19 @@ import { provideThemeConfig } from '@onecx/angular-utils/theme/optimus'
 
 import { CurrentLocationTopic, EventsTopic, OverrideType, Theme, UserProfile } from '@onecx/integration-interface'
 
-import {
-  BASE_PATH,
-  LoadWorkspaceConfigResponse,
-  UserProfileBffService,
-  WorkspaceConfigBffService
-} from 'src/app/shared/generated'
+import { BASE_PATH, UserProfileBffService } from 'src/app/shared/generated'
 import { environment } from 'src/environments/environment'
 
 import { PermissionProxyService } from './shell/services/permission-proxy.service'
-import { RoutesService } from './shell/services/routes.service'
 import { initializationErrorHandler } from './shell/utils/initialization-error-handler.utils'
+import { workspaceConfigInitializer } from './shell/utils/workspace-config-initializer'
 
 import { provideOptimus } from '@openng/optimus-ui/config'
 import { AppComponent } from './app.component'
-import { appRoutes, internalShellRoute } from './app.routes'
+import { appRoutes } from './app.routes'
 import { AppLoadingSpinnerComponent } from './shell/components/app-loading-spinner/app-loading-spinner.component'
 import { GlobalErrorComponent } from './shell/components/error-component/global-error.component'
 import { PortalViewportComponent } from './shell/components/portal-viewport/portal-viewport.component'
-import { ParametersService } from './shell/services/parameters.service'
-import { mapSlots } from './shell/utils/slot-names-mapper'
 import { ImageRepositoryService } from './shell/services/image-repository.service'
 import { MARKED_AS_WRAPPED } from './shell/utils/styles/shared-styles-host-overwrites.utils'
 import { ShellIconLoaderService } from './shell/services/icon-loader.service'
@@ -89,74 +81,6 @@ async function styleInitializer(
       loadPortalLayoutStyles(css)
     })
   ])
-}
-
-function publishCurrentWorkspace(
-  appStateService: AppStateService,
-  loadWorkspaceConfigResponse: LoadWorkspaceConfigResponse
-) {
-  return appStateService.currentWorkspace$.publish({
-    baseUrl: loadWorkspaceConfigResponse.workspace.baseUrl,
-    portalName: loadWorkspaceConfigResponse.workspace.name,
-    workspaceName: loadWorkspaceConfigResponse.workspace.name,
-    routes: loadWorkspaceConfigResponse.routes,
-    homePage: loadWorkspaceConfigResponse.workspace.homePage,
-    microfrontendRegistrations: [],
-    displayName: loadWorkspaceConfigResponse.workspace.displayName,
-    i18n: loadWorkspaceConfigResponse.workspace.i18n
-  })
-}
-
-export async function workspaceConfigInitializer(
-  workspaceConfigBffService: WorkspaceConfigBffService,
-  routesService: RoutesService,
-  themeService: ThemeService,
-  appStateService: AppStateService,
-  remoteComponentsService: RemoteComponentsService,
-  parametersService: ParametersService,
-  router: Router
-) {
-  if (getLocation().applicationPath.startsWith(`/${internalShellRoute}/`)) {
-    return
-  }
-
-  await appStateService.isAuthenticated$.isInitialized
-
-  const loadWorkspaceConfigResponse = await firstValueFrom(
-    workspaceConfigBffService
-      .loadWorkspaceConfig({
-        path: getLocation().applicationPath
-      })
-      .pipe(
-        retry({ delay: 500, count: 3 }),
-        catchError((error) => initializationErrorHandler(error, router))
-      )
-  )
-
-  if (loadWorkspaceConfigResponse) {
-    const parsedProperties = JSON.parse(loadWorkspaceConfigResponse.theme.properties) as Record<
-      string,
-      Record<string, string>
-    >
-
-    const themeWithParsedProperties = {
-      ...loadWorkspaceConfigResponse.theme,
-      properties: parsedProperties
-    }
-
-    await Promise.all([
-      publishCurrentWorkspace(appStateService, loadWorkspaceConfigResponse),
-      routesService
-        .init(loadWorkspaceConfigResponse.routes)
-        .then(urlChangeListenerInitializer(router, appStateService)),
-      applyThemeVariables(themeService, themeWithParsedProperties),
-      remoteComponentsService.remoteComponents$.publish({
-        components: loadWorkspaceConfigResponse.components,
-        slots: mapSlots(loadWorkspaceConfigResponse.slots)
-      })
-    ])
-    parametersService.initialize()
-  }
 }
 
 export async function userProfileInitializer(
@@ -372,14 +296,10 @@ export function shareMfContainer() {
     provideHttpClient(withInterceptorsFromDi()),
     { provide: HTTP_INTERCEPTORS, useClass: StylesheetAssetUrlInterceptor, multi: true },
     provideAppInitializer(() => {
+      const themeService = inject(ThemeService)
       return workspaceConfigInitializer(
-        inject(WorkspaceConfigBffService),
-        inject(RoutesService),
-        inject(ThemeService),
-        inject(AppStateService),
-        inject(RemoteComponentsService),
-        inject(ParametersService),
-        inject(Router)
+        urlChangeListenerInitializer(inject(Router), inject(AppStateService)),
+        (theme) => applyThemeVariables(themeService, theme)
       )
     }),
     provideTranslateService({

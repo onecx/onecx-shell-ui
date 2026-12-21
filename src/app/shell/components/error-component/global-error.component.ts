@@ -10,13 +10,13 @@ import {
   inject
 } from '@angular/core'
 import { ActivatedRoute, Router } from '@angular/router'
-import { TranslateModule, TranslateService } from '@ngx-translate/core'
+import { TranslateService } from '@ngx-translate/core'
 import { Subscription } from 'rxjs'
 
 @Component({
   changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
-  imports: [TranslateModule],
+  imports: [],
   selector: 'ocx-shell-error',
   templateUrl: './global-error.component.html',
   styleUrl: './global-error.component.scss'
@@ -64,8 +64,14 @@ export class GlobalErrorComponent implements AfterViewInit, OnDestroy, OnInit {
 
   // keep the English default until a real translation arrives; an unresolvable key resolves back to itself
   private trackLabel(key: string, field: 'title' | 'description' | 'errorCode' | 'action'): Subscription {
-    return this.translate.stream(key).subscribe((value) => {
-      if (typeof value === 'string' && value && value !== key) this[field] = value
+    return this.translate.stream(key).subscribe({
+      next: (value) => {
+        if (typeof value === 'string' && value && value !== key) this[field] = value
+      },
+      error: (err) => {
+        // the English default stays on screen when the translation stream fails, e.g. the i18n asset did not load
+        console.error('Failed to load translation', key, err)
+      }
     })
   }
 

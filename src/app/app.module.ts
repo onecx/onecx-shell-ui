@@ -346,7 +346,7 @@ declare global {
   }
 }
 
-export async function shareMfContainer() {
+export function shareMfContainer() {
   // @deprecated Use __FEDERATION__ instead of globalThis.onecxWebpackContainer
   window.onecxWebpackContainer = __FEDERATION__ // NOSONAR
 }
@@ -406,9 +406,9 @@ export async function shareMfContainer() {
     }),
     provideAppInitializer(() => {
       // Load dynamic content initializer lazily to avoid static import
-      const configService = inject(ConfigurationService)
+      const [configService, routerEvents] = [inject(ConfigurationService), inject(Router).events]
       return import('./shell/utils/styles/dynamic-content-initializer.utils').then(({ dynamicContentInitializer }) =>
-        dynamicContentInitializer(configService)
+        dynamicContentInitializer(configService, routerEvents)
       )
     }),
     provideAppInitializer(() => {

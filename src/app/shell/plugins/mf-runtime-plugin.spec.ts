@@ -16,7 +16,7 @@ import mfRuntimePlugin, {
 } from './mf-runtime-plugin'
 
 function resetStore(allowedPackageGroups?: string[]): void {
-  (window as any).__mfShareResolution__ = undefined
+  ;(window as any).__mfShareResolution__ = undefined
   if (allowedPackageGroups) {
     getStore().allowedPackageGroups = allowedPackageGroups
   }

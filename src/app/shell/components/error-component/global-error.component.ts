@@ -1,6 +1,7 @@
 import {
   AfterViewInit,
   ChangeDetectionStrategy,
+  OnInit,
   Component,
   ElementRef,
   Input,
@@ -20,7 +21,7 @@ import { Subscription } from 'rxjs'
   templateUrl: './global-error.component.html',
   styleUrl: './global-error.component.scss'
 })
-export class GlobalErrorComponent implements AfterViewInit, OnDestroy {
+export class GlobalErrorComponent implements AfterViewInit, OnDestroy, OnInit {
   private readonly router = inject(Router)
   private readonly route = inject(ActivatedRoute)
   private readonly translate = inject(TranslateService)

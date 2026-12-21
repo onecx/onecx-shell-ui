@@ -4,38 +4,6 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core'
 
 import { GlobalErrorComponent } from './global-error.component'
 
-function render(lang: 'en' | 'de') {
-  TestBed.configureTestingModule({
-    imports: [GlobalErrorComponent, TranslateModule.forRoot()],
-    providers: [
-      { provide: Router, useValue: { navigateByUrl: jest.fn() } },
-      { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: () => 'E42' } } } }
-    ]
-  })
-  const translate = TestBed.inject(TranslateService)
-  translate.setTranslation('en', {
-    GLOBAL_ERROR: {
-      TITLE: 'Something went wrong',
-      DESCRIPTION: 'desc',
-      ERROR_CODE: 'Error code:',
-      ACTION: 'Try again'
-    }
-  })
-  translate.setTranslation('de', {
-    GLOBAL_ERROR: {
-      TITLE: 'Etwas ist schiefgelaufen',
-      DESCRIPTION: 'desc',
-      ERROR_CODE: 'Fehlercode:',
-      ACTION: 'Erneut versuchen'
-    }
-  })
-  translate.use(lang)
-  const fixture = TestBed.createComponent(GlobalErrorComponent)
-  document.body.appendChild(fixture.nativeElement)
-  fixture.detectChanges()
-  return fixture
-}
-
 describe('GlobalErrorComponent', () => {
   it('uses route values, navigates back, and reloads the page', () => {
     const navigateByUrl = jest.fn()

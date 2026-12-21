@@ -182,7 +182,6 @@ The check runs on Linux only. Platform-specific optional dependencies for other 
 for example macOS, are not installed there, so their install scripts are not reviewed.
 If an installation on another operating system fails with `ESTRICTALLOWSCRIPTS`,
 review the package in a pull request in the same way.
-
 ==== Slot Groups
 
 Slot Groups are a layout mechanism in OneCX Shell UI that organize multiple slots into structured regions. They enable flexible positioning and dynamic loading of remote components within defined areas of the shell interface's portal viewport.
@@ -329,6 +328,17 @@ Extensions are defined in the slot configuration and can be managed through the 
 
 Each extension component loaded into the `onecx-shell-extensions` slot receives standard slot inputs and can emit events back to the shell through the OneCX Topic event system.
 
+===== Accessibility rules
+
+The extensions slot is rendered with a size of 0 x 0 pixels and `overflow: hidden`, so that it takes no space in the layout. It is not hidden with `display: none`, `visibility: hidden` or the `hidden` attribute, because live regions such as the toast container must stay rendered to be announced by screen readers. Therefore, a component in this slot must be one of:
+
+* **Non-visual:** it renders nothing visible, for example a service, an event listener or a live region that only announces messages.
+* **Fixed overlay:** everything it shows is positioned with `position: fixed` (or rendered into an overlay container outside the slot, such as the CDK overlay), like the Shell Toast Remote Component.
+
+Never place focusable content (links, buttons, form fields, elements with `tabindex`) in normal flow inside the slot. It would be clipped and invisible, but keyboard users could still tab to it and lose track of the focus (WCAG 2.4.7 Focus Visible, 2.4.11 Focus Not Obscured).
+
+Extensions that animate (for example overlays that slide or fade in) must respect `prefers-reduced-motion: reduce`. The shell stops CSS animations and transitions for this preference globally (except inline styles, ID-based selectors and `!important` declarations); see <<reduced-motion>>.
+
 ==== Shell Toast Remote Component
 
 The Shell Toast component provides a centralized, application-wide notification system for displaying messages across the OneCX Shell and all loaded micro frontends.
@@ -357,103 +367,52 @@ To enable toast messages by using the `OneCXShellToastComponent`, it must be con
 
 Once configured in the extensions slot, any micro frontend can send messages through the `PortalMessageService`, and they will be displayed as toast notifications to the user.
 
+===== Toast Timing Policy
+
+To meet WCAG 2.2.1 (Timing Adjustable) and 4.1.3 (Status Messages), the shell applies a timing policy to every toast:
+
+* `error`, `warn` and `warning` toasts are sticky: they stay until the user closes them. An app-provided `life` or `sticky: false` is ignored.
+* `info` and `success` toasts use the app-provided `life`, or 10 seconds if none is set. `sticky: true` is honoured.
+* Hovering a toast or moving keyboard focus into it pauses its timer; the timer restarts when the pointer or focus leaves the toast.
+* Pressing `Escape` while a toast has focus closes that toast. Toasts sent with `closable: false` have no close button, so `Escape` does nothing for them.
+* Hovering and keyboard focus are tracked separately: the timer stays paused while the pointer is over the toast or the focus is inside it.
+* Identical toasts that are already open are not shown again.
+
+[#reduced-motion]
+==== Reduced Motion
+
+If the user enables the operating system setting to reduce motion (`prefers-reduced-motion: reduce`), the shell:
+
+* stops CSS animations and sets CSS transitions to 0 ms for the whole page (`global-styles.scss`), so elements jump directly to their end state. The reset uses ID-level specificity instead of `!important`, so it overrides class- and element-based rules of components and PrimeNG, but not inline styles, ID-based selectors or `!important` declarations in micro frontends,
+* shows the start-up splash as a static ring without rotation, colour cycling or fade,
+* shows the main region loading indicator as a static ring with the visible text "Loading". The loading state is still announced once to screen readers.
+
+Toast messages are still displayed and announced in this mode.
+
+The reset covers CSS only. Animations started from JavaScript (for example the Web Animations API, `element.animate()` or `@angular/animations`) in micro frontends are not affected. Micro frontends that animate this way must check the preference themselves, for example with `window.matchMedia('(prefers-reduced-motion: reduce)')`, and skip or shorten the animation.
+
 [#shell-version-information]
 === Shell Version Information
+include::shell-version-info.adoc[]
 
-The shell supports a range of Angular versions across all environments. Supported package versions in any environment can be checked using the methods described below.
+include::module-federation-runtime-plugin.adoc[]
 
-==== Primary Method: About Page
+=== Focus ring baseline
 
-The preferred method to check shell version information is through the **About page** in the Shell UI.
-The About page can be accessed by appending `/onecx-shell/about-shell` to your application's base URL:
+The shell ships a global focus-ring baseline (`focus-ring.scss`, part of `global-styles`) for keyboard focus (`:focus-visible`) on links, buttons, form controls and elements with a `tabindex`. It is defined with `:where()` and therefore has lowest specificity (one pseudo-class): any focus style of a remote application or component overrides it. A remote rule written at the same specificity, such as a single class like `.p-button:focus-visible`, ties with the baseline and wins by stylesheet order: the shell's global styles load once at startup, so a stylesheet a remote adds afterwards overrides the ring.
 
-`<application-base-url>/onecx-shell/about-shell`
+The halo is part of the ring: it fills the offset gap and replaces any resting `box-shadow` of the focused element for as long as it keeps focus. Give an element its own `:focus-visible` style to keep a resting shadow while it is focused.
 
-**Examples:**
+Remote authors can adjust the ring with CSS custom properties on `:root` or any ancestor:
 
-* Base URL: `https://myDomain.com/admin` → About page: `https://myDomain.com/onecx-shell/about-shell`
-* Base URL: `https://myDomain.com/portal/admin` → About page: `https://myDomain.com/portal/onecx-shell/about-shell`
-
-The About page displays comprehensive version information for all supported packages and can be accessed in any environment to verify deployed versions.
-
-[NOTE]
-====
-The About page is only available in newer versions of the Shell. If you encounter an error when loading the page, please use the alternative Browser DevTools method described below.
-====
-
-==== Alternative Method: Browser DevTools
-
-You can also use the browser's Developer Tools to access version information:
-
-. Open your browser's Developer Tools
-. Navigate to the Console tab
-. Execute the following command:
-+
-[source,bash]
-----
-window['onecxWebpackContainer']
-----
-. Expand `default` and `angular-core`
-
-This will display a list of all Angular versions that the shell is supporting. The displayed versions represent the maximum supported versions for each major Angular version - **any version less than or equal to the shown version (within the same major) is supported**.
-
-image::shell_version_entries.png[]
-
-==== Angular - Libs Version Compatibility
-
-The following table outlines the compatibility between OneCX library versions and their corresponding Angular framework versions:
-
-[cols="1,1", width="50%"]
+[cols="2,1,3"]
 |===
-|OneCX Libs |Angular
+|Token |Default |Purpose
 
-|v5
-|18
-
-|v6
-|19
-
-|v7
-|20
-
-|v8
-|21
+|`--p-focus-ring-width` |`2px` |Outline width
+|`--p-focus-ring-offset` |`2px` |Gap between element and outline
+|`--p-onecx-focus-ring-color` |`var(--primary-color, var(--primary-color-default))` |Ring colour (at least 3:1 against the surrounding surface)
+|`--p-onecx-focus-ring-inverse-color` |`var(--content-bg-color, var(--content-bg-color-default))` |Halo filling the offset gap, keeps the ring visible on dark surfaces
 |===
 
-NOTE: The major Angular version in the application determines which OneCX library version should be used. While all versions within the major are compatible, it is **recommended to use the lowest possible OneCX library version** that provides the required features and fixes.
-
-For further details on version compatibility, refer to the following resources:
-
-* xref:documentation:onecx-portal-ui-libs:onecx-compatibility.adoc[OneCX Compatibility Documentation]
-* xref:onecx-docs-dev:guides/troubleshooting.adoc#shell-related[Troubleshooting for Shell Issues]
-
-==== React - Libs Version Compatibility
-
-The following table outlines the compatibility between OneCX library versions and their corresponding React framework versions:
-
-[cols="1,1", width="50%"]
-|===
-|OneCX Libs |React
-
-|v8
-|19
-|===
-
-NOTE: The major React version in the application determines which OneCX library version should be used. While all versions within the major are compatible, it is **recommended to use the lowest possible OneCX library version** that provides the required features and fixes.
-
-For further details on version compatibility, refer to the following resources:
-
-* xref:documentation:onecx-portal-ui-libs:onecx-compatibility.adoc[OneCX Compatibility Documentation]
-* xref:onecx-docs-dev:guides/troubleshooting.adoc#shell-related[Troubleshooting for Shell Issues]
-
-=== Upgrading the Shell
-
-Upgrading the OneCX Shell means moving to a newer OneCX library major version in step with the Angular version it supports. Use the Angular - Libs Version Compatibility table above to choose the target library version, then follow the library migration guide for your target Angular version.
-
-==== Library Migration Guides
-
-OneCX ships a migration guide for each Angular major-version transition. Complete the steps in the guide that matches the Angular version you are upgrading to:
-
-* xref:documentation:onecx-portal-ui-libs:migrations/angular-19/index.adoc[Migrate from Angular 18 to Angular 19 (libs v6)]
-* xref:documentation:onecx-portal-ui-libs:migrations/angular-20/index.adoc[Migrate from Angular 19 to Angular 20 (libs v7)]
-* xref:documentation:onecx-portal-ui-libs:migrations/angular-21/index.adoc[Migrate from Angular 20 to Angular 21 (libs v8)]
+In forced-colors mode the ring uses the system `Highlight` colour and the halo is removed. The tokens are expected to be provided by the shared theme preset of the OneCX libs; until then the workspace theme colours apply, and a theme that sets neither of them falls through to the `-default` palette of the libs theme preset, so a keyboard focus indicator is always present.

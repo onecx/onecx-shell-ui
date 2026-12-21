@@ -25,6 +25,7 @@ describe('angular material overwrites utils', () => {
 
     const triggerElement = document.createElement('button')
     triggerElement.dataset['styleId'] = 'product|app'
+    document.body.appendChild(triggerElement)
     globalThis.onecxTriggerElement = triggerElement
     const material = dynamicDocument.createElementFromMaterial({ this: {} }, 'button')
     expect(material.dataset[dataIntermediateStyleIdKey]).toBe('product|app')

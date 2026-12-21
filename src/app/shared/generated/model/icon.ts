@@ -16,5 +16,7 @@ export interface Icon {
     type: string;
     body: string;
     parent?: string;
+    width?: number;
+    height?: number;
 }
 

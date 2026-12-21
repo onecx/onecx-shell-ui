@@ -157,9 +157,17 @@ describe('RoutesService', () => {
       expect(createdRoute?.canActivateChild).toBeDefined()
       expect(createdRoute?.pathMatch).toBe(PathMatch.prefix)
       expect(createdRoute?.data).toBeDefined()
-      expect((createdRoute?.data as any).breadcrumb).toBe('onecx-welcome')
+      expect((createdRoute?.data as any).breadcrumb).toBe('OneCX Welcome')
       expect((createdRoute?.data as any).module).toBe('./OneCXWelcomeModule')
       expect(createdRoute?.title).toBe('OneCX Welcome')
+    })
+
+    it('falls back to productName for the breadcrumb when displayName is empty', async () => {
+      const testRoute = createBffRoute({ displayName: '' })
+      await routerService.init([testRoute])
+
+      const createdRoute = router.config.find((r) => r.path === 'admin/welcome')
+      expect((createdRoute?.data as any).breadcrumb).toBe('onecx-welcome')
     })
 
     it('does not provide a fallback welcome route when there is already a welcome route', async () => {
@@ -226,7 +234,7 @@ describe('RoutesService', () => {
       expect(createdRoute?.loadChildren).toBeDefined()
       expect(createdRoute?.canActivateChild).toBeDefined()
       expect(createdRoute?.pathMatch).toBe(PathMatch.prefix)
-      expect((createdRoute?.data as any).breadcrumb).toBe('onecx-welcome')
+      expect((createdRoute?.data as any).breadcrumb).toBe('OneCX Welcome')
       expect((createdRoute?.data as any).module).toBe('./OneCXWelcomeModule')
       expect(createdRoute?.title).toBe('OneCX Welcome')
 
@@ -348,6 +356,22 @@ describe('RoutesService', () => {
         'remote-loading-error-page',
         { requestedApplicationPath: '/failing-app' }
       ])
+    })
+
+    it('logs app style errors without blocking app state update', async () => {
+      const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+      const testRoute = createBffRoute({ technology: Technologies.Angular })
+      const styleError = new Error('style boom')
+      const updateStylesSpy = jest.spyOn(routerService as any, 'updateAppStyles').mockRejectedValue(styleError)
+      const updateAppStateSpy = jest.spyOn(routerService as any, 'updateAppState').mockResolvedValue(true)
+
+      const result = await (routerService as any).updateAppEnvironment(testRoute, '/admin/welcome/')
+
+      expect(result).toBe(true)
+      expect(updateStylesSpy).toHaveBeenCalledWith(testRoute)
+      expect(updateAppStateSpy).toHaveBeenCalledWith(testRoute, '/admin/welcome/')
+      expect(consoleErrorSpy).toHaveBeenCalledWith(styleError)
+      consoleErrorSpy.mockRestore()
     })
 
     it('covers direct helper logic', async () => {

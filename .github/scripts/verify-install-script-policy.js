@@ -10,7 +10,7 @@ const PACKAGE_NAME = /^(@[a-z0-9][\w.~-]*\/)?[a-z0-9][\w.~-]*$/
 const EXACT_VERSION = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$/
 // Command-line flags and npm_config_* environment variables that relax the policy.
 const BYPASS_FLAG =
-  /--(?:dangerously-allow-all-scripts|allow-scripts|no-strict-allow-scripts)(?![\w-])|--strict-allow-scripts(?:=|\s+)false\b|\bnpm_config_(?:dangerously_allow_all_scripts|allow_scripts|strict_allow_scripts)\s*=/i
+  /--(?:dangerously-allow-all-scripts|allow-scripts|no-strict-allow-scripts)(?![\w-])|--strict-allow-scripts(?:=|\s+)["']?false\b|\bnpm_config_(?:dangerously[-_]allow[-_]all[-_]scripts|allow[-_]scripts|strict[-_]allow[-_]scripts)\s*=/i
 
 const errors = []
 const fail = (project, message) => errors.push(`${project}: ${message}`)

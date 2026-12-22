@@ -9,11 +9,11 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - '.npmrc'
-      - 'pre_loaders/*/*'
-      - 'pre_loaders/*/.npmrc'
+      - 'pre_loaders/**'
       - 'create-dummies.js'
       - 'build-preloaders.sh'
       - '.github/scripts/verify-install-script-policy.js'
+      - '.github/scripts/verify-install-script-policy.test.cjs'
       - '.github/workflows/install-script-policy.yml'
 
 permissions:
@@ -37,6 +37,9 @@ jobs:
         run: |
           npm install --global npm@12
           npm --version
+
+      - name: Test the policy check
+        run: node --test .github/scripts/verify-install-script-policy.test.cjs
 
       - name: Reject blanket, wildcard, name-only and global approvals
         run: node .github/scripts/verify-install-script-policy.js

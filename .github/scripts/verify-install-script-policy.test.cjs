@@ -27,8 +27,20 @@ test('given a quoted false value, the policy command rejects the script', () => 
   assert.match(result.stderr, /script "build" must not pass/)
 })
 
+test('given a quoted flag assignment, the policy command rejects the script', () => {
+  const result = runPolicy('npm install --strict-allow-scripts"=false"')
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /script "build" must not pass/)
+})
+
 test('given a hyphenated environment override, the policy command rejects the script', () => {
   const result = runPolicy('env npm_config_dangerously-allow-all-scripts=true npm install')
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /script "build" must not pass/)
+})
+
+test('given a quoted environment name, the policy command rejects the script', () => {
+  const result = runPolicy("env 'npm_config_dangerously-allow-all-scripts'=true npm install")
   assert.equal(result.status, 1)
   assert.match(result.stderr, /script "build" must not pass/)
 })

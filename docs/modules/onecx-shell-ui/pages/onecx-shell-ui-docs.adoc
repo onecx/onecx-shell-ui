@@ -147,7 +147,9 @@ npm install-scripts deny <package>        # default: the script is not needed
 
 Then run `npm ci` in the repository root and build all pre-loaders with `npm run prebuild`.
 If the installation or builds fail without the script, remove the package's `false` entry from the
-project's `allowScripts` field. Then run `npm install-scripts approve <package>` in that project.
+project's `allowScripts` field.
+Run `npm ci --ignore-scripts` again in that project to restore its installed packages.
+Then run `npm install-scripts approve <package>` in that project.
 Repeat the root installation and pre-loader builds to verify the approval.
 
 * Deny a package unless a clean installation and the pre-loader builds fail without its script.

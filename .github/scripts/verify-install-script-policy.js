@@ -46,7 +46,7 @@ for (const project of projects) {
 
   const manifest = JSON.parse(fs.readFileSync(path.join(project, 'package.json'), 'utf-8'))
   for (const [name, command] of Object.entries(manifest.scripts ?? {})) {
-    if (BYPASS_FLAG.test(command.replace(/['"]/g, ''))) {
+    if (BYPASS_FLAG.test(command.replace(/\\\r?\n/g, '').replace(/\\(.)/g, '$1').replace(/['"]/g, ''))) {
       fail(project, `script "${name}" must not pass a flag or npm_config_* variable that bypasses the install-script policy`)
     }
   }

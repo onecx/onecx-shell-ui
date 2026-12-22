@@ -10,8 +10,21 @@ import {
   inject
 } from '@angular/core'
 import { ActivatedRoute, Router } from '@angular/router'
-import { TranslateService } from '@ngx-translate/core'
-import { Subscription } from 'rxjs'
+import { TranslateService, type Translation } from '@ngx-translate/core'
+import {
+  catchError,
+  defer,
+  EMPTY,
+  ignoreElements,
+  isObservable,
+  map,
+  merge,
+  Observable,
+  of,
+  shareReplay,
+  Subscription,
+  switchMap
+} from 'rxjs'
 
 @Component({
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -64,14 +77,32 @@ export class GlobalErrorComponent implements AfterViewInit, OnDestroy, OnInit {
 
   // keep the English default until a real translation arrives; an unresolvable key resolves back to itself
   private trackLabel(key: string, field: 'title' | 'description' | 'errorCode' | 'action'): Subscription {
-    return this.translate.stream(key).subscribe({
-      next: (value) => {
-        if (typeof value === 'string' && value && value !== key) this[field] = value
-      },
-      error: (err) => {
-        // the English default stays on screen when the translation stream fails, e.g. the i18n asset did not load
+    const changes = merge(this.translate.onLangChange, this.translate.onFallbackLangChange).pipe(
+      map(() => this.getCurrentTranslation(key))
+    )
+    const initial = this.logTranslationErrors(
+      key,
+      defer(() => this.translate.get(key))
+    ).pipe(shareReplay({ bufferSize: 1, refCount: true }))
+    const updates = merge(changes, of(initial)).pipe(switchMap((lookup) => this.logTranslationErrors(key, lookup)))
+    return merge(initial.pipe(ignoreElements()), updates).subscribe((value) => {
+      if (typeof value === 'string' && value && value !== key) this[field] = value
+    })
+  }
+
+  private logTranslationErrors(key: string, lookup: Observable<Translation>): Observable<Translation> {
+    return lookup.pipe(
+      catchError((err) => {
         console.error('Failed to load translation', key, err)
-      }
+        return EMPTY
+      })
+    )
+  }
+
+  private getCurrentTranslation(key: string): Observable<Translation> {
+    return defer(() => {
+      const value = this.translate.getParsedResult(key)
+      return isObservable(value) ? value : of(value)
     })
   }
 

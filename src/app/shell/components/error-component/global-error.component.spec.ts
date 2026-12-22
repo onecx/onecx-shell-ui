@@ -4,53 +4,12 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core'
 import { Observable, throwError } from 'rxjs'
 
 import { GlobalErrorComponent } from './global-error.component'
+import { configureRenderTestBed, mountRendered, render, unmountRendered } from './global-error.harness'
 
-const EN_TRANSLATIONS = {
-  GLOBAL_ERROR: { TITLE: 'Something went wrong', DESCRIPTION: 'desc', ERROR_CODE: 'Error code:', ACTION: 'Try again' }
-}
-const DE_TRANSLATIONS = {
-  GLOBAL_ERROR: {
-    TITLE: 'Etwas ist schiefgelaufen',
-    DESCRIPTION: 'desc',
-    ERROR_CODE: 'Fehlercode:',
-    ACTION: 'Erneut versuchen'
-  }
-}
-
-let mounted: ComponentFixture<GlobalErrorComponent> | undefined
-
-function configureRenderTestBed() {
-  TestBed.configureTestingModule({
-    imports: [GlobalErrorComponent, TranslateModule.forRoot()],
-    providers: [
-      { provide: Router, useValue: { navigateByUrl: jest.fn() } },
-      { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: () => 'E42' } } } }
-    ]
-  })
-}
-
-function mountRendered() {
-  const fixture = TestBed.createComponent(GlobalErrorComponent)
-  mounted = fixture
-  document.body.appendChild(fixture.nativeElement)
-  return fixture
-}
-
-function render(lang: 'en' | 'de') {
-  configureRenderTestBed()
-  const translate = TestBed.inject(TranslateService)
-  translate.setTranslation('en', EN_TRANSLATIONS)
-  translate.setTranslation('de', DE_TRANSLATIONS)
-  translate.use(lang)
-  const fixture = mountRendered()
-  fixture.detectChanges()
-  return fixture
-}
-
-function mockFailingTranslationStream() {
+function mockFailingTranslationLookup() {
   const translate = TestBed.inject(TranslateService)
   return jest
-    .spyOn(translate, 'stream')
+    .spyOn(translate, 'getParsedResult')
     .mockImplementation((key: string | string[]): Observable<string> =>
       throwError(() => new Error('i18n asset failed to load: ' + key))
     )
@@ -109,12 +68,7 @@ describe('GlobalErrorComponent', () => {
 })
 
 describe('GlobalErrorComponent rendering', () => {
-  // the tests below append their host to document.body, so remove it here: an assertion that fails
-  // before the end of the test body would otherwise leak the host into the following tests
-  afterEach(() => {
-    mounted?.nativeElement.remove()
-    mounted = undefined
-  })
+  afterEach(unmountRendered)
 
   it('given a GLOBAL_ERROR key cannot be resolved, when the view renders, then each text shows its English default', () => {
     configureRenderTestBed()
@@ -139,9 +93,9 @@ describe('GlobalErrorComponent rendering', () => {
     expect(fixture.nativeElement.querySelector('button').textContent.trim()).toBe('Erneut versuchen')
   })
 
-  it('given the translation stream fails, when the view renders, then each text shows its English default', () => {
+  it('given the translation lookup fails, when the view renders, then each text shows its English default', () => {
     configureRenderTestBed()
-    const failingStream = mockFailingTranslationStream()
+    const failingLookup = mockFailingTranslationLookup()
     const jsdomError = jest.spyOn(console, 'error').mockImplementation()
     const fixture = mountRendered()
     fixture.detectChanges()
@@ -150,7 +104,7 @@ describe('GlobalErrorComponent rendering', () => {
     // the degradation is logged per key instead of reaching the global error handler
     expect(jsdomError).toHaveBeenCalledTimes(4)
     jsdomError.mockRestore()
-    failingStream.mockRestore()
+    failingLookup.mockRestore()
   })
 
   it('moves focus to the heading and requests no image', () => {

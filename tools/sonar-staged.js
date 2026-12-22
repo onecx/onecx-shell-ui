@@ -127,9 +127,20 @@ async function fetchIssues(host, token, projectKey, pullRequest) {
   }
 }
 
-/** Exports the staged blobs, so the scanner sees exactly what will be committed (not the working tree). */
+/**
+ * Exports the staged blobs, so the scanner sees exactly what will be committed (not the working tree),
+ * and copies the working-tree reports/ next to them. sonar-project.properties (tracked) points
+ * sonar.testExecutionReportPaths and the coverage report into reports/, which is gitignored and
+ * therefore absent from `git checkout-index`; without the copy the scanner cannot parse the test
+ * execution report and fails for any commit. Only these reports are taken from the working tree,
+ * the analysis still runs on the staged blobs alone.
+ */
 function exportIndex(dir) {
   git(['checkout-index', '-a', `--prefix=${dir}${path.sep}`])
+  const reports = path.join(process.cwd(), 'reports')
+  if (fs.existsSync(reports)) {
+    fs.cpSync(reports, path.join(dir, 'reports'), { recursive: true })
+  }
 }
 
 /** The pinned sonarqube-scanner (devDependency) is started with node directly, so no shell is involved on any platform. */

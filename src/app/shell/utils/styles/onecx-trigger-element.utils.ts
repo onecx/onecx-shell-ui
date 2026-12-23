@@ -1,3 +1,6 @@
+import { Event as RouterEvent, NavigationEnd } from '@angular/router'
+import { Observable } from 'rxjs'
+
 declare global {
   var onecxTriggerElement: EventTarget | null
 }
@@ -11,7 +14,7 @@ declare global {
  *
  * The last interacted element is stored in `window.onecxTriggerElement`.
  */
-export function initializeOnecxTriggerElementListener() {
+export function initializeOnecxTriggerElementListener(routerEvents: Observable<RouterEvent>) {
   // Detect last used element and save it as the current trigger
   document.addEventListener('mouseover', (event) => {
     updateOnecxTriggerElement(event.target)
@@ -19,6 +22,12 @@ export function initializeOnecxTriggerElementListener() {
 
   document.addEventListener('focusin', (event) => {
     updateOnecxTriggerElement(event.target)
+  })
+
+  routerEvents.subscribe((event) => {
+    if (event instanceof NavigationEnd) {
+      clearDisconnectedTriggerElement()
+    }
   })
 }
 
@@ -30,7 +39,9 @@ export function initializeOnecxTriggerElementListener() {
  * @returns The current OneCX trigger element or a fallback element. Returns null if no suitable element is found.
  */
 export function getOnecxTriggerElement() {
-  if (globalThis.onecxTriggerElement !== null) {
+  clearDisconnectedTriggerElement()
+
+  if (globalThis.onecxTriggerElement != null) {
     return globalThis.onecxTriggerElement
   }
 
@@ -51,4 +62,11 @@ export function getOnecxTriggerElement() {
 
 function updateOnecxTriggerElement(target: EventTarget | null) {
   globalThis.onecxTriggerElement = target
+}
+
+function clearDisconnectedTriggerElement() {
+  const triggerElement = globalThis.onecxTriggerElement
+  if (triggerElement instanceof Node && !triggerElement.isConnected) {
+    globalThis.onecxTriggerElement = null
+  }
 }

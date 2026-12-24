@@ -152,6 +152,7 @@
     "modify-source-webpack-plugin": "^4.1.0",
     "ngx-translate-testing": "^7.0.0",
     "nx": "23.3.0",
+    "postcss": "^8.5.23",
     "prettier": "^3.6.2",
     "sass": "1.104.1",
     "sonarqube-scanner": "5.1.0",
@@ -176,7 +177,7 @@
     "minimatch@^9.0.0": "^9.0.7",
     "adm-zip": "^0.6.0",
     "axios@^0.31.0": "^0.31.0",
-    "axios@^1.0.0": "^1.16.0",
+    "axios@^1.0.0": "^1.21.1",
     "ws@8.0.0": "^8.21.0",
     "@nx/webpack": {
       "less": "4.9.0"

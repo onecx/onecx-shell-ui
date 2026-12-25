@@ -24,6 +24,13 @@ describe('scope polyfill scope utils', () => {
       expect(match?.slice(1)).toEqual(['[data-style-id="a"]', '[data-style-isolation]'])
     })
 
+    it.each([
+      ['no spaces', '@scope(.a)to(.b)'],
+      ['extra spaces around the keywords', '@scope   (.a)   to   (.b)']
+    ])('given a scope rule with %s, when matched, then captures from and to', (_name, rule) => {
+      expect(matchScope(rule)?.slice(1)).toEqual(['.a', '.b'])
+    })
+
     it('given text without a scope rule, when matched, then returns null', () => {
       expect(matchScope('@media screen')).toBeNull()
     })

@@ -78,8 +78,7 @@ export async function showToast(severity: 'info' | 'error') {
   toast.portalMessages[severity]({ summaryKey: 'KEY' })
   await advance(toast.fixture, 1)
   const item = toastElements(toast.fixture)[0]
-  const button = item?.querySelector<HTMLElement>('button')
-  if (!button) throw new Error('toast with close button not found')
+  const [button] = item.querySelectorAll('button')
   return { ...toast, item, button }
 }
 

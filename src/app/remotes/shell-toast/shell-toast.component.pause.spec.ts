@@ -50,10 +50,16 @@ describe('OneCXShellToastComponent pausing on focus and hover', () => {
 
   it('given a focused toast, when the focus moves within it, then it stays paused', async () => {
     const { fixture, item, button } = await focusedInfoToast()
+    // focus is forwarded to the toast as pointer events: a move within the toast must not forward any
+    const onForwarded = jest.fn()
+    item.addEventListener('mouseenter', onForwarded)
+    item.addEventListener('mouseleave', onForwarded)
 
     focusOut(button, item)
+    focusIn(item, button)
     await advance(fixture, 60000)
 
+    expect(onForwarded).not.toHaveBeenCalled()
     expect(toastElements(fixture)).toHaveLength(1)
   })
 

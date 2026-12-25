@@ -1,3 +1,6 @@
+import { ErrorHandler } from '@angular/core'
+import { TestBed } from '@angular/core/testing'
+
 import {
   advance,
   createShellToast,
@@ -58,14 +61,16 @@ describe('OneCXShellToastComponent keyboard handling', () => {
     expect(toastElements(fixture)).toHaveLength(1)
   })
 
-  it('given an event target that is not an element, when Escape is pressed, then nothing happens', () => {
+  it('given an event target that is not an element, when Escape is pressed, then no error is raised', () => {
     const { fixture } = createShellToast()
+    const handleError = jest.spyOn(TestBed.inject(ErrorHandler), 'handleError')
     const text = document.createTextNode('text')
     fixture.nativeElement.append(text)
 
     const event = pressEscape(text)
 
     expect(event.defaultPrevented).toBe(false)
+    expect(handleError).not.toHaveBeenCalled()
   })
 
   describe('with a toast outside of the component', () => {

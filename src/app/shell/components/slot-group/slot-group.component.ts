@@ -17,9 +17,9 @@ import {
   ResizedEventType
 } from '@onecx/integration-interface'
 import { BehaviorSubject, debounceTime, filter, Subscription } from 'rxjs'
-import { normalizeClassesToString } from '../../utils/normalize-classes.utils'
+import { NgClassInputType, normalizeClassesToString } from '../../utils/normalize-classes.utils'
 
-export type NgClassInputType = string | string[] | Set<string> | { [key: string]: any }
+export type { NgClassInputType }
 
 @Component({
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -131,42 +131,40 @@ export class SlotGroupComponent implements OnInit, OnDestroy {
   }
 
   private observeSlotSizeChanges() {
-    this.resizeObserver = new ResizeObserver((entries) => {
-      const entry = entries[0]
-      if (entry) {
-        const width = entry.contentRect.width
-        const height = entry.contentRect.height
-        this.componentSize$.next({ width, height })
-      }
-    })
+    this.resizeObserver = new ResizeObserver((entries) => this.updateComponentSize(entries[0]))
 
-    this.componentSize$.pipe(debounceTime(this.resizeDebounceTimeMs)).subscribe(({ width, height }) => {
-      const slotGroupResizedEvent: SlotGroupResizedEvent = {
-        type: ResizedEventType.SLOT_GROUP_RESIZED,
-        payload: {
-          slotGroupName: this.name(),
-          slotGroupDetails: { width, height }
-        }
-      }
-      this.resizedEventsTopic.publish(slotGroupResizedEvent)
-    })
+    this.componentSize$
+      .pipe(debounceTime(this.resizeDebounceTimeMs))
+      .subscribe((size) => this.publishSlotGroupResized(size))
 
     this.resizeObserver.observe(this.elementRef.nativeElement)
 
-    const requestedEventsChangedSub = this.requestedEventsChanged$.subscribe((event) => {
-      if (event.payload.type === ResizedEventType.SLOT_GROUP_RESIZED && event.payload.name === this.name()) {
-        const { width, height } = this.componentSize$.getValue()
-        const slotGroupResizedEvent: SlotGroupResizedEvent = {
-          type: ResizedEventType.SLOT_GROUP_RESIZED,
-          payload: {
-            slotGroupName: this.name(),
-            slotGroupDetails: { width, height }
-          }
-        }
-        this.resizedEventsTopic.publish(slotGroupResizedEvent)
-      }
-    })
+    const requestedEventsChangedSub = this.requestedEventsChanged$.subscribe((event) => this.answerSizeRequest(event))
 
     this.subscriptions.push(requestedEventsChangedSub)
+  }
+
+  private updateComponentSize(entry: ResizeObserverEntry | undefined) {
+    if (!entry) return
+
+    const { width, height } = entry.contentRect
+    this.componentSize$.next({ width, height })
+  }
+
+  private answerSizeRequest({ payload }: RequestedEventsChangedEvent) {
+    if (payload.type !== ResizedEventType.SLOT_GROUP_RESIZED || payload.name !== this.name()) return
+
+    this.publishSlotGroupResized(this.componentSize$.getValue())
+  }
+
+  private publishSlotGroupResized({ width, height }: { width: number; height: number }) {
+    const slotGroupResizedEvent: SlotGroupResizedEvent = {
+      type: ResizedEventType.SLOT_GROUP_RESIZED,
+      payload: {
+        slotGroupName: this.name(),
+        slotGroupDetails: { width, height }
+      }
+    }
+    this.resizedEventsTopic.publish(slotGroupResizedEvent)
   }
 }

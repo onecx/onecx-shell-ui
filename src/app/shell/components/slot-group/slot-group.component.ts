@@ -19,8 +19,6 @@ import {
 import { BehaviorSubject, debounceTime, filter, Subscription } from 'rxjs'
 import { NgClassInputType, normalizeClassesToString } from '../../utils/normalize-classes.utils'
 
-export type { NgClassInputType }
-
 @Component({
   changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'ocx-shell-slot-group[name]',

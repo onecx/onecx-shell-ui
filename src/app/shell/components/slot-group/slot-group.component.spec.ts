@@ -1,5 +1,5 @@
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed'
-import { ComponentFixture } from '@angular/core/testing'
+import { ComponentFixture, TestBed } from '@angular/core/testing'
 
 import { createSlotGroup, fakeSlotGroupEnvironment, slotElements } from './slot-group-test-setup.harness'
 import { SlotGroupComponent } from './slot-group.component'
@@ -17,6 +17,7 @@ describe('SlotGroupComponent', () => {
   })
 
   afterEach(() => {
+    TestBed.resetTestingModule()
     jest.restoreAllMocks()
   })
 
@@ -63,6 +64,10 @@ describe('SlotGroupComponent', () => {
 
   it('given the name of the group, when the harness predicate is evaluated, then it matches', async () => {
     expect(await SlotGroupHarness.with({ name: 'test-slot' }).evaluate(harness)).toBe(true)
+  })
+
+  it('given another name, when the harness predicate is evaluated, then it does not match', async () => {
+    expect(await SlotGroupHarness.with({ name: 'other' }).evaluate(harness)).toBe(false)
   })
 
   it('given only a reflected name, when the name is read, then returns the reflected name', async () => {

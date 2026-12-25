@@ -1,5 +1,5 @@
 import { EventEmitter } from '@angular/core'
-import { ComponentFixture } from '@angular/core/testing'
+import { ComponentFixture, TestBed } from '@angular/core/testing'
 
 import { childSlots, createSlotGroup, fakeSlotGroupEnvironment } from './slot-group-test-setup.harness'
 import { SlotGroupComponent } from './slot-group.component'
@@ -21,6 +21,7 @@ describe('SlotGroupComponent slot inputs and outputs', () => {
   })
 
   afterEach(() => {
+    TestBed.resetTestingModule()
     jest.restoreAllMocks()
   })
 

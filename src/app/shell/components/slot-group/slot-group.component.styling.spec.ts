@@ -1,5 +1,5 @@
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed'
-import { ComponentFixture } from '@angular/core/testing'
+import { ComponentFixture, TestBed } from '@angular/core/testing'
 
 import { createSlotGroup, fakeSlotGroupEnvironment, slotElements, sortedClasses } from './slot-group-test-setup.harness'
 import { SlotGroupComponent } from './slot-group.component'
@@ -28,6 +28,7 @@ describe('SlotGroupComponent styling', () => {
   })
 
   afterEach(() => {
+    TestBed.resetTestingModule()
     jest.restoreAllMocks()
   })
 

@@ -1,4 +1,4 @@
-import { ComponentFixture } from '@angular/core/testing'
+import { ComponentFixture, TestBed } from '@angular/core/testing'
 
 import { FakeTopic } from '@onecx/accelerator'
 import { ResizedEventType, TopicResizedEventType } from '@onecx/integration-interface'
@@ -48,6 +48,7 @@ describe('SlotGroupComponent resizing', () => {
   })
 
   afterEach(() => {
+    TestBed.resetTestingModule()
     jest.useRealTimers()
     jest.restoreAllMocks()
   })

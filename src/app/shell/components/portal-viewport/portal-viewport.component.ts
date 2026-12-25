@@ -88,46 +88,10 @@ export class PortalViewportComponent implements OnInit {
   }
 
   constructor() {
-    this.userService.profile$.pipe(untilDestroyed(this)).subscribe((profile) => {
-      this.menuMode =
-        (profile?.accountSettings?.layoutAndThemeSettings?.menuMode?.toLowerCase() as
-          typeof this.menuMode | undefined) ?? this.menuMode
-
-      this.colorScheme =
-        (profile?.accountSettings?.layoutAndThemeSettings?.colorScheme?.toLowerCase() as
-          typeof this.colorScheme | undefined) ?? this.colorScheme
-    })
-
-    this.themeService.currentTheme$
-      .pipe(
-        first(),
-        mergeMap((theme) => {
-          return (
-            theme.faviconUrl
-              ? this.httpClient.get(theme.faviconUrl ?? '', { responseType: 'blob' })
-              : (this.workspaceConfigBffService?.getThemeFaviconByName(theme.name ?? '') ?? of())
-          ).pipe(
-            filter((blob) => !!blob),
-            mergeMap((blob) => from(this.readBlobAsDataURL(blob)))
-          )
-        })
-      )
-      .subscribe((url) => {
-        let link: HTMLLinkElement | null = document.querySelector("link[rel~='icon']")
-        if (!link) {
-          link = document.createElement('link')
-          link.rel = 'icon'
-          document.head.appendChild(link)
-        }
-        if (typeof url === 'string' && url !== null) {
-          link.href = url
-        }
-      })
-
+    this.applyUserLayoutSettings()
+    this.linkThemeFavicon()
     this.currentTheme$ = this.themeService.currentTheme$.asObservable()
-    this.logoLoadingEmitter.subscribe((data: boolean) => {
-      this.themeLogoLoadingFailed = data
-    })
+    this.trackLogoLoadingFailure()
   }
 
   onSkipLinkClick(event: Event) {
@@ -144,6 +108,52 @@ export class PortalViewportComponent implements OnInit {
       map((slotsHaveContent) => slotsHaveContent.some(Boolean)),
       shareReplay({ bufferSize: 1, refCount: true })
     )
+  }
+
+  private applyUserLayoutSettings(): void {
+    this.userService.profile$.pipe(untilDestroyed(this)).subscribe((profile) => {
+      const settings = profile?.accountSettings?.layoutAndThemeSettings
+      this.menuMode = (settings?.menuMode?.toLowerCase() as typeof this.menuMode | undefined) ?? this.menuMode
+      this.colorScheme =
+        (settings?.colorScheme?.toLowerCase() as typeof this.colorScheme | undefined) ?? this.colorScheme
+    })
+  }
+
+  private linkThemeFavicon(): void {
+    this.themeService.currentTheme$
+      .pipe(
+        first(),
+        mergeMap((theme) => this.loadFaviconAsDataURL(theme))
+      )
+      .subscribe((url) => this.setFaviconLink(url))
+  }
+
+  private loadFaviconAsDataURL(theme: Theme): Observable<string | ArrayBuffer | null> {
+    const favicon$: Observable<Blob> = theme.faviconUrl
+      ? this.httpClient.get(theme.faviconUrl, { responseType: 'blob' })
+      : (this.workspaceConfigBffService?.getThemeFaviconByName(theme.name ?? '') ?? of())
+    return favicon$.pipe(
+      filter((blob) => !!blob),
+      mergeMap((blob) => from(this.readBlobAsDataURL(blob)))
+    )
+  }
+
+  private setFaviconLink(url: string | ArrayBuffer | null): void {
+    let link: HTMLLinkElement | null = document.querySelector("link[rel~='icon']")
+    if (!link) {
+      link = document.createElement('link')
+      link.rel = 'icon'
+      document.head.appendChild(link)
+    }
+    if (typeof url === 'string') {
+      link.href = url
+    }
+  }
+
+  private trackLogoLoadingFailure(): void {
+    this.logoLoadingEmitter.subscribe((loadingFailed) => {
+      this.themeLogoLoadingFailed = loadingFailed
+    })
   }
 
   private readBlobAsDataURL(blob: Blob): Promise<string | ArrayBuffer | null> {

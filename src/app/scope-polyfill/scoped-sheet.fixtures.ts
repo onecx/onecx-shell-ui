@@ -1,10 +1,10 @@
 import { CssStyleSheetHandler } from 'src/scope-polyfill/css-style-sheet-updater'
-import { OcxCSSStyleSheet, SelectorPresenceMap } from 'src/scope-polyfill/data'
+import { MutationData, OcxCSSStyleSheet, SelectorPresenceMap } from 'src/scope-polyfill/data'
 import { FakeStyleSheet } from './cssom.fake'
 
-export const scopeCondition = '(@scope([data-style-id="app"]) to ([data-style-isolation]))'
+const scopeCondition = '(@scope([data-style-id="app"]) to ([data-style-isolation]))'
 
-export function scopedCss(rules: string) {
+function scopedCss(rules: string) {
   return `@supports ${scopeCondition} {${rules}}`
 }
 
@@ -18,11 +18,18 @@ export function createScopedSheet(rules: string) {
   return sheet
 }
 
+export function checkedMutation(...mutatedElements: Element[]): MutationData {
+  return { mutatedElements, skipMutationCheck: false }
+}
+
+export function uncheckedMutation(...mutatedElements: Element[]): MutationData {
+  return { mutatedElements, skipMutationCheck: true }
+}
+
 export function updateSheet(
   sheet: FakeStyleSheet,
-  mutatedElements: Element[] = [],
+  mutationData = uncheckedMutation(),
   cache: SelectorPresenceMap = new Map()
 ) {
-  const mutationData = { mutatedElements, skipMutationCheck: mutatedElements.length === 0 }
   CssStyleSheetHandler.updateScopedSheet(asSheet(sheet), mutationData, cache)
 }

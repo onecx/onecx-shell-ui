@@ -1,5 +1,5 @@
 import { installFakeCssRuleClasses } from './cssom.fake'
-import { createScopedSheet, updateSheet } from './scoped-sheet.fixtures'
+import { checkedMutation, createScopedSheet, uncheckedMutation, updateSheet } from './scoped-sheet.fixtures'
 
 const firstChild = ':root  > :nth-child(2)  > :nth-child(1)  > :nth-child(1) '
 
@@ -32,12 +32,13 @@ describe('CssStyleSheetHandler.updateScopedSheet', () => {
   })
 
   it('given a bare pseudo element selector, when updated, then it applies to every element in scope', () => {
-    renderApp('<p></p>')
-    const sheet = createScopedSheet('.x ::marker {color: red;}')
+    renderApp('<p></p><p></p>')
+    const sheet = createScopedSheet('::marker {color: red;}')
+    const secondChild = ':root  > :nth-child(2)  > :nth-child(1)  > :nth-child(2) '
 
     updateSheet(sheet)
 
-    expect(sheet.texts()).toEqual(['.x *:where(0)::marker {color: red;}'])
+    expect(sheet.texts()).toEqual([`*:where(${firstChild}, ${secondChild})::marker {color: red;}`])
   })
 
   it('given an element behind the scope limit, when updated, then it is not selected', () => {
@@ -87,7 +88,7 @@ describe('CssStyleSheetHandler.updateScopedSheet', () => {
     const app = renderApp('<p class="a"></p><section></section>')
     const sheet = createScopedSheet('.a {color: red;}')
 
-    updateSheet(sheet, [app.querySelector('section') as Element])
+    updateSheet(sheet, checkedMutation(app.querySelector('section') as Element))
 
     expect(sheet.texts()).toEqual(['.a:where(0) {color: red;}'])
   })
@@ -97,17 +98,53 @@ describe('CssStyleSheetHandler.updateScopedSheet', () => {
     const sheet = createScopedSheet('.a {color: red;}')
     const cache = new Map<string, boolean>()
 
-    updateSheet(sheet, [document.body], cache)
+    updateSheet(sheet, checkedMutation(document.body), cache)
 
     expect(sheet.texts()).toEqual([`.a:where(${firstChild}) {color: red;}`])
     expect(cache.get('.a')).toBe(true)
+  })
+
+  it('given a mutation with only the ancestor of a descendant selector, when updated, then the rule is left', () => {
+    const app = renderApp('<div class="x"><p class="a"></p></div><section><div class="x"></div></section>')
+    const sheet = createScopedSheet('.x .a {color: red;}')
+
+    updateSheet(sheet, checkedMutation(app.querySelector('section') as Element))
+
+    expect(sheet.texts()).toEqual(['.x .a:where(0) {color: red;}'])
+  })
+
+  it('given a mutation that contains only the second selector of a list, when updated, then it is updated', () => {
+    renderApp('<p class="a"></p>')
+    const sheet = createScopedSheet('.b, .a {color: red;}')
+
+    updateSheet(sheet, checkedMutation(document.body))
+
+    expect(sheet.texts()).toEqual([`.b:where(${firstChild}),.a:where(${firstChild}) {color: red;}`])
+  })
+
+  it('given no mutated elements and an enabled mutation check, when updated, then the rule is updated', () => {
+    renderApp('<p class="a"></p>')
+    const sheet = createScopedSheet('.a {color: red;}')
+
+    updateSheet(sheet, checkedMutation())
+
+    expect(sheet.texts()).toEqual([`.a:where(${firstChild}) {color: red;}`])
+  })
+
+  it('given a skipped mutation check, when the mutation lacks the selector, then the rule is still updated', () => {
+    const app = renderApp('<p class="a"></p><section></section>')
+    const sheet = createScopedSheet('.a {color: red;}')
+
+    updateSheet(sheet, uncheckedMutation(app.querySelector('section') as Element))
+
+    expect(sheet.texts()).toEqual([`.a:where(${firstChild}) {color: red;}`])
   })
 
   it('given a cached absent selector, when updated, then the rule is left as it is', () => {
     renderApp('<p class="a"></p>')
     const sheet = createScopedSheet('.a {color: red;}')
 
-    updateSheet(sheet, [document.body], new Map([['.a', false]]))
+    updateSheet(sheet, checkedMutation(document.body), new Map([['.a', false]]))
 
     expect(sheet.texts()).toEqual(['.a:where(0) {color: red;}'])
   })

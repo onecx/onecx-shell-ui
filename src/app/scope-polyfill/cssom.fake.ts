@@ -8,7 +8,7 @@ interface Block {
   rest: string
 }
 
-export class FakeGroupingRule {
+class FakeGroupingRule {
   constructor(
     readonly prelude: string,
     public cssRules: FakeRule[]
@@ -23,15 +23,15 @@ export class FakeGroupingRule {
   }
 }
 
-export class FakeSupportsRule extends FakeGroupingRule {}
-export class FakeMediaRule extends FakeGroupingRule {}
-export class FakeLayerRule extends FakeGroupingRule {
+class FakeSupportsRule extends FakeGroupingRule {}
+class FakeMediaRule extends FakeGroupingRule {}
+class FakeLayerRule extends FakeGroupingRule {
   get name() {
     return this.conditionText
   }
 }
 
-export class FakeRawRule {
+class FakeRawRule {
   constructor(
     readonly prelude: string,
     readonly body: string
@@ -42,14 +42,14 @@ export class FakeRawRule {
   }
 }
 
-export class FakeKeyframesRule extends FakeRawRule {
+class FakeKeyframesRule extends FakeRawRule {
   get name() {
     return this.prelude.split(' ')[1]
   }
 }
-export class FakeFontFaceRule extends FakeRawRule {}
+class FakeFontFaceRule extends FakeRawRule {}
 
-export class FakeStyleRule {
+class FakeStyleRule {
   constructor(
     public selectorText: string,
     readonly style: { cssText: string },
@@ -62,7 +62,7 @@ export class FakeStyleRule {
   }
 }
 
-export type FakeRule = FakeStyleRule | FakeGroupingRule | FakeRawRule
+type FakeRule = FakeStyleRule | FakeGroupingRule | FakeRawRule
 
 function readBlock(text: string): Block {
   const open = text.indexOf('{')
@@ -94,7 +94,7 @@ const ruleFactories: Record<string, (block: Block) => FakeRule> = {
   '@font-face': (block) => new FakeFontFaceRule(block.prelude, block.body)
 }
 
-export function parseRules(css: string): FakeRule[] {
+function parseRules(css: string): FakeRule[] {
   const rules: FakeRule[] = []
   let rest = css
   while (rest.trim()) {

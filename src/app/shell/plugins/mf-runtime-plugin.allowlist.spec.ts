@@ -29,14 +29,15 @@ describe('mf runtime plugin allowlist', () => {
     expect(['@onecx/foo', 'primeng', 'rxjs'].map(isAllowed)).toEqual([true, true, true])
   })
 
-  it.each(['', undefined, null])(
-    'given the setting %p, when the allowlist is loaded, then no package is allowed',
-    async (setting) => {
-      await givenAllowedPackageGroups(setting)
+  it.each([
+    ['an empty text', ''],
+    ['undefined', undefined],
+    ['null', null]
+  ])('given %s as setting, when the allowlist is loaded, then no package is allowed', async (_label, setting) => {
+    await givenAllowedPackageGroups(setting)
 
-      expect(isAllowed('@onecx/foo')).toBe(false)
-    }
-  )
+    expect(isAllowed('@onecx/foo')).toBe(false)
+  })
 
   it('given an error response, when the allowlist is loaded, then nothing is allowed and it warns', async () => {
     global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 500 })

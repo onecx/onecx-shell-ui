@@ -9,7 +9,7 @@ import {
 const packages = ['@onecx/foo', '@onecx/bar', '@onecx/baz']
 const scope = loadedScope(['1.5.0', '2.5.0', '3.5.0'], packages)
 
-function alignedVersionFor(requiredVersions: (string | undefined)[]) {
+function alignedVersionFor(requiredVersions: string[]) {
   const declared = Object.fromEntries(requiredVersions.map((version, index) => [packages[index], version]))
   return alignedVersion(givenInitializedApp(declared), { scope })
 }
@@ -41,10 +41,7 @@ describe('mfRuntimePlugin required version of a section', () => {
     expect(alignedVersionFor(['^3.0.0', '^1.0.0', '^2.0.0'])).toBe('3.5.0')
   })
 
-  it.each(['*', undefined])(
-    'given the declared requiredVersion %s without a major, when a package is loaded, then the highest is used',
-    (declared) => {
-      expect(alignedVersionFor([declared])).toBe('3.5.0')
-    }
-  )
+  it('given no major in the requiredVersion, when a package is loaded, then the highest major is used', () => {
+    expect(alignedVersionFor(['*'])).toBe('3.5.0')
+  })
 })

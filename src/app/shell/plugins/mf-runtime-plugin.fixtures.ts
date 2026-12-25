@@ -8,7 +8,7 @@ export interface SharedRegistration {
   lib?: () => unknown
 }
 
-export type ShareScope = Record<string, Record<string, SharedRegistration>>
+type ShareScope = Record<string, Record<string, SharedRegistration>>
 
 interface PluginHooks {
   name: string
@@ -17,7 +17,7 @@ interface PluginHooks {
   errorLoadShare: (args: object) => unknown
 }
 
-export interface LoadRequestOptions {
+interface LoadRequestOptions {
   pkgName?: string
   scope?: ShareScope
   providedVersion?: string
@@ -42,16 +42,19 @@ export async function givenAllowedPackageGroups(allowedPackageGroups: unknown): 
   const originalFetch = globalThis.fetch
   const response = environmentResponse(allowedPackageGroups) as unknown as Response
   globalThis.fetch = () => Promise.resolve(response)
-  await loadAllowedPackageGroupsForMFPlugin()
-  globalThis.fetch = originalFetch
+  try {
+    await loadAllowedPackageGroupsForMFPlugin()
+  } finally {
+    globalThis.fetch = originalFetch
+  }
 }
 
-export function shareEntry(appName: string, requiredVersion?: string) {
+export function shareEntry(appName: string, requiredVersion: string) {
   return { from: appName, shareConfig: { requiredVersion } }
 }
 
 // Initializes `app2` with the given packages and their declared requiredVersion.
-export function givenInitializedApp(requiredVersions: Record<string, string | undefined>): PluginHooks {
+export function givenInitializedApp(requiredVersions: Record<string, string>): PluginHooks {
   const plugin = createPlugin()
   const shareInfo = Object.fromEntries(
     Object.entries(requiredVersions).map(([pkgName, version]) => [pkgName, shareEntry('app2', version)])

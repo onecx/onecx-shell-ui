@@ -1,4 +1,5 @@
 import { Route } from '@angular/router'
+import { loadAvailablePreloaders } from './shell/utils/preloader.utils'
 
 // Initialization error page is lazy-loaded via InitErrorModule
 export const internalShellRoute = 'onecx-shell'
@@ -17,6 +18,8 @@ export const appRoutes: Route[] = [
   },
   {
     path: `${internalShellRoute}/about-shell`,
+    // The page lists the Angular versions registered by the preloaders, so all of them have to be loaded first
+    resolve: { preloaders: loadAvailablePreloaders },
     loadChildren: () => import('src/app/about/about.module').then((m) => m.AboutModule),
     title: 'PAGE_TITLES.ABOUT'
   }

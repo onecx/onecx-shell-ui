@@ -65,6 +65,13 @@ describe('selectRequiredPreloaders', () => {
     expect(selectRequiredPreloaders([{ shareScope }], [])).toEqual(allPreloaders)
   })
 
+  it('keeps the fallback complete when a caller changes the returned list', () => {
+    const count = allPreloaders.length
+    selectRequiredPreloaders([{ shareScope: undefined }], []).pop()
+
+    expect(selectRequiredPreloaders([{ shareScope: undefined }], [])).toHaveLength(count)
+  })
+
   it('selects no preloaders when the workspace has no remotes', () => {
     expect(selectRequiredPreloaders([], [])).toEqual([])
   })
@@ -154,7 +161,7 @@ describe('preloader failures', () => {
 
     await expect(loadPreloaderModule(mockPreloader)).rejects.toBe(failure)
     expect(window.onecxPreloaders['mock-key']).toBeUndefined()
-    expect(warning).toHaveBeenCalledWith('Could not load preloader: mock-key. Application might not work as expected.')
+    expect(warning).toHaveBeenCalledWith('Could not load preloader: mock-key')
     expect(error).toHaveBeenCalledWith(failure)
     warning.mockRestore()
     error.mockRestore()

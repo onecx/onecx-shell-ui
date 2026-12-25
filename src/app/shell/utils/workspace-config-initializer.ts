@@ -3,7 +3,7 @@ import { Router } from '@angular/router'
 import { getLocation } from '@onecx/accelerator'
 import { AppStateService, RemoteComponentsService } from '@onecx/angular-integration-interface'
 import type { Theme } from '@onecx/integration-interface'
-import { catchError, firstValueFrom, retry } from 'rxjs'
+import { catchError, defer, firstValueFrom, map, retry } from 'rxjs'
 import { internalShellRoute } from '../../app.routes'
 import { LoadWorkspaceConfigResponse, WorkspaceConfigBffService } from '../../shared/generated'
 import { ParametersService } from '../services/parameters.service'
@@ -37,6 +37,16 @@ async function loadWorkspaceConfig(path: string) {
   )
 }
 
+function loadRequiredPreloaders({ routes, components }: LoadWorkspaceConfigResponse, router: Router) {
+  return firstValueFrom(
+    defer(() => loadPreloadersForWorkspace(routes, components)).pipe(
+      map(() => true),
+      retry({ delay: 500, count: 3 }),
+      catchError((error) => initializationErrorHandler(error, router))
+    )
+  )
+}
+
 export async function workspaceConfigInitializer(
   onRoutesReady: () => Promise<void>,
   applyTheme: (theme: Theme) => Promise<void>
@@ -44,6 +54,7 @@ export async function workspaceConfigInitializer(
   const { applicationPath } = getLocation()
   if (applicationPath.startsWith(`/${internalShellRoute}/`)) return
 
+  const router = inject(Router)
   const appState = inject(AppStateService)
   const routesService = inject(RoutesService)
   const remoteComponents = inject(RemoteComponentsService)
@@ -52,7 +63,8 @@ export async function workspaceConfigInitializer(
   if (!config) return
 
   const { routes, components, slots, theme } = config
-  await loadPreloadersForWorkspace(routes, components)
+  if (!(await loadRequiredPreloaders(config, router))) return
+
   const properties = JSON.parse(theme.properties) as Record<string, Record<string, string>>
   await Promise.all([
     publishCurrentWorkspace(appState, config),

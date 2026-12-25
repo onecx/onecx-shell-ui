@@ -118,3 +118,59 @@ it('given an unavailable workspace, redirects to the initialization error withou
   expect(initRoutes).not.toHaveBeenCalled()
   expect(publishComponents).not.toHaveBeenCalled()
 })
+
+describe('given a failing preloader', () => {
+  const angular21Remote = `${angular21Preloader.name}/${angular21Preloader.exposedModule}`
+
+  beforeEach(() => {
+    window.onecxPreloaders = {}
+    jest.useFakeTimers()
+    jest.spyOn(console, 'warn').mockImplementation()
+    jest.spyOn(console, 'error').mockImplementation()
+  })
+
+  afterEach(() => {
+    jest.useRealTimers()
+    jest.restoreAllMocks()
+  })
+
+  function failAngular21(times: number) {
+    let failures = 0
+    jest.mocked(loadRemote).mockImplementation(async (id) => {
+      if (id === angular21Remote && failures++ < times) throw new Error('Preloader unavailable')
+      const preloader = id === angular21Remote ? angular21Preloader : react19Preloader
+      window.onecxPreloaders[preloader.windowKey] = true
+      return {}
+    })
+  }
+
+  async function initialize() {
+    const initialization = TestBed.runInInjectionContext(() => workspaceConfigInitializer(jest.fn(), jest.fn()))
+    await jest.advanceTimersByTimeAsync(5000)
+    await initialization
+  }
+
+  it('publishes the remotes once a retry succeeds', async () => {
+    const { initRoutes, publishComponents, navigate } = configureWorkspace()
+    failAngular21(3)
+
+    await initialize()
+
+    expect(initRoutes).toHaveBeenCalledWith(workspace.routes)
+    expect(publishComponents).toHaveBeenCalled()
+    expect(navigate).not.toHaveBeenCalled()
+  })
+
+  it('redirects to the initialization error without publishing remotes when all retries fail', async () => {
+    const { initRoutes, publishComponents, navigate } = configureWorkspace()
+    failAngular21(Infinity)
+
+    await initialize()
+
+    expect(navigate).toHaveBeenCalledWith(['portal-initialization-error-page'], {
+      fragment: expect.stringContaining('message=Preloader+unavailable')
+    })
+    expect(initRoutes).not.toHaveBeenCalled()
+    expect(publishComponents).not.toHaveBeenCalled()
+  })
+})

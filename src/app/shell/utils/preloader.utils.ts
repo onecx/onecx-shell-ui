@@ -79,7 +79,7 @@ export function selectRequiredPreloaders(
 ): Preloader[] {
   const scopes = new Set([...routes, ...components].map(({ shareScope }) => shareScope))
   for (const scope of scopes) {
-    if (!allPreloaders.some((preloader) => preloader.shareScope === scope)) return allPreloaders
+    if (!allPreloaders.some((preloader) => preloader.shareScope === scope)) return [...allPreloaders]
   }
   return allPreloaders.filter((preloader) => scopes.has(preloader.shareScope))
 }
@@ -89,6 +89,11 @@ export async function loadPreloadersForWorkspace(
   components: readonly PreloaderMetadata[]
 ) {
   await Promise.all(selectRequiredPreloaders(routes, components).map(loadPreloaderModule))
+}
+
+/** Loads all preloaders, ignoring unavailable ones: their failure is logged by the loader. */
+export async function loadAvailablePreloaders(): Promise<void> {
+  await Promise.allSettled(allPreloaders.map(loadPreloaderModule))
 }
 
 const inFlightPreloaderLoads = new Map<string, Promise<void>>()
@@ -129,7 +134,7 @@ async function loadAndWaitForPreloader(preloader: Preloader): Promise<void> {
     }
   } catch (error) {
     delete window['onecxPreloaders'][preloader.windowKey]
-    console.warn(`Could not load preloader: ${preloader.windowKey}. Application might not work as expected.`)
+    console.warn(`Could not load preloader: ${preloader.windowKey}`)
     console.error(error)
     throw error
   }

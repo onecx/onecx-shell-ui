@@ -1,127 +1,94 @@
 import { TestBed } from '@angular/core/testing'
-import { firstValueFrom, of, throwError } from 'rxjs'
+import { of, throwError } from 'rxjs'
 
 import { FakeTopic } from '@onecx/accelerator'
-import { ThemeService } from '@onecx/angular-integration-interface'
-import { CurrentThemeTopic } from '@onecx/integration-interface'
+import { ImageRepositoryService as ImageRepositoryInterface, ThemeService } from '@onecx/angular-integration-interface'
 
 import { WorkspaceConfigBffService } from 'src/app/shared/generated'
 import { ImageRepositoryService } from './image-repository.service'
 
-const THEME_SERVICE_MOCK = {
-  currentTheme$: new FakeTopic<CurrentThemeTopic>()
-}
-const THEME_NAME = 'dark'
-const THEME_CONFIG = {
-  name: THEME_NAME
-}
+type ImageRepository = { images: Record<string, string> }
+
+const imagePath = (type: string) => `/shell-bff/workspaceConfig/themes/dark/images/${type}`
 
 describe('ImageRepositoryService', () => {
-  let service: ImageRepositoryService
-  let themeService: ThemeService
-  let workspaceConfigBffService: WorkspaceConfigBffService
-  let imageTopicMock: FakeTopic<{ images: { [key: string]: string } }>
+  const getAvailableImageTypes = jest.fn()
+  let published: ImageRepository[]
+  let logError: jest.SpyInstance
 
-  beforeEach(() => {
+  const init = (theme: { name?: string } = { name: 'dark' }) => {
+    const imageRepositoryTopic = new FakeTopic<ImageRepository>()
+    imageRepositoryTopic.subscribe((repository) => published.push(repository))
     TestBed.configureTestingModule({
       providers: [
         ImageRepositoryService,
-        { provide: ThemeService, useValue: THEME_SERVICE_MOCK },
-        {
-          provide: WorkspaceConfigBffService,
-          useValue: { getAvailableImageTypes: jest.fn(), getThemeImageByNameAndRefType: jest.fn() }
-        }
+        { provide: ImageRepositoryInterface, useValue: { imageRepositoryTopic } },
+        { provide: ThemeService, useValue: { currentTheme$: of(theme) } },
+        { provide: WorkspaceConfigBffService, useValue: { getAvailableImageTypes } }
       ]
     })
-    service = TestBed.inject(ImageRepositoryService)
-    themeService = TestBed.inject(ThemeService)
-    workspaceConfigBffService = TestBed.inject(WorkspaceConfigBffService)
-    imageTopicMock = new FakeTopic<{ images: { [key: string]: string } }>()
-    Object.defineProperty((service as any).imageRepositoryInterface, 'imageRepositoryTopic', {
-      value: imageTopicMock,
-      writable: true,
-      configurable: true
-    })
-    themeService.currentTheme$.publish(THEME_CONFIG)
+    TestBed.inject(ImageRepositoryService).init()
+  }
+
+  beforeEach(() => {
+    published = []
+    getAvailableImageTypes.mockReset().mockReturnValue(of({ types: ['logo', 'previewIcon'] }))
+    logError = jest.spyOn(console, 'error').mockImplementation(() => undefined)
   })
 
-  it('should be created', () => {
-    expect(service).toBeTruthy()
+  afterEach(() => {
+    jest.restoreAllMocks()
   })
 
-  it('Should publish images when theme and image types are available', async () => {
-    const expectedKeys = ['logo', 'previewIcon']
-    themeService.currentTheme$.publish(THEME_CONFIG)
-    jest.spyOn(workspaceConfigBffService, 'getAvailableImageTypes').mockReturnValue(of({ types: expectedKeys } as any))
+  it('given a current theme, when initialized, then the image types of that theme are requested', () => {
+    init()
 
-    await service.init()
-    const imagePaths = await firstValueFrom(imageTopicMock.asObservable())
-
-    expect(Object.keys(imagePaths.images)).toEqual(expectedKeys)
-    expect(imagePaths.images['logo']).toBe(`/shell-bff/workspaceConfig/themes/${THEME_CONFIG.name}/images/logo`)
-    expect(imagePaths.images['previewIcon']).toBe(
-      `/shell-bff/workspaceConfig/themes/${THEME_CONFIG.name}/images/previewIcon`
-    )
+    expect(getAvailableImageTypes).toHaveBeenCalledWith('dark')
   })
 
-  describe('error scenarios', () => {
-    it('should publish empty images if getAvailableImageTypes throws an error', async () => {
-      jest
-        .spyOn(workspaceConfigBffService, 'getAvailableImageTypes')
-        .mockReturnValue(throwError(() => new Error('fail')))
-      await service.init()
-      const imagePaths = await firstValueFrom(imageTopicMock.asObservable())
-      expect(imagePaths).toEqual({ images: {} })
-    })
+  it('given available image types, when initialized, then an image path per type is published', () => {
+    init()
 
-    it('should log error and not publish if theme name is missing', async () => {
-      const errorSpy = jest.spyOn(console, 'error')
-      themeService.currentTheme$.publish({})
+    expect(published).toEqual([{ images: { logo: imagePath('logo'), previewIcon: imagePath('previewIcon') } }])
+  })
 
-      await service.init()
-      let emitted = false
-      imageTopicMock.asObservable().subscribe(() => {
-        emitted = true
-      })
+  it('given no image types, when initialized, then an empty image repository is published', () => {
+    getAvailableImageTypes.mockReturnValue(of({ types: [] }))
 
-      expect(emitted).toBe(false)
-      expect(errorSpy).toHaveBeenCalled()
-    })
+    init()
 
-    it('should publish empty images if available types are empty', async () => {
-      themeService.currentTheme$.publish(THEME_CONFIG)
-      jest.spyOn(workspaceConfigBffService, 'getAvailableImageTypes').mockReturnValue(of({ types: [] as any } as any))
+    expect(published).toEqual([{ images: {} }])
+    expect(logError).not.toHaveBeenCalled()
+  })
 
-      await service.init()
-      const imagePaths = await firstValueFrom(imageTopicMock.asObservable())
+  it.each([
+    ['no response body', undefined],
+    ['no type list', {}],
+    ['a type list that is not an array', { types: 'logo' }]
+  ])('given the backend returns %s, when initialized, then it is logged and nothing is listed', (_, response) => {
+    getAvailableImageTypes.mockReturnValue(of(response))
 
-      expect(imagePaths).toEqual({ images: {} })
-    })
+    init()
 
-    it('should publish empty images if available types are not an array', async () => {
-      const errorSpy = jest.spyOn(console, 'error').mockImplementation()
-      themeService.currentTheme$.publish(THEME_CONFIG)
-      jest.spyOn(workspaceConfigBffService, 'getAvailableImageTypes').mockReturnValue(of({ types: 'logo' } as any))
+    expect(published).toEqual([{ images: {} }])
+    expect(logError).toHaveBeenCalledWith('Error: No available image types', expect.any(Error))
+  })
 
-      await service.init()
-      const imagePaths = await firstValueFrom(imageTopicMock.asObservable())
+  it('given the backend fails, when initialized, then it is logged and an empty repository is published', () => {
+    const error = new Error('fail')
+    getAvailableImageTypes.mockReturnValue(throwError(() => error))
 
-      expect(imagePaths).toEqual({ images: {} })
-      expect(errorSpy).toHaveBeenCalled()
-      errorSpy.mockRestore()
-    })
+    init()
 
-    it('should log error and not publish if available types are undefined (error in BFF)', async () => {
-      const errorSpy = jest.spyOn(console, 'error')
-      themeService.currentTheme$.publish(THEME_CONFIG)
-      jest.spyOn(workspaceConfigBffService, 'getAvailableImageTypes').mockReturnValue(of(undefined as any))
+    expect(published).toEqual([{ images: {} }])
+    expect(logError).toHaveBeenCalledWith('Error: fail', error)
+  })
 
-      await service.init()
-      const imagePaths = await firstValueFrom(imageTopicMock.asObservable())
+  it('given a theme without name, when initialized, then it is logged and nothing is published', () => {
+    init({})
 
-      expect(imagePaths).toEqual({ images: {} })
-      expect(errorSpy).toHaveBeenCalled()
-      errorSpy.mockRestore()
-    })
+    expect(published).toEqual([])
+    expect(getAvailableImageTypes).not.toHaveBeenCalled()
+    expect(logError).toHaveBeenCalledWith('Theme name is missing')
   })
 })

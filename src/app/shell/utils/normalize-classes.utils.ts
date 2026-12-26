@@ -1,4 +1,4 @@
-import { NgClassInputType } from '../components/slot-group/slot-group.component'
+export type NgClassInputType = string | string[] | Set<string> | { [key: string]: any }
 
 /**
  * Normalizes various class input formats into a single space-separated string.

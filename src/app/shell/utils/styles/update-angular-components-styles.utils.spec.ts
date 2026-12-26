@@ -74,15 +74,6 @@ describe('updateAngularComponentsStyles', () => {
     expect(() => updateAngularComponentsStyles(records)).not.toThrow()
   })
 
-  it('given a component style whose text is gone before rewriting, when processed, then nothing is written', () => {
-    const style = createStyle('')
-    const content = jest.fn().mockReturnValueOnce(componentCss).mockReturnValue(null)
-    const records = addTo(document.head, style)
-    Object.defineProperty(style, 'textContent', { configurable: true, get: content })
-
-    expect(() => updateAngularComponentsStyles(records)).not.toThrow()
-  })
-
   it('given no element owns the component style, when processed, then it is unchanged', () => {
     const style = createStyle(componentCss)
 

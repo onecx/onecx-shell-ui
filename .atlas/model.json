@@ -145,6 +145,7 @@
                 "paths": [
                   "src/app/a11y/axe-helper.ts",
                   "src/app/scope-polyfill/cssom.fake.ts",
+                  "src/app/scope-polyfill/polyfill.fixtures.ts",
                   "src/app/scope-polyfill/scoped-sheet.fixtures.ts"
                 ]
               },
@@ -287,6 +288,7 @@
     "pre_loaders/primeng-theme-listener-patch.js": "Patches PrimeNG so theme listeners can be removed.",
     "src/app/remotes/shell-toast/shell-toast.component.harness.ts": "Test setup and helpers of the toast specs.",
     "src/app/scope-polyfill/scoped-sheet.fixtures.ts": "Scoped stylesheet fixtures for polyfill specs.",
+    "src/app/scope-polyfill/polyfill.fixtures.ts": "Sheet, DOM and observer helpers for the polyfill mode specs.",
     "src/app/shell/components/error-component/global-error.harness.ts": "Test setup rendering the global error page.",
     "src/app/shell/components/slot-group/slot-group-test-setup.harness.ts": "Test fakes and helpers of the slot group.",
     "src/app/shell/utils/normalize-classes.utils.ts": "Turns any class input into one class string.",
@@ -341,6 +343,7 @@
     "src/app/shell/utils/styles/onecx-trigger-element.utils.ts": "Tracks the last element the user interacted with.",
     "src/app/shell/utils/styles/shared-styles-host-overwrites.utils.ts": "Tags Angular component styles with their app's style id.",
     "src/app/shell/utils/styles/style-data.utils.ts": "Marks elements and wrappers with app style data.",
+    "src/scope-polyfill/class-change-overrides.ts": "Reports class changes of HTML elements to the precision mode.",
     "src/scope-polyfill/polyfill.ts": "Precision and performance modes of the CSS scope polyfill.",
     "src/scope-polyfill/css-style-sheet-updater.ts": "Rewrites @scope rules into plain selectors per stylesheet.",
     "src/scope-polyfill/data.ts": "Types for scoped stylesheets and selector maps.",

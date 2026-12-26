@@ -13,4 +13,5 @@ jobs:
     uses: onecx/ci-angular/.github/workflows/build.yml@v1
     secrets: inherit
     with:
+      cacheNodeModules: true
       helmEventTargetRepository: onecx/onecx-shell

@@ -2,225 +2,215 @@
  * @jest-environment jsdom
  */
 import { TestBed } from '@angular/core/testing'
-import { of, throwError } from 'rxjs'
+import { Observable, of, throwError } from 'rxjs'
 
-import { ensureProperty, FakeTopic } from '@onecx/accelerator'
+import { FakeTopic } from '@onecx/accelerator'
 import { IconService, ThemeService } from '@onecx/angular-integration-interface'
 import { IconCache } from '@onecx/integration-interface'
 
 import { IconBffService } from 'src/app/shared/generated'
 import { ShellIconLoaderService } from './icon-loader.service'
 
-describe('ShellIconLoaderService', () => {
-  let service: ShellIconLoaderService
-  let iconService: IconService
-  let iconTopic: FakeTopic<any>
-  let themeService: ThemeService
-  let iconBffService: IconBffService
+type IconMessage = { type: 'IconRequested'; name: string } | { type: 'IconsReceived' }
 
-  const flushDebounce = async (ms = 100) => {
-    jest.advanceTimersByTime(ms)
-    await Promise.resolve()
-    await Promise.resolve()
+const icon = (name: string, size: Partial<IconCache> = {}) => ({ name, body: '<path />', ...size }) as IconCache
+
+const iconCss = () => document.getElementById('onecx-icons-css')?.textContent ?? ''
+
+const cssRule = (selector: string) =>
+  iconCss()
+    .split('}')
+    .find((rule) => rule.includes(selector)) ?? ''
+
+const decodedSvg = () => atob(/base64,([^"]+)"/.exec(iconCss())?.[1] ?? '')
+
+describe('ShellIconLoaderService', () => {
+  const findIcons = jest.fn()
+  let iconTopic: FakeTopic<IconMessage>
+  let published: IconMessage[]
+
+  const init = (currentTheme$: Observable<unknown> = of({ name: 'dark' })) => {
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: IconService, useValue: { iconTopic } },
+        { provide: ThemeService, useValue: { currentTheme$ } },
+        { provide: IconBffService, useValue: { findIconsByNamesAndRefId: findIcons } }
+      ]
+    })
+    TestBed.inject(ShellIconLoaderService).init()
+  }
+
+  const requestIcons = async (...names: string[]) => {
+    names.forEach((name) => iconTopic.publish({ type: 'IconRequested', name }))
+    await jest.advanceTimersByTimeAsync(100)
   }
 
   beforeEach(() => {
     jest.useFakeTimers()
-
-    TestBed.configureTestingModule({
-      providers: [
-        ShellIconLoaderService,
-        {
-          provide: IconService,
-          useValue: {
-            iconTopic: FakeTopic.create()
-          }
-        },
-        {
-          provide: ThemeService,
-          useValue: {
-            currentTheme$: FakeTopic.create()
-          }
-        },
-        {
-          provide: IconBffService,
-          useValue: {
-            findIconsByNamesAndRefId: jest.fn()
-          }
-        }
-      ]
-    })
-
-    service = TestBed.inject(ShellIconLoaderService)
-    iconService = TestBed.inject(IconService)
-    themeService = TestBed.inject(ThemeService)
-    iconBffService = TestBed.inject(IconBffService)
-    iconTopic = iconService.iconTopic as any
-    ensureProperty(globalThis, ['onecxIcons'], {})
+    findIcons.mockReset().mockReturnValue(of({ icons: [icon('home')] }))
+    iconTopic = new FakeTopic<IconMessage>()
+    published = []
+    iconTopic.subscribe((message) => published.push(message))
+    delete globalThis.onecxIcons
     document.head.innerHTML = ''
-
-    if (!globalThis.btoa) {
-      ensureProperty(globalThis, ['btoa'], (str: string) => Buffer.from(str, 'binary').toString('base64'))
-    }
   })
 
   afterEach(() => {
     jest.useRealTimers()
-    jest.clearAllMocks()
+    jest.restoreAllMocks()
   })
 
-  it('should handle themeService error during init', async () => {
-    const themeService = TestBed.inject(ThemeService)
-    jest.spyOn(console, 'error').mockImplementation()
-    ;(themeService as any).currentTheme$ = throwError(() => new Error('boom'))
+  it('given a current theme, when an icon is requested, then it is fetched for that theme', async () => {
+    init()
 
-    service.init()
+    await requestIcons('home')
 
-    await expect((service as any).themeRefPromise).resolves.toBeUndefined()
-    expect(console.error).toHaveBeenCalledWith('Error fetching current theme during initialization:', expect.any(Error))
+    expect(findIcons).toHaveBeenCalledWith('dark', { names: ['home'] })
   })
 
-  it('should call loadIcons after IconRequested with debounce', async () => {
-    service.init()
-    ;(themeService as any).currentTheme$.publish({ name: 'dark' })
-    const loadSpy = jest.spyOn<any, any>(service as any, 'loadIcons').mockResolvedValue(undefined)
+  it('given two icons requested together, when they are loaded, then one request asks for both', async () => {
+    init()
 
-    ensureProperty(globalThis, ['onecxIcons', 'home'], undefined)
+    await requestIcons('home', 'user')
 
-    iconTopic.publish({ type: 'IconRequested', name: 'home', classType: 'svg' })
-
-    await flushDebounce()
-
-    expect(loadSpy).toHaveBeenCalled()
+    expect(findIcons.mock.calls).toEqual([['dark', { names: ['home', 'user'] }]])
   })
 
-  it('should fetch missing icons, inject CSS, and publish IconsReceived', async () => {
-    service.init()
-    ;(themeService as any).currentTheme$.publish({ name: 'dark' })
-    const iconName = 'home'
-    ensureProperty(globalThis, ['onecxIcons', iconName], undefined)
-    const icon: IconCache = { name: iconName, body: '<path />' } as any
-    const bffSpy = jest.spyOn(iconBffService, 'findIconsByNamesAndRefId').mockReturnValue(of({ icons: [icon] }) as any)
+  it('given the icon exists, when it is requested, then it is cached globally', async () => {
+    init()
 
-    const publishSpy = jest.spyOn(iconTopic, 'publish')
+    await requestIcons('home')
 
-    await (service as any).loadIcons([iconName])
-
-    expect(bffSpy).toHaveBeenCalledWith('dark', { names: [iconName] })
-    expect(globalThis.onecxIcons![iconName]).toEqual(icon)
-
-    const style = document.getElementById('onecx-icons-css') as HTMLStyleElement
-    expect(style).toBeTruthy()
-    expect(style.textContent).toContain(`onecx-theme-icon-svg-${iconName}`)
-    expect(style.textContent).toContain(`onecx-theme-icon-background-${iconName}`)
-    expect(style.textContent).toContain(`onecx-theme-icon-background-before-${iconName}`)
-
-    expect(publishSpy).toHaveBeenCalledWith({ type: 'IconsReceived' })
+    expect(globalThis.onecxIcons?.['home']).toEqual(icon('home'))
   })
 
-  it('should not break if onecxIcons is undefined', async () => {
-    delete globalThis.onecxIcons
+  it('given the icon exists, when it is requested, then receipt is announced', async () => {
+    init()
 
-    service.init()
-    ;(themeService as any).currentTheme$.publish({ name: 'dark' })
+    await requestIcons('home')
 
-    await expect((service as any).loadIcons([])).resolves.toBeUndefined()
+    expect(published).toContainEqual({ type: 'IconsReceived' })
   })
 
-  it('should do nothing when there are no missing icons', async () => {
-    service.init()
-    ;(themeService as any).currentTheme$.publish({ name: 'dark' })
+  it.each([
+    ['svg', '.onecx-theme-icon-svg-home{', 'mask:var(--onecx-icon) no-repeat center/contain;'],
+    ['background', '.onecx-theme-icon-background-home{', 'background:url("data:image/svg+xml;base64,'],
+    [
+      'background-before',
+      '.onecx-theme-icon-background-before-home::before{',
+      'background:url("data:image/svg+xml;base64,'
+    ]
+  ])(
+    'given the icon exists, when it is requested, then a %s style class draws it',
+    async (_, selector, declaration) => {
+      init()
 
-    globalThis.onecxIcons = {}
+      await requestIcons('home')
 
-    const bffSpy = jest.spyOn(iconBffService, 'findIconsByNamesAndRefId')
-    const publishSpy = jest.spyOn(iconTopic, 'publish')
+      expect(cssRule(selector)).toContain(declaration)
+    }
+  )
 
-    await (service as any).loadIcons([])
+  it('given an icon without size, when it is requested, then it is rendered 16 by 16', async () => {
+    init()
 
-    expect(bffSpy).not.toHaveBeenCalled()
-    expect(publishSpy).not.toHaveBeenCalledWith({ type: 'IconsReceived' })
+    await requestIcons('home')
+
+    expect(decodedSvg()).toContain('viewBox="0 0 16 16" width="16" height="16"><path /></svg>')
   })
 
-  it('should set icons to null and skip BFF when theme is missing', async () => {
-    service.init()
-    ;(themeService as any).currentTheme$.publish(undefined)
+  it('given an icon with a size, when it is requested, then it is rendered in that size', async () => {
+    findIcons.mockReturnValue(of({ icons: [icon('home', { width: 24, height: 32 })] }))
+    init()
 
-    ensureProperty(globalThis, ['onecxIcons', 'home'], undefined)
+    await requestIcons('home')
 
-    const bffSpy = jest.spyOn(iconBffService, 'findIconsByNamesAndRefId')
-
-    await (service as any).loadMissingIcons(['home'])
-
-    expect(bffSpy).not.toHaveBeenCalled()
-    expect(globalThis.onecxIcons!['home']).toBeNull()
-
-    const style = document.getElementById('onecx-icons-css') as HTMLStyleElement
-    expect(style).toBeTruthy()
-    expect(style.textContent?.trim()).toBe('')
+    expect(decodedSvg()).toContain('viewBox="0 0 24 32" width="24" height="32">')
   })
 
-  it('should set null when BFF returns no icons', async () => {
-    service.init()
-    ;(themeService as any).currentTheme$.publish({ name: 'dark' })
+  it('given an icon without body, when it is requested, then no style is added', async () => {
+    findIcons.mockReturnValue(of({ icons: [icon('home', { body: undefined })] }))
+    init()
 
-    jest.spyOn(iconBffService, 'findIconsByNamesAndRefId').mockReturnValue(of({ icons: [] }) as any)
+    await requestIcons('home')
 
-    await (service as any).loadMissingIcons(['missing'])
-
-    expect(globalThis.onecxIcons!['missing']).toBeNull()
+    expect(iconCss().trim()).toBe('')
   })
 
-  it('should set null when BFF returns undefined response', async () => {
-    service.init()
-    ;(themeService as any).currentTheme$.publish({ name: 'dark' })
+  it('given earlier loaded styles, when another icon is requested, then both share one style element', async () => {
+    findIcons.mockReturnValueOnce(of({ icons: [icon('home')] })).mockReturnValueOnce(of({ icons: [icon('user')] }))
+    init()
+    await requestIcons('home')
 
-    jest.spyOn(iconBffService, 'findIconsByNamesAndRefId').mockReturnValue(of(undefined as any))
+    await requestIcons('user')
 
-    await (service as any).loadMissingIcons(['home'])
-
-    expect(globalThis.onecxIcons!['home']).toBeNull()
+    expect(document.querySelectorAll('#onecx-icons-css')).toHaveLength(1)
+    expect(iconCss()).toContain('.onecx-theme-icon-svg-home{')
+    expect(iconCss()).toContain('.onecx-theme-icon-svg-user{')
   })
 
-  it('should handle BFF errors by logging and setting null', async () => {
-    service.init()
-    ;(themeService as any).currentTheme$.publish({ name: 'dark' })
+  it('given a cached icon, when it is requested again, then nothing is fetched or announced', async () => {
+    globalThis.onecxIcons = { home: icon('home') }
+    init()
 
-    jest.spyOn(iconBffService, 'findIconsByNamesAndRefId').mockReturnValue(throwError(() => new Error('BFF fail')))
+    await requestIcons('home')
 
-    const errorSpy = jest.spyOn(console, 'error').mockImplementation()
-
-    await (service as any).loadMissingIcons(['home'])
-
-    expect(errorSpy).toHaveBeenCalled()
-    expect(globalThis.onecxIcons!['home']).toBeNull()
+    expect(findIcons).not.toHaveBeenCalled()
+    expect(published).not.toContainEqual({ type: 'IconsReceived' })
   })
 
-  it('should create a singleton style element', () => {
-    const ensure = (service as any).ensureGlobalStyle.bind(service)
+  it.each([
+    ['an empty icon list', { icons: [] }],
+    ['no response body', undefined]
+  ])('given the backend returns %s, when an icon is requested, then it is cached as null', async (_, response) => {
+    findIcons.mockReturnValue(of(response))
+    init()
 
-    const s1 = ensure()
-    const s2 = ensure()
+    await requestIcons('home')
 
-    expect(s1).toBe(s2)
-
-    const styles = document.querySelectorAll('#onecx-icons-css')
-    expect(styles).toHaveLength(1)
+    expect(globalThis.onecxIcons?.['home']).toBeNull()
   })
 
-  it('should insert rules for svg, background, and background-before', () => {
-    const ensure = (service as any).ensureGlobalStyle.bind(service)
-    const style = ensure()
+  it('given the backend fails, when an icon is requested, then the error is logged and null is cached', async () => {
+    const error = new Error('BFF fail')
+    findIcons.mockReturnValue(throwError(() => error))
+    const log = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    init()
 
-    ;(service as any).injectCss('home', '<path />', style)
+    await requestIcons('home')
 
-    const css = style.textContent ?? ''
-    expect(css).toContain('onecx-theme-icon-svg-home')
-    expect(css).toContain('onecx-theme-icon-background-home')
-    expect(css).toContain('onecx-theme-icon-background-before-home')
+    expect(log).toHaveBeenCalledWith('Error loading missing icons:', error)
+    expect(globalThis.onecxIcons?.['home']).toBeNull()
+  })
 
-    expect(css).toContain('mask:')
-    expect(css).toContain('background:url')
-    expect(css).toContain('::before')
+  it('given no theme is set, when an icon is requested, then null is cached without a backend call', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    init(of(undefined))
+
+    await requestIcons('home')
+
+    expect(findIcons).not.toHaveBeenCalled()
+    expect(globalThis.onecxIcons?.['home']).toBeNull()
+    expect(iconCss().trim()).toBe('')
+  })
+
+  it('given the theme cannot be read, when initialized, then the error is logged', async () => {
+    const error = new Error('boom')
+    const log = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+
+    init(throwError(() => error))
+    await jest.advanceTimersByTimeAsync(0)
+
+    expect(log).toHaveBeenCalledWith('Error fetching current theme during initialization:', error)
+  })
+
+  it('given the theme cannot be read, when an icon is requested, then null is cached without a backend call', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    init(throwError(() => new Error('boom')))
+
+    await requestIcons('home')
+
+    expect(findIcons).not.toHaveBeenCalled()
+    expect(globalThis.onecxIcons?.['home']).toBeNull()
   })
 })

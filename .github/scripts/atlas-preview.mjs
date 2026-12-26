@@ -164,38 +164,57 @@ function arg(args, name) {
   return args[i + 1];
 }
 
+const readText = (file) => fs.readFileSync(file, "utf8");
+const readJson = (file) => JSON.parse(readText(file));
+
+function driftCommand(args) {
+  const index = readJson(path.join(args[0], "index.json"));
+  const model = readJson(arg(args, "--model"));
+  const nameStatus = readText(arg(args, "--changed"));
+  const withinFile = arg(args, "--within");
+  const within = withinFile === undefined ? undefined : readText(withinFile);
+  process.stdout.write(JSON.stringify(drift({ index, model, nameStatus, within })) + "\n");
+}
+
+function commentCommand(args) {
+  const failed = arg(args, "--failed");
+  const driftFailed = arg(args, "--drift-failed");
+  const d = failed || driftFailed ? null : readJson(arg(args, "--drift"));
+  process.stdout.write(comment({ drift: d, artifactUrl: arg(args, "--artifact-url"), artifact: arg(args, "--artifact"), sha: arg(args, "--sha") || "", failed, driftFailed }));
+}
+
+function modelProblems(file) {
+  try {
+    return checkModel(readModel(file));
+  } catch (e) {
+    return [e.message];
+  }
+}
+
+function checkModelCommand(args) {
+  const problems = modelProblems(args[0]);
+  for (const p of problems) process.stderr.write(`::error::${p}\n`);
+  if (problems.length) process.exitCode = 1;
+}
+
+function dispatchContextCommand(args) {
+  const maxChars = arg(args, "--max-chars");
+  process.stdout.write(dispatchContext(readJson(args[0]), maxChars === undefined ? 4000 : Number(maxChars)));
+}
+
+const COMMANDS = {
+  inline: (args) => inline(args[0], { focusLatest: args.includes("--focus-latest") }),
+  drift: driftCommand,
+  comment: commentCommand,
+  "check-model": checkModelCommand,
+  "dispatch-context": dispatchContextCommand,
+};
+
 function main(argv) {
   const [cmd, ...args] = argv;
-  if (cmd === "inline") {
-    inline(args[0], { focusLatest: args.includes("--focus-latest") });
-  } else if (cmd === "drift") {
-    const index = JSON.parse(fs.readFileSync(path.join(args[0], "index.json"), "utf8"));
-    const model = JSON.parse(fs.readFileSync(arg(args, "--model"), "utf8"));
-    const nameStatus = fs.readFileSync(arg(args, "--changed"), "utf8");
-    const withinFile = arg(args, "--within");
-    const within = withinFile === undefined ? undefined : fs.readFileSync(withinFile, "utf8");
-    process.stdout.write(JSON.stringify(drift({ index, model, nameStatus, within })) + "\n");
-  } else if (cmd === "comment") {
-    const failed = arg(args, "--failed");
-    const driftFailed = arg(args, "--drift-failed");
-    const d = failed || driftFailed ? null : JSON.parse(fs.readFileSync(arg(args, "--drift"), "utf8"));
-    process.stdout.write(comment({ drift: d, artifactUrl: arg(args, "--artifact-url"), artifact: arg(args, "--artifact"), sha: arg(args, "--sha") || "", failed, driftFailed }));
-  } else if (cmd === "check-model") {
-    let problems;
-    try {
-      problems = checkModel(readModel(args[0]));
-    } catch (e) {
-      problems = [e.message];
-    }
-    for (const p of problems) process.stderr.write(`::error::${p}\n`);
-    if (problems.length) process.exitCode = 1;
-  } else if (cmd === "dispatch-context") {
-    const maxChars = arg(args, "--max-chars");
-    process.stdout.write(dispatchContext(JSON.parse(fs.readFileSync(args[0], "utf8")), maxChars === undefined ? 4000 : Number(maxChars)));
-  } else {
-    process.stderr.write("usage: atlas-preview.mjs inline|drift|comment|check-model|dispatch-context …\n");
-    process.exitCode = 2;
-  }
+  if (Object.hasOwn(COMMANDS, cmd)) return COMMANDS[cmd](args);
+  process.stderr.write("usage: atlas-preview.mjs inline|drift|comment|check-model|dispatch-context …\n");
+  process.exitCode = 2;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main(process.argv.slice(2));

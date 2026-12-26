@@ -79,6 +79,19 @@ describe('body style wrapper lifecycle', () => {
     expect(disconnect).toHaveBeenCalledTimes(1)
   })
 
+  it('given a styled child and a styled trigger, when appended to body, then the wrapper has the child style', () => {
+    setStyleTrigger('trigger|app')
+    ensureBodyChangesIncludeStyleData(undefined)
+    const child = document.createElement('main')
+    child.dataset[dataStyleIdKey] = 'child|app'
+
+    document.body.appendChild(child)
+
+    const wrapper = child.parentElement
+
+    expect(wrapper?.dataset[dataStyleIdKey]).toBe('child|app')
+  })
+
   it('given no trigger, when a child is appended to body, then it is wrapped without style data and a warning is logged', () => {
     const warning = silenceWarnings()
     ensureBodyChangesIncludeStyleData(undefined)
@@ -157,6 +170,17 @@ describe('Angular Material overlay container style data', () => {
     expect(overlay.childElementCount).toBe(1)
   })
 
+  it('given a styled child and a styled trigger, when appended to the overlay, then the overlay takes the child style', () => {
+    const overlay = appendOverlay()
+    setStyleTrigger('trigger|app')
+    const child = document.createElement('button')
+    child.dataset[dataStyleIdKey] = 'child|app'
+
+    overlay.appendChild(child)
+
+    expect(overlay.dataset[dataStyleIdKey]).toBe('child|app')
+  })
+
   it('given a styled overlay and no style data source, when a child is appended, then the overlay keeps its style data', () => {
     silenceWarnings()
     const overlay = appendOverlay()
@@ -197,6 +221,15 @@ describe('precision polyfill updates', () => {
     expect(updateStyleSheets).toHaveBeenCalledWith([
       expect.objectContaining({ type: 'childList', target: document.body, addedNodes: [wrapper] })
     ])
+  })
+
+  it('given no precision mode, when a child is appended without scope support, then styles are not updated', () => {
+    silenceWarnings()
+    ensureBodyChangesIncludeStyleData(undefined)
+
+    document.body.appendChild(document.createElement('div'))
+
+    expect(updateStyleSheets).not.toHaveBeenCalled()
   })
 
   it('given native scope support, when a child is appended in precision mode, then the style sheets are not updated', () => {

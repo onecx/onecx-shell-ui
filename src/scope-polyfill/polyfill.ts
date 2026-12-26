@@ -1,15 +1,14 @@
 import { CssStyleSheetHandler } from './css-style-sheet-updater'
-import { OcxCSSStyleSheet, OcxOwnerNode, ScopeSelectorPresenceMap, SelectorPresenceMap } from './data'
+import { OcxCSSStyleSheet, OcxOwnerNode, ScopeSelectorPresenceMap } from './data'
+import { overrideHtmlElementClassChanges } from './class-change-overrides'
+import { deconstructExistingStyleSheets, deconstructScopeRule } from './scope-rule-deconstruction'
 import {
   dataStyleIdKey,
   containsSupportsRule,
   isScopedStyleSheet,
   mutationListToUniqueNodes,
   nodeToStyleIdSelectors,
-  normalize,
-  findSupportsRule,
-  matchScope,
-  supportsConditionTextToScopeRuleText
+  normalize
 } from './utils'
 
 const scopedSheetNodes = new Set()
@@ -83,111 +82,6 @@ function getStyleElementsToCheck(mutationList: MutationRecord[]) {
 }
 
 /**
- * Deletes @supports rule from style sheet and reinserts rules at right position with matched scope as selector
- */
-function deconstructScopeRule(styleElement: HTMLStyleElement) {
-  if (!styleElement.sheet || !containsSupportsRule(styleElement.sheet)) return
-
-  const supportsRule = findSupportsRule(styleElement.sheet)
-  if (!supportsRule) return
-
-  const [match, from] = matchScope(supportsConditionTextToScopeRuleText(supportsRule.conditionText)) ?? []
-  if (!match) {
-    console.warn('Expected to have a scoped sheet for:', styleElement.sheet)
-    return
-  }
-  if (!(styleElement as any).onecxOriginalCss) {
-    return legacyDeconstructScopeRule(styleElement.sheet, supportsRule, from)
-  }
-
-  return originalCssBasedDeconstructScopeRule(styleElement, supportsRule, from)
-}
-
-/**
- * This function operates on the original css that was used to create the style element.
- * It replaces :root with & and wraps all rules with the selector coming from the @scope rule.
- * The rules that cannot be wrapped (e.g., CSSKeyFramesRule and CSSFontFaceRule) are reinserted as they are on the top of the style sheet.
- *
- * Its important that this function will create a new style sheet and remove the old one. Without that operation some style will not be applied correctly (e.g., border shorthand).
- * @param styleElement - HTMLStyleElement
- * @param supportsRule - CSSSupportsRule that contains the @scope rule
- * @param fromSelector - selector coming from the @scope rule (e.g., [data-style-id="shell-ui"])
- */
-function originalCssBasedDeconstructScopeRule(
-  styleElement: HTMLStyleElement,
-  supportsRule: CSSSupportsRule,
-  fromSelector: string
-) {
-  if (!styleElement.sheet) return
-  const originalCss = (styleElement as any).onecxOriginalCss as string
-
-  // Construct new style element with available selector and original css with :root replaced with & and unwrappable rules extracted from supports rule to the top of the style sheet
-  const actualCss = originalCss.replace(/(:root|html)\b/g, '&')
-  const newStyleElement = document.createElement('style')
-  const unwrappableRulesContent = Array.from(supportsRule.cssRules)
-    .filter(isUnwrappableRule)
-    .map((r) => r.cssText)
-    .join('')
-  const fromSelectorWithWhere = `:where(${fromSelector})`
-  const newStyleContent = `${unwrappableRulesContent} ${fromSelectorWithWhere} {${actualCss}}`
-  newStyleElement.appendChild(document.createTextNode(newStyleContent))
-
-  // Remove old style element
-  document.head.removeChild(styleElement)
-
-  // Copy attributes from old style element to new one
-  const attributes = styleElement.attributes
-  for (let i = 0; i < attributes.length; i++) {
-    const attr = attributes.item(i)
-    if (attr) {
-      newStyleElement.setAttribute(attr.name, attr.value)
-    }
-  }
-  // Insert new style element
-  document.head.appendChild(newStyleElement)
-}
-
-/**
- * This function operates on the CSSStyleSheet and deconstructs the @supports rule by deleting it and reinserting all rules inside the @supports rule.
- * Each rule that can be wrapped inside a selector (e.g., CSSStyleRule) is wrapped with the selector coming from the @scope rule.
- * @param sheet - CSSStyleSheet
- * @param supportsRule - CSSSupportsRule that contains the @scope rule
- * @param fromSelector - selector coming from the @scope rule (e.g., [data-style-id="shell-ui"])
- */
-function legacyDeconstructScopeRule(sheet: CSSStyleSheet, supportsRule: CSSSupportsRule, fromSelector: string) {
-  sheet.deleteRule(Array.from(sheet.cssRules).findIndex((rule) => rule === supportsRule))
-  for (const rule of Array.from(supportsRule.cssRules)) {
-    const index = sheet.cssRules.length <= 0 ? 0 : sheet.cssRules.length
-    if (isWrappableRule(rule)) {
-      const wrappedRuleText = rule.cssText.replace(/:scope/g, '&')
-      const wrapped = `${normalize(fromSelector)} {${wrappedRuleText}}`
-      sheet.insertRule(wrapped, index)
-    } else {
-      sheet.insertRule(rule.cssText, index)
-    }
-  }
-}
-
-function deconstructExistingStyleSheets() {
-  const styleNodes = document.head.querySelectorAll('style')
-  styleNodes.forEach((style) => deconstructScopeRule(style))
-}
-
-/**
- * Returns true if css rule can be wrapped inside a selector (e.g. CSSKeyFramesRule and CSSFontFaceRule can not be nested inside a selector)
- */
-function isWrappableRule(rule: CSSRule) {
-  return !(rule instanceof CSSKeyframesRule || rule instanceof CSSFontFaceRule)
-}
-
-/**
- * Returns true if css rule can not be wrapped inside a selector (e.g. CSSKeyFramesRule and CSSFontFaceRule can not be nested inside a selector)
- */
-function isUnwrappableRule(rule: CSSRule) {
-  return !isWrappableRule(rule)
-}
-
-/**
  * Ensures that all scoped style sheets are updated by the polyfill on the following events:
  * - HTMLElement.appendChild call
  * - HTMLElement.className call
@@ -198,7 +92,7 @@ function isUnwrappableRule(rule: CSSRule) {
 export function overrideHtmlElementAppendAndClassChanges() {
   if (typeof CSSScopeRule === 'undefined') {
     overrideHtmlElementAppend()
-    overrideHtmlElementClassChanges()
+    overrideHtmlElementClassChanges(updateStyleSheetsForClassChange)
   }
 }
 
@@ -256,18 +150,17 @@ export function updateStyleSheets(mutationList: MutationRecord[]) {
       CssStyleSheetHandler.changeToScopedSheet(sheet)
       setupStyleNodeObserver(sheet as OcxCSSStyleSheet)
     }
-    if (isScopedStyleSheet(sheet)) {
-      if (isSelectorInChangedList(sheet.ownerNode.ocxFrom, distinctStyleIdSelectors)) {
-        if (!scopeSelectorsCache.has(sheet.ownerNode.ocxMatch)) {
-          scopeSelectorsCache.set(sheet.ownerNode.ocxMatch, new Map())
-        }
-        executeManualUpdateOfStyleSheet(
-          sheet,
-          nodesFromMutationList,
-          scopeSelectorsCache.get(sheet.ownerNode.ocxMatch) ?? new Map()
-        )
-      }
+    if (!isScopedStyleSheet(sheet)) continue
+    if (!isSelectorInChangedList(sheet.ownerNode.ocxFrom, distinctStyleIdSelectors)) continue
+
+    if (!scopeSelectorsCache.has(sheet.ownerNode.ocxMatch)) {
+      scopeSelectorsCache.set(sheet.ownerNode.ocxMatch, new Map())
     }
+    CssStyleSheetHandler.updateScopedSheet(
+      sheet,
+      { mutatedElements: nodesFromMutationList, skipMutationCheck: false },
+      scopeSelectorsCache.get(sheet.ownerNode.ocxMatch) ?? new Map()
+    )
   }
 }
 
@@ -288,68 +181,6 @@ function overrideHtmlElementAppend() {
         removedNodes: createNodeList([])
       } as MutationRecord
     ])
-    return result
-  }
-}
-
-function overrideHtmlElementClassChanges() {
-  const originalClassNameSetter = (HTMLElement.prototype as any).__lookupSetter__('className')
-
-  Object.defineProperty(HTMLElement.prototype, 'className', {
-    set: function (val) {
-      let result
-      if (originalClassNameSetter) {
-        result = originalClassNameSetter.call(this, val)
-      }
-      updateStyleSheetsForClassChange(this)
-      return result
-    }
-  })
-
-  const originalClassListGetter = (HTMLElement.prototype as any).__lookupGetter__('classList')
-
-  Object.defineProperty(HTMLElement.prototype, 'classList', {
-    get: function () {
-      const classList = originalClassListGetter.call(this)
-      classList.ocxHtmlElement = this
-      return classList
-    },
-    configurable: true
-  })
-
-  const domTokenListOriginalAdd = DOMTokenList.prototype.add
-
-  DOMTokenList.prototype.add = function (...tokens: string[]) {
-    const result = domTokenListOriginalAdd.call(this, ...tokens)
-    const element = (this as any).ocxHtmlElement
-    if (element) updateStyleSheetsForClassChange(element)
-    return result
-  }
-
-  const domTokenListOriginalRemove = DOMTokenList.prototype.remove
-
-  DOMTokenList.prototype.remove = function (...tokens: string[]) {
-    const result = domTokenListOriginalRemove.call(this, ...tokens)
-    const element = (this as any).ocxHtmlElement
-    if (element) updateStyleSheetsForClassChange(element)
-    return result
-  }
-
-  const domTokenListOriginalReplace = DOMTokenList.prototype.replace
-
-  DOMTokenList.prototype.replace = function (token: string, newToken: string) {
-    const result = domTokenListOriginalReplace.call(this, token, newToken)
-    const element = (this as any).ocxHtmlElement
-    if (element) updateStyleSheetsForClassChange(element)
-    return result
-  }
-
-  const domTokenListOriginalToggle = DOMTokenList.prototype.toggle
-
-  DOMTokenList.prototype.toggle = function (token: string, force: boolean | undefined) {
-    const result = domTokenListOriginalToggle.call(this, token, force)
-    const element = (this as any).ocxHtmlElement
-    if (element) updateStyleSheetsForClassChange(element)
     return result
   }
 }
@@ -435,25 +266,6 @@ function setupStyleNodeObserver(sheet: OcxCSSStyleSheet) {
 }
 
 /**
- * Executes update of the style sheet
- */
-function executeManualUpdateOfStyleSheet(
-  sheet: OcxCSSStyleSheet,
-  mutatedElements: Element[],
-  selectorCache: SelectorPresenceMap,
-  skipMutationCheck = false
-) {
-  CssStyleSheetHandler.updateScopedSheet(
-    sheet,
-    {
-      mutatedElements: mutatedElements,
-      skipMutationCheck: skipMutationCheck
-    },
-    selectorCache
-  )
-}
-
-/**
  * Callback method to fire for existing style sheet content changes
  */
 function existingScopedSheetCallback(element: OcxOwnerNode) {
@@ -472,6 +284,6 @@ function updateScopedStyleForExistingSheet(sheet: OcxCSSStyleSheet) {
   }
 
   if (isScopedStyleSheet(sheet)) {
-    executeManualUpdateOfStyleSheet(sheet, [], new Map(), true)
+    CssStyleSheetHandler.updateScopedSheet(sheet, { mutatedElements: [], skipMutationCheck: true }, new Map())
   }
 }

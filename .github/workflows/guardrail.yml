@@ -1,0 +1,58 @@
+name: Guardrail
+
+# Clean Code check of what a pull request changes, compared with its base commit.
+# This job name is meant to be used as a required status check: keep it stable and
+# do not add path filters or job conditions.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  guardrail:
+    name: guardrail
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out the merge commit and its parents
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+
+      # Type declarations are needed to resolve callback contracts.
+      - name: Install dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      # Installed outside the checkout, so the project's npm settings do not apply.
+      - name: Install guardrail
+        working-directory: ${{ runner.temp }}
+        run: npm install --prefix "$RUNNER_TEMP/guardrail" --ignore-scripts --no-audit --no-fund @onecx/guardrail@0.0.6
+
+      # Afterwards HEAD is the base commit and the whole pull request is staged.
+      - name: Stage the pull request against its base
+        run: |
+          git rev-parse --verify --quiet HEAD^2 > /dev/null || { echo '::error::HEAD is not a merge commit'; exit 1; }
+          git reset --soft HEAD^1
+
+      # A pull request must not be able to relax its own check.
+      - name: Take the guardrail settings from the base commit
+        run: |
+          for file in .guardrailrc.json .guardrail-baseline.json; do
+            rm -rf -- "$file"
+            if git cat-file -e "HEAD:$file" 2> /dev/null; then
+              git show "HEAD:$file" > "$file"
+            fi
+          done
+
+      # Guardrail builds one TypeScript program per tsconfig, each over all sources.
+      # A one-file change already needs about 4 GB, more than Node's default heap.
+      - name: Run guardrail
+        env:
+          NODE_OPTIONS: --max-old-space-size=12288
+        run: '"$RUNNER_TEMP/guardrail/node_modules/.bin/guardrail" --staged'

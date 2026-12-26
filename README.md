@@ -60,3 +60,5 @@ the internal hash utility from the compiler's own `@angular/build` installation.
 The config also shuts down Angular's shared Sass worker pool when the compiler
 closes, allowing one-shot CLI builds to exit. Revisit these compatibility
 workarounds when upgrading Nx or Angular.
+
+Gate test, do not merge.

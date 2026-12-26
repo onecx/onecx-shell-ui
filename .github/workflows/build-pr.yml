@@ -7,3 +7,5 @@ jobs:
   pr:
     uses: onecx/ci-angular/.github/workflows/build-pr.yml@v1
     secrets: inherit
+    with:
+      cacheNodeModules: true

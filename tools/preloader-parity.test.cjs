@@ -11,21 +11,29 @@ const CORE = '@angular/core'
 
 const entry = (settings = {}) => ({ shareScope: 'ng', singleton: true, requiredVersion: '^22', ...settings })
 
-// a project is its Angular range, the installed versions and the shared map of its build
-function project({ angular = '^22.0.0', installed = { [CORE]: '22.0.0' }, shared = { [CORE]: entry() } } = {}) {
-  return { angular, installed, shared }
+// a project is its Angular range, its other dependencies, the installed versions and the shared map of its build
+function project({
+  angular = '^22.0.0',
+  dependencies = {},
+  installed = { [CORE]: '22.0.0' },
+  shared = { [CORE]: entry() }
+} = {}) {
+  return { angular, dependencies, installed, shared }
 }
 
 async function check(t, { shell = project(), preloaders }) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'preloader-parity-test-'))
   t.after(() => fs.rmSync(root, { recursive: true, force: true }))
   const sharedMaps = new Map()
-  const write = (directory, { angular, installed, shared }) => {
+  const write = (directory, { angular, dependencies, installed, shared }) => {
     const packages = Object.fromEntries(
       Object.entries(installed).map(([name, version]) => [`node_modules/${name}`, { version }])
     )
     fs.mkdirSync(directory, { recursive: true })
-    fs.writeFileSync(path.join(directory, 'package.json'), JSON.stringify({ dependencies: { [CORE]: angular } }))
+    fs.writeFileSync(
+      path.join(directory, 'package.json'),
+      JSON.stringify({ dependencies: { ...dependencies, [CORE]: angular } })
+    )
     fs.writeFileSync(path.join(directory, 'package-lock.json'), JSON.stringify({ packages }))
     sharedMaps.set(directory, shared)
   }
@@ -51,6 +59,23 @@ test('given an entry only the pre-loader shares, when checked, then it is report
 
   assert.deepEqual(result.violations, ['next @angular/core/testing: not shared by the shell'])
   assert.match(formatReport(result), /FAILED: 1/)
+})
+
+test('given a shared package the shell does not depend on, when checked, then it is ignored', async (t) => {
+  const preloader = project({ shared: { [CORE]: entry(), '@ngrx/store/testing': entry() } })
+
+  const result = await check(t, { preloaders: { next: preloader } })
+
+  assert.deepEqual(result.violations, [])
+})
+
+test('given a common package only the pre-loader shares, when checked, then it is reported', async (t) => {
+  const shell = project({ dependencies: { '@ngrx/store': '^22' } })
+  const preloader = project({ shared: { [CORE]: entry(), '@ngrx/store/testing': entry() } })
+
+  const result = await check(t, { shell, preloaders: { next: preloader } })
+
+  assert.deepEqual(result.violations, ['next @ngrx/store/testing: not shared by the shell'])
 })
 
 test('given an entry only the shell shares, when checked, then it is ignored', async (t) => {

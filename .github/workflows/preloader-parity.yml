@@ -1,7 +1,7 @@
 name: Pre-loader Parity
 
-# Everything a pre-loader built with the shell's Angular major shares through module
-# federation must be shared by the shell, in the same version.
+# What a pre-loader built with the shell's Angular major shares through module federation,
+# from packages the shell depends on too, must be shared by the shell in the same version.
 # See tools/preloader-parity.js.
 on:
   pull_request:

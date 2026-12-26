@@ -3,7 +3,8 @@
  * through module federation that the shell does not share the same way.
  *
  * For every `pre_loaders/*` whose `@angular/core` major (package.json) equals the
- * shell's, every entry of its shared map (subpaths included) must
+ * shell's, every entry of its shared map (subpaths included) that belongs to a
+ * package the shell depends on as well must
  *   - be shared by the shell in the same share scope, and
  *   - come from a package installed (package-lock.json) in the same version.
  * Differing `singleton` and `requiredVersion` settings are reported as warnings.
@@ -51,8 +52,14 @@ async function readProject(directory, loadShared) {
   return { installed, shared: await loadShared(directory) }
 }
 
+function declaredPackages(directory) {
+  const { dependencies, devDependencies } = readJson(path.join(directory, 'package.json'))
+  return new Set(Object.keys({ ...dependencies, ...devDependencies }))
+}
+
 function sharingViolations(shell, preloader) {
-  return Object.entries(preloader.shared).flatMap(([name, { shareScope }]) => {
+  const common = Object.entries(preloader.shared).filter(([name]) => shell.declared.has(packageName(name)))
+  return common.flatMap(([name, { shareScope }]) => {
     const shellScope = shell.shared[name]?.shareScope
     if (!shellScope) {
       return [`${preloader.name} ${name}: not shared by the shell`]
@@ -94,7 +101,7 @@ async function checkParity({ root, loadShared = loadSharedEntries }) {
     throw new Error('the shell does not declare @angular/core')
   }
   const matching = findMatchingPreloaders(root, major)
-  const shell = await readProject(root, loadShared)
+  const shell = { declared: declaredPackages(root), ...(await readProject(root, loadShared)) }
   const violations = []
   const warnings = []
   for (const { name, directory } of matching) {

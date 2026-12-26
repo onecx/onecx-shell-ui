@@ -1,295 +1,221 @@
 import { TestBed } from '@angular/core/testing'
-import { firstValueFrom, of } from 'rxjs'
+import { of, throwError } from 'rxjs'
 
-import { FakeTopic } from '@onecx/accelerator'
 import {
   AppStateServiceMock,
   provideAppStateServiceMock,
   provideRemoteComponentsServiceMock,
   RemoteComponentsServiceMock
 } from '@onecx/angular-integration-interface/mocks'
-import { ParametersTopicPayload, RemoteComponent, RemoteComponentsInfo, Workspace } from '@onecx/integration-interface'
+import {
+  ParametersTopic,
+  ParametersTopicPayload,
+  RemoteComponent,
+  Route,
+  Workspace
+} from '@onecx/integration-interface'
 
 import { GetParametersResponse, Parameter, ParameterBffService } from 'src/app/shared/generated'
 import { ParametersService } from './parameters.service'
 
+const CACHE_KEY = 'onecx-parameters-cache'
+const NOW = new Date('2026-01-01T12:00:00Z').getTime()
+const HOUR = 3600 * 1000
+
+const app = (productName: string, appId: string) => ({ productName, appId })
+
+const entry = (
+  appId: string,
+  expirationDate = NOW + HOUR,
+  parameters: Record<string, string | number | boolean> = { old: 'value' }
+) => ({
+  ...app('product1', appId),
+  parameters,
+  expirationDate
+})
+
+const param = (name: string, value: string | boolean | number) =>
+  ({ name, value, applicationId: 'appId1', productName: 'product1' }) as Parameter
+
+const storeCache = (...parameters: ReturnType<typeof entry>[]) =>
+  localStorage.setItem(CACHE_KEY, JSON.stringify({ parameters }))
+
 describe('ParametersService', () => {
-  let parametersService: ParametersService
-  let appStateServiceMock: AppStateServiceMock
-  let remoteComponentsServiceMock: RemoteComponentsServiceMock
-  let parameterBffService: ParameterBffService
-  let parametersTopicMock: FakeTopic<ParametersTopicPayload>
+  const getParameters = jest.fn()
+  let published: ParametersTopicPayload[]
+  let destroyTopic: jest.SpyInstance
 
-  function publishWorkspace(workspace: Partial<Workspace>) {
-    return appStateServiceMock.currentWorkspace$.publish({
-      ...(appStateServiceMock.currentWorkspace$.getValue() as Workspace),
-      ...workspace
-    })
-  }
+  const answer = (products: GetParametersResponse['products']) => getParameters.mockReturnValue(of({ products }))
 
-  function publishRemoteComponents(remoteComponents: Partial<RemoteComponentsInfo>) {
-    return remoteComponentsServiceMock.remoteComponents$.publish({ components: [], slots: [], ...remoteComponents })
+  const initialize = async (routes?: Partial<Route>[], components?: Partial<RemoteComponent>[]) => {
+    const workspaceState: AppStateServiceMock = TestBed.inject(AppStateServiceMock)
+    const remoteState: RemoteComponentsServiceMock = TestBed.inject(RemoteComponentsServiceMock)
+    await workspaceState.currentWorkspace$.publish({ routes } as Workspace)
+    await remoteState.remoteComponents$.publish({ components: components as RemoteComponent[], slots: [] })
+    TestBed.inject(ParametersService).initialize()
+    await jest.advanceTimersByTimeAsync(0)
+    return published[0]
   }
 
   beforeEach(() => {
+    jest.useFakeTimers({ now: NOW })
+    localStorage.clear()
+    published = []
+    jest.spyOn(ParametersTopic.prototype, 'publish').mockImplementation(async (payload) => {
+      published.push(payload)
+    })
+    destroyTopic = jest.spyOn(ParametersTopic.prototype, 'destroy')
+    getParameters.mockReset()
+    answer({})
     TestBed.configureTestingModule({
       providers: [
         ParametersService,
         provideAppStateServiceMock(),
         provideRemoteComponentsServiceMock(),
-        { provide: ParameterBffService, useValue: { getParameters: jest.fn() } }
+        { provide: ParameterBffService, useValue: { getParameters } }
       ]
     })
-    parametersTopicMock = new FakeTopic<ParametersTopicPayload>()
-    parametersService = TestBed.inject(ParametersService)
-    ;(parametersService as any).parametersTopic = parametersTopicMock
-
-    appStateServiceMock = TestBed.inject(AppStateServiceMock)
-    remoteComponentsServiceMock = TestBed.inject(RemoteComponentsServiceMock)
-    parameterBffService = TestBed.inject(ParameterBffService)
   })
 
-  it('should be created', () => {
-    expect(parametersService).toBeTruthy()
+  afterEach(() => {
+    jest.useRealTimers()
+    jest.restoreAllMocks()
   })
 
-  it('should cleanup on destroy', () => {
-    const destroySpy = jest.spyOn(parametersTopicMock, 'destroy')
-    parametersService.ngOnDestroy()
-    expect(destroySpy).toHaveBeenCalled()
+  it('given a service, when it is destroyed, then the parameters topic is destroyed', () => {
+    TestBed.inject(ParametersService).ngOnDestroy()
+
+    expect(destroyTopic).toHaveBeenCalled()
   })
 
-  it('should log error when initialization fails', async () => {
-    const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+  it('given the backend fails, when initialized, then the error is logged', async () => {
     const error = new Error('init failed')
-    const initSpy = jest.spyOn(parametersService as any, 'init').mockRejectedValue(error)
+    getParameters.mockReturnValue(throwError(() => error))
+    const log = jest.spyOn(console, 'error').mockImplementation(() => undefined)
 
-    parametersService.initialize()
-    await Promise.resolve()
+    await initialize([app('product1', 'appId1')], [])
 
-    expect(initSpy).toHaveBeenCalled()
-    expect(consoleErrorSpy).toHaveBeenCalledWith(error)
-    consoleErrorSpy.mockRestore()
+    expect(log).toHaveBeenCalledWith(error)
   })
 
-  it('should not call service if there are no apps in workspace', async () => {
-    const cache = { parameters: [] }
-    const parameters: GetParametersResponse = { products: {} }
+  it('given no apps in the workspace, when initialized, then the backend is not called', async () => {
+    storeCache(entry('appId1'))
 
-    Storage.prototype.getItem = jest.fn().mockReturnValue(JSON.stringify(cache))
-    Storage.prototype.setItem = jest.fn()
+    const payload = await initialize([], [])
 
-    await publishWorkspace({ routes: [] })
-    await publishRemoteComponents({ components: [] })
-    jest.spyOn(parameterBffService, 'getParameters').mockReturnValue(of(parameters) as any)
-
-    parametersService.initialize()
-
-    const publishedParameters = await firstValueFrom(parametersTopicMock.asObservable())
-
-    expect(parameterBffService.getParameters).not.toHaveBeenCalled()
-    expect(publishedParameters).toEqual(cache)
+    expect(getParameters).not.toHaveBeenCalled()
+    expect(payload).toEqual({ parameters: [entry('appId1')] })
   })
 
-  it('should call service with all uncached apps in workspace', async () => {
-    const cache = {
-      parameters: [
-        {
-          appId: 'cachedAppId1',
-          productName: 'product1',
-          parameters: { key1: 'value1' },
-          expirationDate: new Date().getTime() + 3600 * 1000
-        },
-        {
-          appId: 'cachedAppId2',
-          productName: 'product2',
-          parameters: { key2: 'value2' },
-          expirationDate: new Date().getTime()
-        },
-        {
-          appId: 'cachedAppId3',
-          productName: 'product2',
-          parameters: { key3: 'value3' },
-          expirationDate: new Date().getTime() + 3600 * 1000
-        }
-      ]
-    }
-    const bffResponse: GetParametersResponse = {
-      products: {
-        product1: {
-          uncachedAppId2: [{ name: 'key4', value: 'value2' } as Parameter, { name: 'key5', value: true } as Parameter],
-          uncachedAppId1: [{ name: 'key6', value: 42 } as Parameter]
-        },
-        product2: {
-          uncachedAppId6: [],
-          cachedAppId2: []
-        }
-      }
-    }
+  it('given uncached routes and remote components, when initialized, then they are requested by product', async () => {
+    await initialize([app('product1', 'route1'), app('product2', 'route2')], [app('product1', 'component1')])
 
-    Storage.prototype.getItem = jest.fn().mockReturnValue(JSON.stringify(cache))
-    Storage.prototype.setItem = jest.fn()
-
-    await publishWorkspace({
-      routes: [
-        { appId: 'uncachedAppId1', productName: 'product1' },
-        { appId: 'uncachedAppId2', productName: 'product1' },
-        { appId: 'cachedAppId1', productName: 'product1' },
-        { appId: 'uncachedAppId3', productName: 'product2' }
-      ]
+    expect(getParameters).toHaveBeenCalledWith({
+      products: { product1: ['route1', 'component1'], product2: ['route2'] }
     })
-    await publishRemoteComponents({
-      components: [
-        { appId: 'uncachedAppId4', productName: 'product1' } as RemoteComponent,
-        { appId: 'uncachedAppId5', productName: 'product1' } as RemoteComponent,
-        { appId: 'cachedAppId2', productName: 'product2' } as RemoteComponent,
-        { appId: 'uncachedAppId6', productName: 'product2' } as RemoteComponent,
-        { appId: 'uncachedAppId3', productName: 'product2' } as RemoteComponent //already in workspace
-      ]
-    })
-    jest.spyOn(parameterBffService, 'getParameters').mockReturnValue(of(bffResponse) as any)
+  })
 
-    parametersService.initialize()
+  it('given an app used as route and remote component, when initialized, then it is requested once', async () => {
+    await initialize([app('product1', 'appId1')], [app('product1', 'appId1')])
 
-    const publishedParameters = await firstValueFrom(parametersTopicMock.asObservable())
+    expect(getParameters).toHaveBeenCalledWith({ products: { product1: ['appId1'] } })
+  })
 
-    expect(parameterBffService.getParameters).toHaveBeenCalledWith({
-      products: {
-        product1: ['uncachedAppId1', 'uncachedAppId2', 'uncachedAppId4', 'uncachedAppId5'],
-        product2: ['uncachedAppId3', 'cachedAppId2', 'uncachedAppId6']
+  it('given valid and expired cache entries, when initialized, then only the expired app is requested', async () => {
+    storeCache(entry('valid'), entry('expired', NOW))
+
+    await initialize([app('product1', 'valid'), app('product1', 'expired')], [])
+
+    expect(getParameters).toHaveBeenCalledWith({ products: { product1: ['expired'] } })
+  })
+
+  it('given the backend returns parameters, when initialized, then they are published for one hour', async () => {
+    answer({
+      product1: {
+        appId1: [param('text', 'a'), param('flag', true), param('count', 42)]
       }
     })
 
-    expect(publishedParameters.parameters).toHaveLength(6)
+    const payload = await initialize([app('product1', 'appId1')], [])
 
-    // In cache and was up-to-date -> we have not asked for an update -> unchanged
-    expect(publishedParameters.parameters[0].productName).toEqual(cache.parameters[0].productName)
-    expect(publishedParameters.parameters[0].appId).toEqual(cache.parameters[0].appId)
-    expect(publishedParameters.parameters[0].parameters).toEqual(cache.parameters[0].parameters)
-    expect((publishedParameters.parameters[0] as any)['expirationDate']).toEqual(cache.parameters[0].expirationDate)
+    expect(payload.parameters).toEqual([
+      { ...app('product1', 'appId1'), parameters: { text: 'a', flag: true, count: 42 }, expirationDate: NOW + HOUR }
+    ])
+  })
 
-    // In cache but outdated -> asked for an update and got it from BFF
-    expect(publishedParameters.parameters[1].productName).toEqual(cache.parameters[1].productName)
-    expect(publishedParameters.parameters[1].appId).toEqual(cache.parameters[1].appId)
-    expect(publishedParameters.parameters[1].parameters).toEqual({})
-    expect((publishedParameters.parameters[1] as any)['expirationDate']).not.toEqual(cache.parameters[1].expirationDate)
+  it('given several apps of several products, when initialized, then every app is published', async () => {
+    answer({ product1: { app1: [param('a', 'x')], app2: [] }, product2: { app3: [param('b', 1)] } })
 
-    // In cache but app not in workspace -> no change
-    expect(publishedParameters.parameters[2].productName).toEqual(cache.parameters[2].productName)
-    expect(publishedParameters.parameters[2].appId).toEqual(cache.parameters[2].appId)
-    expect(publishedParameters.parameters[2].parameters).toEqual(cache.parameters[2].parameters)
-    expect((publishedParameters.parameters[2] as any)['expirationDate']).toEqual(cache.parameters[2].expirationDate)
+    const payload = await initialize([app('product1', 'app1'), app('product1', 'app2'), app('product2', 'app3')], [])
 
-    // Apps that have not been in the cache and have been newly requested and added
-    expect(publishedParameters.parameters[3].productName).toEqual('product1')
-    expect(publishedParameters.parameters[3].appId).toEqual('uncachedAppId2')
-    expect(publishedParameters.parameters[3].parameters).toEqual({
-      key4: 'value2',
-      key5: true
+    expect(payload.parameters).toEqual([
+      entry('app1', NOW + HOUR, { a: 'x' }),
+      entry('app2', NOW + HOUR, {}),
+      { ...app('product2', 'app3'), parameters: { b: 1 }, expirationDate: NOW + HOUR }
+    ])
+  })
+
+  it('given an app without parameters, when initialized, then an empty entry is published', async () => {
+    answer({ product1: { appId1: [] } })
+
+    const payload = await initialize([app('product1', 'appId1')], [])
+
+    expect(payload.parameters).toEqual([entry('appId1', NOW + HOUR, {})])
+  })
+
+  it('given an expired entry, when new parameters arrive, then it is replaced and other entries are kept', async () => {
+    storeCache(entry('valid'), entry('expired', NOW), entry('unused'))
+    answer({ product1: { expired: [param('new', 'x')] } })
+
+    const payload = await initialize([app('product1', 'valid'), app('product1', 'expired')], [])
+
+    expect(payload.parameters).toEqual([entry('valid'), entry('expired', NOW + HOUR, { new: 'x' }), entry('unused')])
+  })
+
+  it('given the backend returns parameters, when initialized, then they are persisted', async () => {
+    answer({ product1: { appId1: [] } })
+
+    await initialize([app('product1', 'appId1')], [])
+
+    expect(JSON.parse(localStorage.getItem(CACHE_KEY) ?? '')).toEqual({
+      parameters: [entry('appId1', NOW + HOUR, {})]
     })
-    expect((publishedParameters.parameters[3] as any)['expirationDate']).toBeDefined()
-
-    expect(publishedParameters.parameters[4].productName).toEqual('product1')
-    expect(publishedParameters.parameters[4].appId).toEqual('uncachedAppId1')
-    expect(publishedParameters.parameters[4].parameters).toEqual({
-      key6: 42
-    })
-    expect((publishedParameters.parameters[4] as any)['expirationDate']).toBeDefined()
-
-    expect(publishedParameters.parameters[5].productName).toEqual('product2')
-    expect(publishedParameters.parameters[5].appId).toEqual('uncachedAppId6')
-    expect(publishedParameters.parameters[5].parameters).toEqual({})
-    expect((publishedParameters.parameters[5] as any)['expirationDate']).toBeDefined()
   })
 
-  it('should not fail if cache is corrupted', async () => {
-    const parameters: GetParametersResponse = { products: {} }
+  it('given a corrupted cache, when initialized, then the problem is logged and nothing cached is published', async () => {
+    localStorage.setItem(CACHE_KEY, 'invalid json [')
+    const log = jest.spyOn(console, 'error').mockImplementation(() => undefined)
 
-    Storage.prototype.getItem = jest.fn().mockReturnValue('invalid json [')
-    Storage.prototype.setItem = jest.fn()
+    const payload = await initialize([], [])
 
-    await publishWorkspace({ routes: [] })
-    await publishRemoteComponents({ components: [] })
-    jest.spyOn(parameterBffService, 'getParameters').mockReturnValue(of(parameters) as any)
-
-    parametersService.initialize()
-
-    const publishedParameters = await firstValueFrom(parametersTopicMock.asObservable())
-
-    expect(parameterBffService.getParameters).not.toHaveBeenCalled()
-    expect(publishedParameters).toEqual({ parameters: [] })
+    expect(log).toHaveBeenCalledWith('Failed to parse cache from localStorage')
+    expect(payload).toEqual({ parameters: [] })
   })
 
-  it('should not fail if cache structure is wrong', async () => {
-    const parameters: GetParametersResponse = { products: {} }
+  it('given a cache with a wrong structure, when initialized, then no parameters are published', async () => {
+    localStorage.setItem(CACHE_KEY, '{ "parameters2": "invalid" }')
 
-    Storage.prototype.getItem = jest.fn().mockReturnValue('{ "parameters2": "invalid" }')
-    Storage.prototype.setItem = jest.fn()
+    const payload = await initialize([], [])
 
-    await publishWorkspace({ routes: [] })
-    await publishRemoteComponents({ components: [] })
-    jest.spyOn(parameterBffService, 'getParameters').mockReturnValue(of(parameters) as any)
-
-    parametersService.initialize()
-
-    const publishedParameters = await firstValueFrom(parametersTopicMock.asObservable())
-
-    expect(parameterBffService.getParameters).not.toHaveBeenCalled()
-    expect(publishedParameters.parameters).toEqual([])
+    expect(payload.parameters).toEqual([])
   })
 
-  it('should not fail if cache is not yet there', async () => {
-    const parameters: GetParametersResponse = { products: {} }
+  it('given no cache yet, when initialized, then no parameters are published', async () => {
+    const payload = await initialize([], [])
 
-    Storage.prototype.getItem = jest.fn().mockReturnValue(undefined)
-    Storage.prototype.setItem = jest.fn()
-
-    await publishWorkspace({ routes: [] })
-    await publishRemoteComponents({ components: [] })
-    jest.spyOn(parameterBffService, 'getParameters').mockReturnValue(of(parameters) as any)
-
-    parametersService.initialize()
-
-    const publishedParameters = await firstValueFrom(parametersTopicMock.asObservable())
-
-    expect(parameterBffService.getParameters).not.toHaveBeenCalled()
-    expect(publishedParameters.parameters).toEqual([])
+    expect(payload).toEqual({ parameters: [] })
   })
 
-  it('should not fail with invalid route or remoteComponent config', async () => {
-    const cache = { parameters: [] }
-    const parameters: GetParametersResponse = { products: {} }
+  it('given no routes and no remote components, when initialized, then the backend is not called', async () => {
+    const payload = await initialize(undefined, undefined)
 
-    Storage.prototype.getItem = jest.fn().mockReturnValue(JSON.stringify(cache))
-    Storage.prototype.setItem = jest.fn()
-
-    await publishWorkspace({ routes: undefined })
-    await publishRemoteComponents({ components: undefined })
-    jest.spyOn(parameterBffService, 'getParameters').mockReturnValue(of(parameters) as any)
-
-    parametersService.initialize()
-
-    const publishedParameters = await firstValueFrom(parametersTopicMock.asObservable())
-
-    expect(parameterBffService.getParameters).not.toHaveBeenCalled()
-    expect(publishedParameters).toEqual(cache)
+    expect(getParameters).not.toHaveBeenCalled()
+    expect(payload).toEqual({ parameters: [] })
   })
 
-  it('should not fail with corrupted route config', async () => {
-    const cache = { parameters: [] }
-    const parameters: GetParametersResponse = { products: {} }
+  it('given a route without product and app, when initialized, then parameters are still published', async () => {
+    const payload = await initialize([{}], [])
 
-    Storage.prototype.getItem = jest.fn().mockReturnValue(JSON.stringify(cache))
-    Storage.prototype.setItem = jest.fn()
-
-    await publishWorkspace({ routes: [{}] })
-    await publishRemoteComponents({ components: [] })
-    jest.spyOn(parameterBffService, 'getParameters').mockReturnValue(of(parameters) as any)
-
-    parametersService.initialize()
-
-    const publishedParameters = await firstValueFrom(parametersTopicMock.asObservable())
-
-    expect(publishedParameters).toEqual(cache)
+    expect(payload).toEqual({ parameters: [] })
   })
 })

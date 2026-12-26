@@ -8,6 +8,9 @@ name: Atlas Preview
 # Scripts and the builder come from main; the pull request is checked out as data
 # only and nothing from it is executed, so pull_request_target is safe here. Its
 # model is checked first so the builder scans only the pull request's checkout.
+# Fork pull requests are previewed too, so actions/checkout's refusal to check out
+# fork code is switched off for that one step. Nothing from that checkout may ever
+# be executed.
 
 on:
   pull_request_target:
@@ -82,6 +85,7 @@ jobs:
           path: pr
           persist-credentials: false
           fetch-depth: 0
+          allow-unsafe-pr-checkout: true
 
       # GitHub updates the merge ref asynchronously, so it can still be the previous head's merge.
       - name: Make sure the merge ref is current

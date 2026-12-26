@@ -3,14 +3,11 @@ import {
   getSection,
   getStore,
   isPartOfAllowedPackageOrPackageGroupMFPlugin,
-  loadAllowedPackageGroupsForMFPlugin,
-  parseAllowedPackageGroups,
   type ResolvedSection,
   type SectionAppData,
-  type SectionData,
   type ShareResolutionStore
 } from './mf-share-store'
-import { compareVersions, parseVersion, pickRequiredVersion, type Version } from './mf-version'
+import { compareVersions, parseVersion, pickRequiredVersion } from './mf-version'
 
 /**
  * Module Federation runtime plugin.
@@ -275,7 +272,8 @@ export default function mfRuntimePlugin(): ModuleFederationRuntimePlugin {
   return plugin as ModuleFederationRuntimePlugin
 }
 
-export { isPartOfAllowedPackageOrPackageGroupMFPlugin, loadAllowedPackageGroupsForMFPlugin }
+export { isPartOfAllowedPackageOrPackageGroupMFPlugin }
+export { loadAllowedPackageGroupsForMFPlugin } from './mf-share-store'
 
 // Exported for unit testing only; not meant to be used outside this module.
 export {
@@ -289,15 +287,9 @@ export {
   hasCaretRequiredVersion,
   findAppShareEntry,
   collectAppSectionData,
-  storeAppSectionData,
-  parseAllowedPackageGroups
+  storeAppSectionData
 }
-export type {
-  Version,
-  SectionAppData,
-  SectionData,
-  ResolvedSection,
-  ShareResolutionStore,
-  CollectedSectionData,
-  LoadingOrLoadedCandidate
-}
+export { parseAllowedPackageGroups } from './mf-share-store'
+export type { Version } from './mf-version'
+export type { SectionData } from './mf-share-store'
+export type { SectionAppData, ResolvedSection, ShareResolutionStore, CollectedSectionData, LoadingOrLoadedCandidate }

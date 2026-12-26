@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // Post-build tool for the Atlas PR preview. Reads the output folder of
 // .claude/skills/atlas/build.mjs (atlas.html, index.json, diffs.json, source.json).
+// Name-status files hold `git diff --name-status -z` output.
 //
 //   node atlas-preview.mjs inline <dir> [--focus-latest]
 //   node atlas-preview.mjs drift <dir> --model <model.json> --changed <name-status file> [--within <name-status file>]
-//   node atlas-preview.mjs comment --drift <drift.json> --artifact-url <url> --sha <sha> [--artifact <name>]
+//   node atlas-preview.mjs comment (--drift <drift.json> | --drift-failed <run url>) --artifact-url <url> --sha <sha> [--artifact <name>]
 //   node atlas-preview.mjs comment --failed <run url>
 //   node atlas-preview.mjs check-model <model.json>
 //   node atlas-preview.mjs dispatch-context <drift.json> [--max-chars N]
@@ -30,15 +31,14 @@ const dataUrl = (file) => "data:application/json;base64," + fs.readFileSync(file
 export function inline(dir, { focusLatest = false } = {}) {
   const page = path.join(dir, "atlas.html");
   let html = fs.readFileSync(page, "utf8");
-  for (const name of ["diffs.json", "source.json"]) {
+  for (const key of ["diffs", "source"]) {
+    const name = `${key}.json`;
     const file = path.join(dir, name);
     if (!fs.existsSync(file)) continue;
-    const ref = JSON.stringify(name);
-    if (!html.includes(ref)) {
-      if (html.includes("data:application/json;base64,")) continue;
-      throw new Error(`${page} does not reference ${name}`);
-    }
-    html = html.split(ref).join(JSON.stringify(dataUrl(file)));
+    // Only the builder's reference: the same file name can occur elsewhere in the embedded data.
+    const ref = `"${key}":"${name}"`;
+    if (html.includes(ref)) html = html.replace(ref, () => `"${key}":"${dataUrl(file)}"`);
+    else if (!html.includes(`"${key}":"data:application/json;base64,`)) throw new Error(`${page} does not reference ${name}`);
   }
   if (focusLatest && !html.includes(FOCUS_TAG)) {
     const end = html.lastIndexOf("</body>");
@@ -47,9 +47,20 @@ export function inline(dir, { focusLatest = false } = {}) {
   fs.writeFileSync(page, html);
 }
 
-const entries = (nameStatus) => nameStatus.split("\n").map((line) => line.split("\t")).filter(([status]) => status);
+// `git diff --name-status -z` output -> [status, path] entries, [status, from, to] for renames and copies.
+function entries(nameStatus) {
+  const fields = nameStatus.split("\0");
+  const out = [];
+  for (let i = 0; i < fields.length; ) {
+    const status = fields[i++];
+    if (!status) continue;
+    const paths = /^[RC]\d*$/.test(status) ? 2 : 1;
+    out.push([status, ...fields.slice(i, (i += paths))]);
+  }
+  return out;
+}
 
-// `git diff --name-status -M` lines -> paths that are new on this side (added, copied, or renamed to).
+// Name status -> paths that are new on this side (added, copied, or renamed to).
 export function newPaths(nameStatus) {
   const out = [];
   for (const [status, ...paths] of entries(nameStatus)) {
@@ -59,7 +70,7 @@ export function newPaths(nameStatus) {
   return out;
 }
 
-// `git diff --name-status -M` lines -> paths that are gone on this side (deleted, or renamed from).
+// Name status -> paths that are gone on this side (deleted, or renamed from).
 export function removedPaths(nameStatus) {
   const out = [];
   for (const [status, ...paths] of entries(nameStatus)) {
@@ -74,11 +85,11 @@ const globRe = (g) => new RegExp("^" + g.replace(/[.+^${}()|[\]\\]/g, "\\$&").re
 export const isOther = (id) => typeof id === "string" && /^other(-|$)/.test(id);
 
 // A group is reported empty only if this change removed a path its globs match: a group that was empty before stays
-// out of the report. With `within`, lines whose paths the pull request itself did not change are ignored.
+// out of the report. With `within`, entries whose paths the pull request itself did not change are ignored.
 export function drift({ index, model, nameStatus, within }) {
   if (within !== undefined) {
     const own = new Set(entries(within).flatMap(([, ...paths]) => paths));
-    nameStatus = entries(nameStatus).filter(([, ...paths]) => paths.some((p) => own.has(p))).map((e) => e.join("\t")).join("\n");
+    nameStatus = entries(nameStatus).filter(([, ...paths]) => paths.some((p) => own.has(p))).flat().map((field) => `${field}\0`).join("");
   }
   const other = newPaths(nameStatus).filter((p) => isOther(index[p])).sort();
   const removed = removedPaths(nameStatus);
@@ -119,13 +130,16 @@ export function checkModel(model) {
 
 const LIST_CAP = 20;
 const escapeHtml = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+// GitHub still reads markdown inside <code>, so its characters (and line breaks) become numeric entities.
+const escapeText = (s) => escapeHtml(s).replace(/[*_[\]()`\\~!|:.$\x00-\x1f]/g, (c) => `&#${c.charCodeAt(0)};`);
 // <code> rather than a backtick code span: a backtick in a file name would end the span.
-const list = (items) => items.slice(0, LIST_CAP).map((x) => `- <code>${escapeHtml(x)}</code>`).join("\n") + (items.length > LIST_CAP ? `\n- … and ${items.length - LIST_CAP} more` : "");
+const list = (items) => items.slice(0, LIST_CAP).map((x) => `- <code>${escapeText(x)}</code>`).join("\n") + (items.length > LIST_CAP ? `\n- … and ${items.length - LIST_CAP} more` : "");
 
-export function comment({ drift: d, artifactUrl, artifact = "atlas preview", sha, failed }) {
+export function comment({ drift: d, artifactUrl, artifact = "atlas preview", sha, failed, driftFailed }) {
   if (failed) return `${MARKER}\n### Atlas preview\n\nThe map for this pull request could not be built. See the [workflow run](${failed}).\n`;
   let body = `${MARKER}\n### Atlas preview\n\nMap of this pull request at \`${sha.slice(0, 7)}\`: **[download ${artifact}](${artifactUrl})**, unzip it and open \`atlas.html\`. ` +
     "It opens with this pull request's change selected; double-click a changed file to read its diff.\n";
+  if (driftFailed) return `${body}\nThe model drift check failed. See the [workflow run](${driftFailed}).\n`;
   if (d.other.length) body += `\n**${d.other.length} new file${d.other.length === 1 ? "" : "s"} in Other** (not yet in a meaningful group). Run the \`atlas-refresh\` skill to place ${d.other.length === 1 ? "it" : "them"}:\n\n${list(d.other)}\n`;
   if (d.emptyGroups.length) body += `\n**Groups that no longer own files:**\n\n${list(d.emptyGroups)}\n`;
   return body;
@@ -150,8 +164,9 @@ function main(argv) {
     process.stdout.write(JSON.stringify(drift({ index, model, nameStatus, within })) + "\n");
   } else if (cmd === "comment") {
     const failed = arg(args, "--failed");
-    const d = failed ? null : JSON.parse(fs.readFileSync(arg(args, "--drift"), "utf8"));
-    process.stdout.write(comment({ drift: d, artifactUrl: arg(args, "--artifact-url"), artifact: arg(args, "--artifact"), sha: arg(args, "--sha") || "", failed }));
+    const driftFailed = arg(args, "--drift-failed");
+    const d = failed || driftFailed ? null : JSON.parse(fs.readFileSync(arg(args, "--drift"), "utf8"));
+    process.stdout.write(comment({ drift: d, artifactUrl: arg(args, "--artifact-url"), artifact: arg(args, "--artifact"), sha: arg(args, "--sha") || "", failed, driftFailed }));
   } else if (cmd === "check-model") {
     const problems = checkModel(JSON.parse(fs.readFileSync(args[0], "utf8")));
     for (const p of problems) process.stderr.write(`::error::${p}\n`);

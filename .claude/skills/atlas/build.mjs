@@ -746,6 +746,8 @@ if (!args.includes("--no-history") && git(["rev-parse", "--git-dir"])) {
   for (const rec of log.split("\x1e").slice(1)) {
     const [head, ...rest] = rec.split("\n");
     const [h, sh, a, d, subj] = head.split("\x1f");
+    // A separator inside an author or subject forges a record and cuts the real one short.
+    if (subj === undefined || !/^[0-9a-f]{40,64}$/.test(h)) continue;
     const c = { h, sh, a, d, s: subj, files: [], out: 0, edges: { add: [], del: [] } };
     Object.defineProperties(c, { base: { value: h + "^" }, head: { value: h } });
     readChanges(c, rest);
@@ -797,7 +799,7 @@ if (!args.includes("--no-history") && git(["rev-parse", "--git-dir"])) {
   let total = 0; const CAP_FILE = 30000, CAP_ALL = +(argVal("--diff-cap") || 3e6);
   if (!args.includes("--no-diffs")) for (const c of [...turns].reverse().concat([...commits].reverse())) {
     if (total > CAP_ALL || !c.files.length) continue;
-    const out_ = git(c.turn ? ["diff", "--no-color", "-U3", "-M", c.base, c.head] : ["show", "--format=", "--no-color", "-U3", "-M", "--diff-merges=first-parent", c.h]); if (!out_) continue;
+    const out_ = git(c.turn ? ["diff", "--no-color", "-U3", "-M", c.base, c.head] : ["show", "--format=", "--no-color", "-U3", "-M", "--diff-merges=first-parent", "--end-of-options", c.h]); if (!out_) continue;
     const onMap = new Set(c.files.map((f) => f.p)), per = {};
     for (const chunk of out_.toString().split(/^(?=diff --git )/m)) {
       const m = chunk.match(/^diff --git a\/(.+?) b\/(.+)$/m); if (!m || !onMap.has(m[2])) continue;

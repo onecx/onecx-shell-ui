@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { inline, newPaths, drift, comment, checkModel, dispatchContext, isOther, MARKER } from "./atlas-preview.mjs";
+import { inline, newPaths, drift, comment, checkModel, dispatchContext, isOther, readModel, MARKER } from "./atlas-preview.mjs";
 
 const tempDirs = [];
 after(() => { for (const dir of tempDirs) fs.rmSync(dir, { recursive: true, force: true }); });
@@ -257,4 +257,47 @@ test("drift matches group paths with the same glob rules as the vendored builder
 test("the vendored viewer still has what the focus script uses", () => {
   const viewer = read("../../.claude/skills/atlas/viewer.html");
   for (const anchor of ["function setSpan(", "function openChanges(", 'id="ticks"']) assert.ok(viewer.includes(anchor), anchor);
+});
+
+test("given a model that is a link, when read, then it is refused", () => {
+  const dir = tempDir();
+  fs.writeFileSync(path.join(dir, "secret"), "{}");
+  fs.symlinkSync(path.join(dir, "secret"), path.join(dir, "model.json"));
+
+  assert.throws(() => readModel(path.join(dir, "model.json")), /not a link/);
+});
+
+test("given a model folder that is a link, when read, then it is refused", () => {
+  const dir = tempDir();
+  fs.mkdirSync(path.join(dir, "real"));
+  fs.writeFileSync(path.join(dir, "real", "model.json"), "{}");
+  fs.symlinkSync(path.join(dir, "real"), path.join(dir, ".atlas"));
+
+  assert.throws(() => readModel(path.join(dir, ".atlas", "model.json")), /not a link/);
+});
+
+test("given a model that is not JSON, when read, then the error does not quote it", () => {
+  const file = path.join(tempDir(), "model.json");
+  fs.writeFileSync(file, "TOKEN=abc");
+
+  assert.throws(() => readModel(file), { message: "the model is not valid JSON" });
+});
+
+test("given an author name that forges a log record, when the map is built, then git writes no file", () => {
+  const repo = tempDir();
+  const target = path.join(tempDir(), "written");
+  const git = (...args) => execFileSync("git", ["-C", repo, ...args], { stdio: "pipe" });
+  fs.mkdirSync(path.join(repo, ".atlas"));
+  fs.writeFileSync(path.join(repo, ".atlas", "model.json"), JSON.stringify({ name: "t", root: { id: "world", children: [{ id: "all", paths: ["**"] }] } }));
+  fs.writeFileSync(path.join(repo, "a.js"), "1\n");
+  git("init", "-q");
+  git("add", ".");
+  const forged = `x\x1e--output=${target}\x1fsh\x1fa\x1fd\x1fs`;
+  git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "c", `--author=${forged} <t@example.com>`);
+  git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "later", "--allow-empty");
+  const builder = new URL("../../.claude/skills/atlas/build.mjs", import.meta.url).pathname;
+
+  execFileSync("node", [builder, path.join(repo, ".atlas", "model.json"), "--out", path.join(tempDir(), "atlas.html")], { stdio: "pipe" });
+
+  assert.equal(fs.existsSync(target), false);
 });

@@ -17,6 +17,11 @@ const icon = (name: string, size: Partial<IconCache> = {}) => ({ name, body: '<p
 
 const iconCss = () => document.getElementById('onecx-icons-css')?.textContent ?? ''
 
+const cssRule = (selector: string) =>
+  iconCss()
+    .split('}')
+    .find((rule) => rule.includes(selector)) ?? ''
+
 const decodedSvg = () => atob(/base64,([^"]+)"/.exec(iconCss())?.[1] ?? '')
 
 describe('ShellIconLoaderService', () => {
@@ -87,14 +92,22 @@ describe('ShellIconLoaderService', () => {
     expect(published).toContainEqual({ type: 'IconsReceived' })
   })
 
-  it.each(['svg', 'background', 'background-before'])(
-    'given the icon exists, when it is requested, then a %s style class is added',
-    async (variant) => {
+  it.each([
+    ['svg', '.onecx-theme-icon-svg-home{', 'mask:var(--onecx-icon) no-repeat center/contain;'],
+    ['background', '.onecx-theme-icon-background-home{', 'background:url("data:image/svg+xml;base64,'],
+    [
+      'background-before',
+      '.onecx-theme-icon-background-before-home::before{',
+      'background:url("data:image/svg+xml;base64,'
+    ]
+  ])(
+    'given the icon exists, when it is requested, then a %s style class draws it',
+    async (_, selector, declaration) => {
       init()
 
       await requestIcons('home')
 
-      expect(iconCss()).toContain(`.onecx-theme-icon-${variant}-home{`)
+      expect(cssRule(selector)).toContain(declaration)
     }
   )
 
@@ -178,6 +191,7 @@ describe('ShellIconLoaderService', () => {
 
     expect(findIcons).not.toHaveBeenCalled()
     expect(globalThis.onecxIcons?.['home']).toBeNull()
+    expect(iconCss().trim()).toBe('')
   })
 
   it('given the theme cannot be read, when initialized, then the error is logged', async () => {

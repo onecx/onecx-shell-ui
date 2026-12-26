@@ -233,3 +233,7 @@ export class RoutesService {
   }
 }
 // gate test: guardrail memory
+
+export function gateTest(a: number, b: number, c: number, d: number): number {
+  return a + b + c + d
+}

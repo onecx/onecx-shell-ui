@@ -145,6 +145,19 @@ export function comment({ drift: d, artifactUrl, artifact = "atlas preview", sha
   return body;
 }
 
+// The pull request controls these paths, so a symlink could point anywhere on the runner, and a parse error
+// message would quote the line it stopped on.
+export function readModel(file) {
+  const plain = fs.lstatSync(path.dirname(file)).isDirectory() && fs.lstatSync(file).isFile();
+  if (!plain) throw new Error("the model must be a regular file in a real folder, not a link");
+  const text = fs.readFileSync(file, "utf8");
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error("the model is not valid JSON");
+  }
+}
+
 function arg(args, name) {
   const i = args.indexOf(name);
   if (i === -1 || i + 1 >= args.length) return undefined;
@@ -168,7 +181,12 @@ function main(argv) {
     const d = failed || driftFailed ? null : JSON.parse(fs.readFileSync(arg(args, "--drift"), "utf8"));
     process.stdout.write(comment({ drift: d, artifactUrl: arg(args, "--artifact-url"), artifact: arg(args, "--artifact"), sha: arg(args, "--sha") || "", failed, driftFailed }));
   } else if (cmd === "check-model") {
-    const problems = checkModel(JSON.parse(fs.readFileSync(args[0], "utf8")));
+    let problems;
+    try {
+      problems = checkModel(readModel(args[0]));
+    } catch (e) {
+      problems = [e.message];
+    }
     for (const p of problems) process.stderr.write(`::error::${p}\n`);
     if (problems.length) process.exitCode = 1;
   } else if (cmd === "dispatch-context") {

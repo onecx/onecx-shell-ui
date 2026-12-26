@@ -116,8 +116,14 @@ jobs:
       - name: Check the pull request's model
         run: node trusted/.github/scripts/atlas-preview.mjs check-model pr/.atlas/model.json
 
+      # The builder prints names taken from the pull request, so workflow commands are off while it runs. The time
+      # limit stops a regular expression in the model from holding the runner.
       - name: Build the map
-        run: node trusted/.claude/skills/atlas/build.mjs pr/.atlas/model.json --share --summary --out "$OUT/atlas.html"
+        run: |
+          token=$(uuidgen)
+          echo "::stop-commands::$token"
+          trap 'echo "::$token::"' EXIT
+          timeout 120 node trusted/.claude/skills/atlas/build.mjs pr/.atlas/model.json --share --summary --out "$OUT/atlas.html"
 
       - name: Make one file that opens on this pull request
         run: node trusted/.github/scripts/atlas-preview.mjs inline "$OUT" --focus-latest
@@ -187,6 +193,8 @@ jobs:
           ${{ success() && vars.ATLAS_DRIFT_AGENT == 'true'
           && !github.event.pull_request.draft
           && github.event.pull_request.user.type != 'Bot'
+          && (github.event.pull_request.head.repo.full_name == github.repository
+          || github.event.pull_request.head.repo.owner.login == github.event.pull_request.user.login)
           && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association)
           && steps.drift.outputs.agent_head == 'false'
           && steps.drift.outputs.new_drift == 'true' }}

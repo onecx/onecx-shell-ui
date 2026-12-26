@@ -1,119 +1,67 @@
-import { TestBed, ComponentFixture } from '@angular/core/testing'
+import { ComponentFixture, TestBed } from '@angular/core/testing'
 import { ActivatedRoute } from '@angular/router'
-import { TooltipModule } from '@openng/optimus-ui/tooltip'
 import { firstValueFrom, of } from 'rxjs'
 
 import { provideTranslateTestingService } from '@onecx/angular-testing'
 
 import { InitializationErrorPageComponent } from './initialization-error-page.component'
 
+const fragmentParams = {
+  message: 'Test Error',
+  requestedUrl: 'http://example.com',
+  detail: 'Detail message',
+  errorCode: '404',
+  invalidParams: '[param1: Invalid]',
+  params: '[key1: value1]'
+}
+
+async function renderPage(fragment: string | null): Promise<ComponentFixture<InitializationErrorPageComponent>> {
+  await TestBed.configureTestingModule({
+    imports: [InitializationErrorPageComponent],
+    providers: [{ provide: ActivatedRoute, useValue: { fragment: of(fragment) } }, provideTranslateTestingService({})]
+  }).compileComponents()
+
+  const fixture = TestBed.createComponent(InitializationErrorPageComponent)
+  fixture.detectChanges()
+  return fixture
+}
+
+const toFragment = (params: Record<string, string>) => new URLSearchParams(params).toString()
+
+const textOf = (fixture: ComponentFixture<unknown>, selector: string): string | undefined =>
+  (fixture.nativeElement as HTMLElement).querySelector(selector)?.textContent?.trim()
+
+const logoutButton = (fixture: ComponentFixture<unknown>) =>
+  (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+    'section.onecx-init-error button.onecx-init-error-logout'
+  )
+
 describe('InitializationErrorPageComponent', () => {
-  let component: InitializationErrorPageComponent
-  let fixture: ComponentFixture<InitializationErrorPageComponent>
-  let route: ActivatedRoute
-
-  const fragmentParams = {
-    message: 'Test Error',
-    requestedUrl: 'http://example.com',
-    detail: 'Detail message',
-    errorCode: '404',
-    invalidParams: '[param1: Invalid]',
-    params: '[key1: value1]'
-  }
-
-  function configureTestingModule(fragment: string): ActivatedRoute {
-    const activatedRoute = { fragment: of(fragment) } as any
-
-    TestBed.configureTestingModule({
-      declarations: [],
-      imports: [InitializationErrorPageComponent, TooltipModule],
-      providers: [{ provide: ActivatedRoute, useValue: activatedRoute }, provideTranslateTestingService({})]
-    }).compileComponents()
-
-    return activatedRoute
-  }
-
-  beforeEach(() => {
-    route = configureTestingModule(new URLSearchParams(fragmentParams).toString())
-
-    fixture = TestBed.createComponent(InitializationErrorPageComponent)
-    component = fixture.componentInstance
-    fixture.detectChanges()
+  afterEach(() => {
+    jest.restoreAllMocks()
   })
 
-  describe('initialize', () => {
-    it('should create', () => {
-      expect(component).toBeTruthy()
-    })
+  it('given error details in the URL fragment, when rendered, then displays each of them', async () => {
+    const fixture = await renderPage(toFragment(fragmentParams))
+
+    expect(textOf(fixture, '#onecxInitializationErrorMessage')).toContain('Test Error')
+    expect(textOf(fixture, '#onecxInitializationErrorRequestedUrl')).toContain('http://example.com')
+    expect(textOf(fixture, '#onecxInitializationErrorDetail')).toContain('Detail message')
+    expect(textOf(fixture, '#onecxInitializationErrorErrorCode')).toContain('404')
+    expect(textOf(fixture, '#onecxInitializationErrorInvalidParams')).toContain('[param1: Invalid]')
+    expect(textOf(fixture, '#onecxInitializationErrorParams')).toContain('[key1: value1]')
   })
 
-  describe('display', () => {
-    beforeEach(() => {
-      route = {
-        fragment: of(new URLSearchParams(fragmentParams).toString())
-      } as any
-    })
+  it('given no URL fragment, when rendered, then displays no error details', async () => {
+    const fixture = await renderPage(null)
 
-    it('should display the error details in the template', () => {
-      fixture.detectChanges()
-      const compiled = fixture.nativeElement as HTMLElement
-
-      expect(compiled.querySelector('#onecxInitializationErrorMessage')?.textContent).toContain('Test Error')
-      expect(compiled.querySelector('#onecxInitializationErrorRequestedUrl')?.textContent).toContain(
-        'http://example.com'
-      )
-      expect(compiled.querySelector('#onecxInitializationErrorDetail')?.textContent).toContain('Detail message')
-      expect(compiled.querySelector('#onecxInitializationErrorErrorCode')?.textContent).toContain('404')
-      expect(compiled.querySelector('#onecxInitializationErrorInvalidParams')?.textContent).toContain(
-        '[param1: Invalid]'
-      )
-      expect(compiled.querySelector('#onecxInitializationErrorParams')?.textContent).toContain('[key1: value1]')
-    })
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('.onecx-init-error-value')).toHaveLength(0)
   })
 
-  describe('reflow', () => {
-    const longUrl = 'https://example.com/' + 'a'.repeat(280)
+  it('given no URL fragment, when the error is read, then missing values have their defaults', async () => {
+    const fixture = await renderPage(null)
 
-    beforeEach(() => {
-      // Use a fresh testing module with its own route instead of mutating the shared one after creation
-      TestBed.resetTestingModule()
-      configureTestingModule(new URLSearchParams({ ...fragmentParams, requestedUrl: longUrl }).toString())
-      fixture = TestBed.createComponent(InitializationErrorPageComponent)
-      fixture.detectChanges()
-    })
-
-    it('renders a 300-character URL completely in a wrapping value element', () => {
-      const compiled = fixture.nativeElement as HTMLElement
-      const value = compiled.querySelector('#onecxInitializationErrorRequestedUrl .onecx-init-error-value')
-
-      expect(longUrl).toHaveLength(300)
-      expect(value?.textContent).toBe(longUrl)
-      expect(compiled.querySelectorAll('.onecx-init-error-value')).toHaveLength(Object.keys(fragmentParams).length)
-    })
-
-    it('renders the "Log out" button with its label inside the error section', () => {
-      const compiled = fixture.nativeElement as HTMLElement
-      const button = compiled.querySelector('section.onecx-init-error button.onecx-init-error-logout')
-
-      expect(button?.textContent?.trim()).toBe('LOGOUT')
-    })
-  })
-
-  it('should publish logout event', () => {
-    jest.spyOn(component.eventsTopic, 'publish')
-
-    component.onLogout()
-
-    expect(component.eventsTopic.publish).toHaveBeenCalledWith({
-      type: 'authentication#logoutButtonClicked'
-    })
-  })
-
-  it('defaults missing fragment values to empty strings', async () => {
-    Object.assign(route, { fragment: of(null) })
-    const emptyFragmentComponent = TestBed.runInInjectionContext(() => new InitializationErrorPageComponent())
-
-    await expect(firstValueFrom(emptyFragmentComponent.error$)).resolves.toEqual({
+    await expect(firstValueFrom(fixture.componentInstance.error$)).resolves.toEqual({
       message: '',
       requestedUrl: '',
       detail: null,
@@ -121,7 +69,39 @@ describe('InitializationErrorPageComponent', () => {
       params: null,
       invalidParams: null
     })
+  })
 
-    emptyFragmentComponent.ngOnDestroy()
+  it('given a 300-character requested URL, when rendered, then shows it completely in the value element', async () => {
+    const longUrl = 'https://example.com/' + 'a'.repeat(280)
+
+    const fixture = await renderPage(toFragment({ requestedUrl: longUrl }))
+
+    expect(textOf(fixture, '#onecxInitializationErrorRequestedUrl .onecx-init-error-value')).toBe(longUrl)
+  })
+
+  it('given the error page, when rendered, then offers a labelled logout button in the error section', async () => {
+    const fixture = await renderPage(null)
+
+    expect(logoutButton(fixture)?.textContent?.trim()).toBe('LOGOUT')
+  })
+
+  it('given the error page, when the logout button is clicked, then publishes a logout event', async () => {
+    const fixture = await renderPage(null)
+    const publish = jest
+      .spyOn(fixture.componentInstance.eventsTopic, 'publish')
+      .mockImplementation(() => Promise.resolve())
+
+    logoutButton(fixture)?.click()
+
+    expect(publish).toHaveBeenCalledWith({ type: 'authentication#logoutButtonClicked' })
+  })
+
+  it('given the error page, when destroyed, then releases the events topic', async () => {
+    const fixture = await renderPage(null)
+    const destroy = jest.spyOn(fixture.componentInstance.eventsTopic, 'destroy')
+
+    fixture.destroy()
+
+    expect(destroy).toHaveBeenCalled()
   })
 })

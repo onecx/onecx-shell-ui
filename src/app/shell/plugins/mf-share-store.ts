@@ -52,7 +52,7 @@ export function getSection(pkgName: string): string {
 }
 
 // Splits a comma/whitespace separated list like "@onecx, primeng" into ["@onecx", "primeng"].
-export function parseAllowedPackageGroups(rawValue: unknown): string[] {
+function parseAllowedPackageGroups(rawValue: unknown): string[] {
   return (typeof rawValue === 'string' ? rawValue : '')
     .split(/[\s,]+/)
     .map((group) => group.trim())

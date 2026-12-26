@@ -70,6 +70,15 @@ function findBestLoadedCandidate(
   )
 }
 
+interface ResolveBestCandidateOptions {
+  appName: string
+  pkgName: string
+  thisApp: SectionAppData
+  sharedScope: string
+  origin: any
+  appProvidedVersion: string
+}
+
 /**
  * Finds the version every package this app requires in `section` should align to.
  *
@@ -82,17 +91,11 @@ function findBestLoadedCandidate(
  * loaded, or this app's own provided version is already higher than the best candidate. Either
  * way the caller does not cache the result, so a later `beforeLoadShare` call may retry.
  *
- * @param appProvidedVersion the CONCRETE version `appName` itself provides for `pkgName`
+ * @param options.appProvidedVersion the CONCRETE version `appName` itself provides for `pkgName`
  *   (e.g. "8.11.0"), not a requiredVersion range.
  */
-function resolveBestCandidate(
-  appName: string,
-  pkgName: string,
-  thisApp: SectionAppData,
-  sharedScope: string,
-  origin: any,
-  appProvidedVersion: string
-): ResolvedSection | undefined {
+function resolveBestCandidate(options: ResolveBestCandidateOptions): ResolvedSection | undefined {
+  const { appName, pkgName, thisApp, sharedScope, origin, appProvidedVersion } = options
   // Global, cross-app state for this share scope: { [pkgName]: { [version]: SharedEntry } }.
   const shareScopeMap = origin?.shareScopeMap ?? {}
   const sharedScopeState = shareScopeMap[sharedScope] ?? {}
@@ -204,6 +207,10 @@ function getOrResolveSection(
   return resolution
 }
 
+function forceRequiredVersion(shareConfig: any, exactVersion: string | undefined): void {
+  if (exactVersion && exactVersion !== shareConfig.requiredVersion) shareConfig.requiredVersion = exactVersion
+}
+
 // Forces this app's requiredVersion for the package being loaded to the section's best candidate.
 function alignRequiredVersion(args: any): void {
   if (!isPartOfAllowedPackageOrPackageGroupMFPlugin(args, args.pkgName)) return
@@ -221,13 +228,17 @@ function alignRequiredVersion(args: any): void {
   store.resolved[appName] ??= {}
   // args.shareInfo.version is the CONCRETE version this app provides for pkgName.
   const resolution = getOrResolveSection(store.resolved[appName], section, () =>
-    resolveBestCandidate(appName, pkgName, thisApp, sharedScope, args.origin, args.shareInfo.version)
+    resolveBestCandidate({
+      appName,
+      pkgName,
+      thisApp,
+      sharedScope,
+      origin: args.origin,
+      appProvidedVersion: args.shareInfo.version
+    })
   )
 
-  const exactVersion = resolution?.versions[pkgName]
-  if (exactVersion && exactVersion !== requiredVersion) {
-    args.shareInfo.shareConfig.requiredVersion = exactVersion
-  }
+  forceRequiredVersion(args.shareInfo.shareConfig, resolution?.versions[pkgName])
 }
 
 /**
@@ -274,22 +285,3 @@ export default function mfRuntimePlugin(): ModuleFederationRuntimePlugin {
 
 export { isPartOfAllowedPackageOrPackageGroupMFPlugin }
 export { loadAllowedPackageGroupsForMFPlugin } from './mf-share-store'
-
-// Exported for unit testing only; not meant to be used outside this module.
-export {
-  getStore,
-  getSection,
-  parseVersion,
-  compareVersions,
-  getLoadingOrLoadedCandidates,
-  pickRequiredVersion,
-  resolveBestCandidate,
-  hasCaretRequiredVersion,
-  findAppShareEntry,
-  collectAppSectionData,
-  storeAppSectionData
-}
-export { parseAllowedPackageGroups } from './mf-share-store'
-export type { Version } from './mf-version'
-export type { SectionData } from './mf-share-store'
-export type { SectionAppData, ResolvedSection, ShareResolutionStore, CollectedSectionData, LoadingOrLoadedCandidate }

@@ -35,8 +35,6 @@ export function compareVersions(a: string, b: string): number {
  * frequently declared one wins; ties are broken by picking the highest version.
  */
 export function pickRequiredVersion(versions: string[]): string {
-  if (versions.length === 0) return ''
-
   const occurrencesByVersion = new Map<string, number>()
   for (const version of versions) {
     occurrencesByVersion.set(version, (occurrencesByVersion.get(version) ?? 0) + 1)

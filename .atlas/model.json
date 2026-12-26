@@ -139,6 +139,16 @@
                 "paths": ["src/app/shared/generated/**"]
               },
               {
+                "id": "test-helpers",
+                "name": "Test helpers",
+                "summary": "Fakes, fixtures and accessibility checks for specs",
+                "paths": [
+                  "src/app/a11y/axe-helper.ts",
+                  "src/app/scope-polyfill/cssom.fake.ts",
+                  "src/app/scope-polyfill/scoped-sheet.fixtures.ts"
+                ]
+              },
+              {
                 "id": "other-shell-app",
                 "name": "Other",
                 "summary": "Shell files not yet sorted into a group",
@@ -157,7 +167,11 @@
                 "id": "angular-preloaders",
                 "name": "Angular preloaders",
                 "summary": "One shared Angular runtime per major version",
-                "paths": ["pre_loaders/angular-*/**"]
+                "paths": [
+                  "pre_loaders/angular-*/**",
+                  "pre_loaders/angular-preloader-webpack.config.ts",
+                  "pre_loaders/primeng-theme-listener-patch.js"
+                ]
               },
               {
                 "id": "react-preloaders",
@@ -269,6 +283,16 @@
     { "from": "src/app/**", "to": "src/scope-polyfill/**", "label": "polyfills" }
   ],
   "notes": {
+    "pre_loaders/angular-preloader-webpack.config.ts": "Shared webpack setup of the Angular preloaders.",
+    "pre_loaders/primeng-theme-listener-patch.js": "Patches PrimeNG so theme listeners can be removed.",
+    "src/app/remotes/shell-toast/shell-toast.component.harness.ts": "Test setup and helpers of the toast specs.",
+    "src/app/scope-polyfill/scoped-sheet.fixtures.ts": "Scoped stylesheet fixtures for polyfill specs.",
+    "src/app/shell/components/error-component/global-error.harness.ts": "Test setup rendering the global error page.",
+    "src/app/shell/components/slot-group/slot-group-test-setup.harness.ts": "Test fakes and helpers of the slot group.",
+    "src/app/shell/utils/normalize-classes.utils.ts": "Turns any class input into one class string.",
+    "src/scope-polyfill/original-selector.ts": "Removes scoping from a rewritten selector.",
+    "src/scope-polyfill/scoped-sheet-update.ts": "Updates the rule selectors of one scoped stylesheet.",
+    "src/scope-polyfill/selector-chunks.ts": "Splits CSS selectors into sub selector chunks.",
     "src/main.ts": "Registers federation plugin, loads preloaders, then boots shell.",
     "src/bootstrap.ts": "Declares shell capabilities and bootstraps the Angular module.",
     "src/environments/environment.ts": "Local defaults: Keycloak client, realm and URL.",

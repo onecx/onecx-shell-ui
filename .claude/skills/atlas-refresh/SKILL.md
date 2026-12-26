@@ -16,8 +16,8 @@ description: Use after adding, moving, or deleting source files, or when an Atla
    git fetch --quiet origin main
    BASE=$(git merge-base HEAD origin/main); [ -n "$BASE" ] || echo "STOP: no merge base with origin/main"
    OUT=$(mktemp -d)
-   node .claude/skills/atlas/build.mjs .atlas/model.json --summary --no-history --no-source --out "$OUT/atlas.html"
-   { git -c core.quotePath=false diff --name-status -M "$BASE"; git -c core.quotePath=false ls-files --others --exclude-standard | awk '{print "A\t" $0}'; } > "$OUT/changed.txt"
+   ATLAS_HOOK=1 node .claude/skills/atlas/build.mjs .atlas/model.json --summary --no-history --no-source --out "$OUT/atlas.html"
+   { git diff --name-status -z -M "$BASE"; git ls-files -z --others --exclude-standard | while IFS= read -r -d '' f; do printf 'A\0%s\0' "$f"; done; } > "$OUT/changed.txt"
    node .github/scripts/atlas-preview.mjs drift "$OUT" --model .atlas/model.json --changed "$OUT/changed.txt"
    rm -r "$OUT"
    ```
@@ -42,6 +42,7 @@ description: Use after adding, moving, or deleting source files, or when an Atla
    move it to an earlier one.
 5. Commit the model on its own:
    ```sh
+   npx prettier --write .atlas/model.json
    git diff --quiet HEAD -- .atlas/model.json || git commit -m "chore(atlas): place new files" -- .atlas/model.json
    ```
    This skips the commit when the model is unchanged and leaves other staged changes out of it.

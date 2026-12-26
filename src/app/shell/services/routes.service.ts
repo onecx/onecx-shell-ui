@@ -232,3 +232,5 @@ export class RoutesService {
     return this.toRouteUrl(Location.joinWithSlash(baseUrl, homePage))
   }
 }
+
+export const gateTypeError: number = 'not a number'

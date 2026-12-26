@@ -68,10 +68,12 @@ export class OneCXShellToastComponent implements ocxRemoteComponent, ocxRemoteWe
    * - the close button has the class `p-toast-close-button` (used by onEscape).
    * PrimeNG only knows about the pointer, so focus is forwarded as synthetic mouseenter/mouseleave events, and a real
    * mouseleave is stopped in the capture phase while the toast still has focus.
-   * If an upgrade changes these internals, the 'toast policy' tests in shell-toast.component.spec.ts fail, especially
-   * 'keeps an info toast for at least 10 s, pauses while a control inside has focus ...',
-   * 'keeps a focused toast paused when the pointer enters and leaves it',
-   * 'keeps a hovered toast paused when the focus leaves it' and 'closes the focused toast on Escape'.
+   * If an upgrade changes these internals, the tests in shell-toast.component.pause.spec.ts and
+   * shell-toast.component.keyboard.spec.ts fail, especially
+   * 'given a paused toast, when the focus leaves it, then it closes after its life',
+   * 'given a focused toast, when the pointer enters and leaves it, then it stays paused',
+   * 'given a hovered toast, when the focus enters and leaves it, then it stays paused' and
+   * 'given focus in a toast, when Escape is pressed, then the toast is closed'.
    */
   private readonly toastStates = new WeakMap<HTMLElement, { focused: boolean; hovered: boolean }>()
   private readonly syntheticEvents = new WeakSet<Event>()

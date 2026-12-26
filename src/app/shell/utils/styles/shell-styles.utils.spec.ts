@@ -8,7 +8,7 @@ const scopeRule = `@scope([${dataStyleIdAttribute}="${shellScopeId}"]) to ([${da
 
 function createHttpServing(files: Record<string, unknown>): HttpClient {
   return new HttpClient({
-    handle: (request: HttpRequest<unknown>) => of(new HttpResponse({ body: files[request.url] }))
+    handle: (request: HttpRequest<unknown>) => of(new HttpResponse({ body: files[`${request.method} ${request.url}`] }))
   })
 }
 
@@ -32,8 +32,8 @@ describe('shell styles utils', () => {
 
   it('given a hashed shell stylesheet, when the shell styles are fetched, then its text is returned', async () => {
     const http = createHttpServing({
-      './style-manifest.json': { 'shell-styles': 'shell-styles.123abc.css' },
-      './shell-styles.123abc.css': 'body { color: red; }'
+      'GET ./style-manifest.json': { 'shell-styles': 'shell-styles.123abc.css' },
+      'GET ./shell-styles.123abc.css': 'body { color: red; }'
     })
 
     await expect(fetchShellStyles(http)).resolves.toBe('body { color: red; }')

@@ -77,28 +77,39 @@ function replaceAndWrapStyle(styleElement: HTMLStyleElement, styleId: string) {
     return
   }
 
+  const newStyleElement = createScopedStyleElement(styleElement.textContent, styleId)
+
+  copyDataset(styleElement.dataset, newStyleElement.dataset)
+  markAsWrapped(newStyleElement)
+
+  styleElement.replaceWith(newStyleElement)
+}
+
+/**
+ * Creates a style element with the content wrapped by a scope rule, or by a supports rule if scope rules are not supported.
+ * @param css - style content to wrap
+ * @param styleId - style id to use for wrapping
+ * @returns new style element
+ */
+function createScopedStyleElement(css: string, styleId: string): HTMLStyleElement {
   const newStyleElement = document.createElement('style')
   if (isCssScopeRuleSupported()) {
     const content = `
       @scope([${dataStyleIdAttribute}="${styleId}"]) to ([${dataStyleIsolationAttribute}]) {
-        ${replaceRootAndHtmlWithScope(styleElement.textContent)}
+        ${replaceRootAndHtmlWithScope(css)}
       }
       `
     newStyleElement.appendChild(document.createTextNode(content))
   } else {
     const content = `
       @supports(@scope([${dataStyleIdAttribute}="${styleId}"]) to ([${dataStyleIsolationAttribute}])) {
-        ${replaceRootAndHtmlWithScope(styleElement.textContent)}
+        ${replaceRootAndHtmlWithScope(css)}
       }
       `
     newStyleElement.appendChild(document.createTextNode(content))
-    ;(newStyleElement as any).onecxOriginalCss = styleElement.textContent
+    ;(newStyleElement as any).onecxOriginalCss = css
   }
-
-  copyDataset(styleElement.dataset, newStyleElement.dataset)
-  markAsWrapped(newStyleElement)
-
-  styleElement.replaceWith(newStyleElement)
+  return newStyleElement
 }
 
 /**

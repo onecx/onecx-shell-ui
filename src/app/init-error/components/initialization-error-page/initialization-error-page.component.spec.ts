@@ -44,12 +44,12 @@ describe('InitializationErrorPageComponent', () => {
   it('given error details in the URL fragment, when rendered, then displays each of them', async () => {
     const fixture = await renderPage(toFragment(fragmentParams))
 
-    expect(textOf(fixture, '#onecxInitializationErrorMessage')).toContain('Test Error')
-    expect(textOf(fixture, '#onecxInitializationErrorRequestedUrl')).toContain('http://example.com')
-    expect(textOf(fixture, '#onecxInitializationErrorDetail')).toContain('Detail message')
-    expect(textOf(fixture, '#onecxInitializationErrorErrorCode')).toContain('404')
-    expect(textOf(fixture, '#onecxInitializationErrorInvalidParams')).toContain('[param1: Invalid]')
-    expect(textOf(fixture, '#onecxInitializationErrorParams')).toContain('[key1: value1]')
+    expect(textOf(fixture, '#onecxInitializationErrorMessage .onecx-init-error-value')).toBe('Test Error')
+    expect(textOf(fixture, '#onecxInitializationErrorRequestedUrl .onecx-init-error-value')).toBe('http://example.com')
+    expect(textOf(fixture, '#onecxInitializationErrorDetail .onecx-init-error-value')).toBe('Detail message')
+    expect(textOf(fixture, '#onecxInitializationErrorErrorCode .onecx-init-error-value')).toBe('404')
+    expect(textOf(fixture, '#onecxInitializationErrorInvalidParams .onecx-init-error-value')).toBe('[param1: Invalid]')
+    expect(textOf(fixture, '#onecxInitializationErrorParams .onecx-init-error-value')).toBe('[key1: value1]')
   })
 
   it('given no URL fragment, when rendered, then displays no error details', async () => {

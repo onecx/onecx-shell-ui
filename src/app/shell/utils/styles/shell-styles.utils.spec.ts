@@ -1,47 +1,75 @@
-import { HttpClient } from '@angular/common/http'
+import { HttpClient, HttpRequest, HttpResponse } from '@angular/common/http'
+import { dataStyleIdAttribute, dataStyleIsolationAttribute, shellScopeId } from '@onecx/angular-utils'
 import { of } from 'rxjs'
-
-import { isCssScopeRuleSupported } from '@onecx/angular-utils'
 
 import { fetchShellStyles, loadShellStyles } from './shell-styles.utils'
 
-jest.mock('@onecx/angular-utils', () => {
-  const actual = jest.requireActual('@onecx/angular-utils')
-  return { ...actual, isCssScopeRuleSupported: jest.fn() }
-})
+const scopeRule = `@scope([${dataStyleIdAttribute}="${shellScopeId}"]) to ([${dataStyleIsolationAttribute}])`
+
+function createHttpServing(files: Record<string, unknown>): HttpClient {
+  return new HttpClient({
+    handle: (request: HttpRequest<unknown>) => of(new HttpResponse({ body: files[request.url] }))
+  })
+}
+
+function enableNativeScopeSupport(): void {
+  Object.defineProperty(globalThis, 'CSSScopeRule', { configurable: true, value: class {} })
+}
+
+function loadedStyle(): HTMLStyleElement | null {
+  return document.head.querySelector('style')
+}
 
 describe('shell styles utils', () => {
   beforeEach(() => {
     document.head.innerHTML = ''
-    jest.restoreAllMocks()
+    Reflect.deleteProperty(globalThis, 'CSSScopeRule')
   })
 
-  it('fetches shell stylesheet as text', async () => {
-    const request = jest.fn((method: string, url: string) =>
-      of(url === './style-manifest.json' ? { 'shell-styles': 'shell-styles.123abc.css' } : 'body { color: red; }')
-    )
-    const http = { request } as unknown as HttpClient
-
-    await expect(fetchShellStyles(http)).resolves.toContain('color: red')
-    expect(request).toHaveBeenCalledWith('get', './shell-styles.123abc.css', { responseType: 'text' })
+  afterEach(() => {
+    Reflect.deleteProperty(globalThis, 'CSSScopeRule')
   })
 
-  it('loads shell styles with native scope support or a supports fallback', () => {
-    const supported = jest.mocked(isCssScopeRuleSupported)
-    supported.mockReturnValue(true)
+  it('given a hashed shell stylesheet, when the shell styles are fetched, then its text is returned', async () => {
+    const http = createHttpServing({
+      './style-manifest.json': { 'shell-styles': 'shell-styles.123abc.css' },
+      './shell-styles.123abc.css': 'body { color: red; }'
+    })
+
+    await expect(fetchShellStyles(http)).resolves.toBe('body { color: red; }')
+  })
+
+  it('given native scope support, when shell styles are loaded, then they are scoped to the shell', () => {
+    enableNativeScopeSupport()
+
     loadShellStyles(':root { --color: red; }')
-    const scoped = document.head.querySelector('style') as HTMLStyleElement & {
-      onecx?: { markers: string[] }
-    }
-    expect(scoped.textContent).toContain('@scope')
-    expect(scoped.onecx?.markers).toContain('shellStylesStyles')
 
-    supported.mockReturnValue(false)
+    expect(loadedStyle()?.textContent?.trim().startsWith(scopeRule)).toBe(true)
+    expect(loadedStyle()?.textContent).toContain(':scope { --color: red; }')
+    expect(loadedStyle()).not.toHaveProperty('onecxOriginalCss')
+  })
+
+  it('given no native scope support, when shell styles are loaded, then a supports fallback is used', () => {
     loadShellStyles(':root { --color: blue; }')
-    const fallback = document.head.querySelectorAll('style')[1] as HTMLStyleElement & {
-      onecxOriginalCss?: string
-    }
-    expect(fallback.textContent).toContain('@supports')
-    expect(fallback.onecxOriginalCss).toBe(':root { --color: blue; }')
+
+    expect(loadedStyle()?.textContent?.trim().startsWith(`@supports (${scopeRule})`)).toBe(true)
+    expect(loadedStyle()?.textContent).toContain(':scope { --color: blue; }')
+    expect(loadedStyle()).toHaveProperty('onecxOriginalCss', ':root { --color: blue; }')
+  })
+
+  it('given native scope support, when shell styles are loaded, then the style is marked as shell style', () => {
+    enableNativeScopeSupport()
+
+    loadShellStyles('body {}')
+
+    expect(loadedStyle()?.dataset['shellStylesStyles']).toBe('')
+    expect(loadedStyle()).toHaveProperty('onecx.markers', ['shellStylesStyles'])
+  })
+
+  it('given no native scope support, when shell styles are loaded, then the style is marked as shell style', () => {
+    loadShellStyles('body {}')
+
+    expect(loadedStyle()?.dataset['shellStylesStyles']).toBe('')
+    expect(loadedStyle()).toHaveProperty('onecx.markers', ['shellStylesStyles'])
   })
 })

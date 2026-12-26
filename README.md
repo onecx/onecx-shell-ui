@@ -32,7 +32,7 @@ The Shell's own content (v9 / Angular 22 surface: slot groups, loading/error/Abo
 ## Angular Rspack compilation
 
 Build and serve targets are inferred by `@nx/rspack/plugin`. Angular build options
-live in `rspack.config.ts`; `project.json` retains the named configurations and
+live in `rspack.angular-options.ts`; `project.json` retains the named configurations and
 defaults. `npm start`, `npm run start:local-env`, and `nx build` keep their existing
 defaults. Use `nx build --configuration=development` for an unoptimized build.
 For direct Rspack CLI usage, select a configuration with

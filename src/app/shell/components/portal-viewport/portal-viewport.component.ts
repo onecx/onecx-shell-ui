@@ -14,6 +14,8 @@ import { AppLoadingSpinnerComponent } from '../app-loading-spinner/app-loading-s
 import { GlobalErrorComponent } from '../error-component/global-error.component'
 import { SlotGroupComponent } from '../slot-group/slot-group.component'
 
+type FaviconDataUrl = string | ArrayBuffer | null
+
 @Component({
   changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
@@ -128,7 +130,7 @@ export class PortalViewportComponent implements OnInit {
       .subscribe((url) => this.setFaviconLink(url))
   }
 
-  private loadFaviconAsDataURL(theme: Theme): Observable<string | ArrayBuffer | null> {
+  private loadFaviconAsDataURL(theme: Theme): Observable<FaviconDataUrl> {
     const favicon$: Observable<Blob> = theme.faviconUrl
       ? this.httpClient.get(theme.faviconUrl, { responseType: 'blob' })
       : (this.workspaceConfigBffService?.getThemeFaviconByName(theme.name ?? '') ?? of())
@@ -138,7 +140,7 @@ export class PortalViewportComponent implements OnInit {
     )
   }
 
-  private setFaviconLink(url: string | ArrayBuffer | null): void {
+  private setFaviconLink(url: FaviconDataUrl): void {
     let link: HTMLLinkElement | null = document.querySelector("link[rel~='icon']")
     if (!link) {
       link = document.createElement('link')
@@ -156,7 +158,7 @@ export class PortalViewportComponent implements OnInit {
     })
   }
 
-  private readBlobAsDataURL(blob: Blob): Promise<string | ArrayBuffer | null> {
+  private readBlobAsDataURL(blob: Blob): Promise<FaviconDataUrl> {
     return new Promise((resolve) => {
       const reader = new FileReader()
       reader.onload = (e) => resolve(e.target?.result ?? null)

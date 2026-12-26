@@ -11,7 +11,7 @@ import { ResizedEventsTopic, TopicResizedEventType } from '@onecx/integration-in
 import { SlotGroupComponent } from './slot-group.component'
 
 export class ResizeObserverMock {
-  static instances: ResizeObserverMock[] = []
+  static readonly instances: ResizeObserverMock[] = []
   readonly observed: Element[] = []
   readonly disconnect = jest.fn()
   readonly unobserve = jest.fn()
@@ -41,7 +41,7 @@ export class ResizeObserverMock {
 /** Replaces the browser and messaging collaborators of the slot group with in-memory fakes. */
 export function fakeSlotGroupEnvironment(): FakeTopic<TopicResizedEventType> {
   const topic = new FakeTopic<TopicResizedEventType>()
-  ResizeObserverMock.instances = []
+  ResizeObserverMock.instances.length = 0
   globalThis.ResizeObserver = ResizeObserverMock
   jest
     .spyOn(ResizedEventsTopic.prototype, 'pipe')

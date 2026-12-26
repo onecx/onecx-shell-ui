@@ -67,7 +67,7 @@ function overlapsRanges(ranges, first, last) {
 }
 
 /** Keeps only issues located on added/changed lines of staged files, and file-level issues of newly added files. */
-function filterNewCodeIssues(issues, ranges, projectKey, newFiles = new Set()) {
+function filterNewCodeIssues(issues, ranges, { projectKey, newFiles = new Set() }) {
   return issues.filter((issue) => {
     const file = String(issue.component).replace(`${projectKey}:`, '')
     const fileRanges = ranges[file]
@@ -80,7 +80,7 @@ function filterNewCodeIssues(issues, ranges, projectKey, newFiles = new Set()) {
   })
 }
 
-async function api(host, token, pathname) {
+async function api({ host, token }, pathname) {
   const response = await fetch(`${host}${pathname}`, {
     signal: AbortSignal.timeout(API_TIMEOUT_MS),
     headers: { Authorization: `Basic ${Buffer.from(`${token}:`).toString('base64')}` }
@@ -91,7 +91,7 @@ async function api(host, token, pathname) {
   return response.json()
 }
 
-async function waitForAnalysis(host, token, reportTaskFile) {
+async function waitForAnalysis(server, reportTaskFile) {
   const info = Object.fromEntries(
     fs
       .readFileSync(reportTaskFile, 'utf8')
@@ -100,7 +100,7 @@ async function waitForAnalysis(host, token, reportTaskFile) {
       .map((l) => l.split(/=(.*)/s).slice(0, 2))
   )
   for (let i = 0; i < 120; i++) {
-    const { task } = await api(host, token, `/api/ce/task?id=${encodeURIComponent(info.ceTaskId)}`)
+    const { task } = await api(server, `/api/ce/task?id=${encodeURIComponent(info.ceTaskId)}`)
     if (task.status === 'SUCCESS') return
     if (task.status === 'FAILED' || task.status === 'CANCELED') {
       throw new Error(`Sonar background task ${task.status}: ${task.errorMessage ?? ''}`)
@@ -110,7 +110,7 @@ async function waitForAnalysis(host, token, reportTaskFile) {
   throw new Error('Timed out waiting for the Sonar background task')
 }
 
-async function fetchIssues(host, token, projectKey, pullRequest) {
+async function fetchIssues(server, projectKey, pullRequest) {
   const issues = []
   for (let page = 1; ; page++) {
     const query = new URLSearchParams({
@@ -121,15 +121,26 @@ async function fetchIssues(host, token, projectKey, pullRequest) {
       ps: '500',
       p: String(page)
     })
-    const data = await api(host, token, `/api/issues/search?${query}`)
+    const data = await api(server, `/api/issues/search?${query}`)
     issues.push(...data.issues)
     if (page * 500 >= data.paging.total) return issues
   }
 }
 
-/** Exports the staged blobs, so the scanner sees exactly what will be committed (not the working tree). */
+/**
+ * Exports the staged blobs, so the scanner sees exactly what will be committed (not the working tree),
+ * and copies the working-tree reports/ next to them. sonar-project.properties (tracked) points
+ * sonar.testExecutionReportPaths and the coverage report into reports/, which is gitignored and
+ * therefore absent from `git checkout-index`; without the copy the scanner cannot parse the test
+ * execution report and fails for any commit. Only these reports are taken from the working tree,
+ * the analysis still runs on the staged blobs alone.
+ */
 function exportIndex(dir) {
   git(['checkout-index', '-a', `--prefix=${dir}${path.sep}`])
+  const reports = path.join(process.cwd(), 'reports')
+  if (fs.existsSync(reports)) {
+    fs.cpSync(reports, path.join(dir, 'reports'), { recursive: true })
+  }
 }
 
 /** The pinned sonarqube-scanner (devDependency) is started with node directly, so no shell is involved on any platform. */
@@ -145,16 +156,33 @@ function runScanner(args, cwd, env) {
   return scan
 }
 
-async function analyze(ranges, env) {
-  const projectKey = env.SONAR_PROJECT_KEY || DEFAULT_PROJECT_KEY
-  const pullRequest = `precommit-${env.USER || env.USERNAME || 'local'}`
-  const host = env.SONAR_HOST_URL || DEFAULT_HOST
-  const inclusions = Object.keys(ranges).filter((file) => ranges[file].length > 0)
-  const testInclusions = inclusions.filter((file) => TEST_FILE.test(file))
-  if (inclusions.length === 0) {
-    console.log('sonar:staged: staged source files have no added or changed lines, nothing to analyze')
-    return 0
+/** Where and as what the staged changes are analyzed. */
+function analysisTarget(env) {
+  return {
+    projectKey: env.SONAR_PROJECT_KEY || DEFAULT_PROJECT_KEY,
+    pullRequest: `precommit-${env.USER || env.USERNAME || 'local'}`,
+    host: env.SONAR_HOST_URL || DEFAULT_HOST
   }
+}
+
+function scannerArgs({ projectKey, pullRequest, host }, inclusions, workDir) {
+  const testInclusions = inclusions.filter((file) => TEST_FILE.test(file))
+  return [
+    `-Dsonar.projectKey=${projectKey}`,
+    `-Dsonar.host.url=${host}`,
+    `-Dsonar.organization=${ORGANIZATION}`,
+    `-Dsonar.inclusions=${inclusions.join(',')}`,
+    ...(testInclusions.length > 0 ? [`-Dsonar.test.inclusions=${testInclusions.join(',')}`] : []),
+    '-Dsonar.scm.disabled=true',
+    `-Dsonar.working.directory=${workDir}`,
+    `-Dsonar.pullrequest.key=${pullRequest}`,
+    `-Dsonar.pullrequest.branch=${pullRequest}`,
+    '-Dsonar.pullrequest.base=main'
+  ]
+}
+
+/** Runs `use` with a fresh temp directory and removes it afterwards, also on SIGINT and SIGTERM. */
+async function withExportDir(use) {
   const exportDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sonar-staged-'))
   const cleanup = () => fs.rmSync(exportDir, { recursive: true, force: true })
   const onSignal = (signal) => {
@@ -164,45 +192,50 @@ async function analyze(ranges, env) {
   process.once('SIGINT', onSignal)
   process.once('SIGTERM', onSignal)
   try {
-    exportIndex(exportDir)
-    const workDir = path.join(exportDir, 'reports', '.scannerwork')
-    console.log(`sonar:staged: analyzing ${inclusions.length} staged file(s)`)
-    // the token is passed through the environment (SONAR_TOKEN), never on the command line
-    const scan = runScanner(
-      [
-        `-Dsonar.projectKey=${projectKey}`,
-        `-Dsonar.host.url=${host}`,
-        `-Dsonar.organization=${ORGANIZATION}`,
-        `-Dsonar.inclusions=${inclusions.join(',')}`,
-        ...(testInclusions.length > 0 ? [`-Dsonar.test.inclusions=${testInclusions.join(',')}`] : []),
-        '-Dsonar.scm.disabled=true',
-        `-Dsonar.working.directory=${workDir}`,
-        `-Dsonar.pullrequest.key=${pullRequest}`,
-        `-Dsonar.pullrequest.branch=${pullRequest}`,
-        '-Dsonar.pullrequest.base=main'
-      ],
-      exportDir,
-      env
-    )
-    if (scan.status !== 0) {
-      throw new Error(`sonarqube-scanner failed (exit ${scan.status}${scan.signal ? `, signal ${scan.signal}` : ''})`)
-    }
-    await waitForAnalysis(host, env.SONAR_TOKEN, path.join(workDir, 'report-task.txt'))
-    const issues = filterNewCodeIssues(
-      await fetchIssues(host, env.SONAR_TOKEN, projectKey, pullRequest),
-      ranges,
-      projectKey,
-      stagedNewFiles()
-    )
-    for (const issue of issues) {
-      console.error(`${issue.component.split(':').pop()}:${issue.line ?? '?'} [${issue.rule}] ${issue.message}`)
-    }
-    return issues.length
+    return await use(exportDir)
   } finally {
     process.removeListener('SIGINT', onSignal)
     process.removeListener('SIGTERM', onSignal)
     cleanup()
   }
+}
+
+/** Exports the staged files to `exportDir` and scans them; returns the report-task.txt of the scan. */
+function scanStagedFiles(exportDir, { target, inclusions, env }) {
+  exportIndex(exportDir)
+  const workDir = path.join(exportDir, 'reports', '.scannerwork')
+  console.log(`sonar:staged: analyzing ${inclusions.length} staged file(s)`)
+  // the token is passed through the environment (SONAR_TOKEN), never on the command line
+  const scan = runScanner(scannerArgs(target, inclusions, workDir), exportDir, env)
+  if (scan.status !== 0) {
+    throw new Error(`sonarqube-scanner failed (exit ${scan.status}${scan.signal ? `, signal ${scan.signal}` : ''})`)
+  }
+  return path.join(workDir, 'report-task.txt')
+}
+
+function printIssues(issues) {
+  for (const issue of issues) {
+    console.error(`${issue.component.split(':').pop()}:${issue.line ?? '?'} [${issue.rule}] ${issue.message}`)
+  }
+}
+
+async function analyze(ranges, env) {
+  const target = analysisTarget(env)
+  const inclusions = Object.keys(ranges).filter((file) => ranges[file].length > 0)
+  if (inclusions.length === 0) {
+    console.log('sonar:staged: staged source files have no added or changed lines, nothing to analyze')
+    return 0
+  }
+  return withExportDir(async (exportDir) => {
+    const reportTaskFile = scanStagedFiles(exportDir, { target, inclusions, env })
+    const server = { host: target.host, token: env.SONAR_TOKEN }
+    await waitForAnalysis(server, reportTaskFile)
+    const found = await fetchIssues(server, target.projectKey, target.pullRequest)
+    const newCode = { projectKey: target.projectKey, newFiles: stagedNewFiles() }
+    const issues = filterNewCodeIssues(found, ranges, newCode)
+    printIssues(issues)
+    return issues.length
+  })
 }
 
 /** Entry point; returns the number of issues on new code. Throws when the gate cannot run. */

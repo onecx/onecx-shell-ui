@@ -21,3 +21,4 @@ Dockerfile
 *.sh
 src/app/shared/generated/**
 src/assets/api/*
+.claude/skills/atlas/**

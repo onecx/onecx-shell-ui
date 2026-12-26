@@ -1,4 +1,5 @@
 import { OcxCSSStyleSheet } from './data'
+import { mapSelectorToChunks } from './selector-chunks'
 
 // Duplicate definitions for some constants because cannot import libs in polyfill
 export const shellScopeId = 'shell-ui'
@@ -24,11 +25,9 @@ export const portalLayoutStylesSheetId = `[${dataStyleIdAttribute}]:not([${dataN
 export const dynamicPortalLayoutStylesSheetId = `body>:not([${dataNoPortalLayoutStylesAttribute}])`
 export const shellStylesSheetId = `[${dataStyleIdAttribute}="${shellScopeId}"]`
 
-// eslint-disable-next-line no-useless-escape
-export const animationNameValueRegex = /animation-name:\s*([^\;]*)/
+export const animationNameValueRegex = /animation-name:\s*([^;]*)/
 const everythingNotACharacterOrNumberRegex = /[^a-zA-Z0-9-]/g
-// eslint-disable-next-line no-useless-escape
-const pseudoElementsRegex = /::[a-zA-Z\-]*[\s\{\:]?/g
+const pseudoElementsRegex = /::[a-zA-Z-]*[\s{:]?/g
 /**
  * Maps mutationRecord list to unique nodes that were changed
  */
@@ -71,9 +70,7 @@ export function isScopedStyleSheet(sheet: CSSStyleSheet): sheet is OcxCSSStyleSh
  * Finds a match for scope rule in a text.
  */
 export function matchScope(content: string): RegExpMatchArray | null {
-  const scopeRegex =
-    // eslint-disable-next-line no-useless-escape
-    /@scope\s*\((.*)(?=\)\s*)\)\s*to\s*\((.*)(?=\)\s*)\)/
+  const scopeRegex = /@scope\s*\((.*)(?=\)\s*)\)\s*to\s*\((.*)(?=\)\s*)\)/
   return scopeRegex.exec(content)
 }
 
@@ -115,7 +112,7 @@ export function splitSelectorToSubSelectors(selectorText: string) {
   const uniqueSelectors = splitSelectorToUniqueSelectors(selectorText)
   const subSelectors: Array<Array<string>> = []
   for (const selector of uniqueSelectors) {
-    const chunks = new SelectorToChunksMapper().map(selector)
+    const chunks = mapSelectorToChunks(selector)
     subSelectors.push(chunks)
   }
   return subSelectors
@@ -268,132 +265,6 @@ function takeTargeNodeParentIfExistElseTargetNode(mutation: MutationRecord) {
  */
 function splitSelectorToUniqueSelectors(selectorText: string) {
   return selectorText.split(',').map((s) => s.trim())
-}
-
-/**
- * Mapper class for mapping css selectors into sub selector chunks
- */
-class SelectorToChunksMapper {
-  currentSelector = ''
-  chunks: string[] = []
-  inPseudo = false
-  pseudoDepth = 0
-
-  private reset() {
-    this.currentSelector = ''
-    this.chunks = []
-    this.inPseudo = false
-  }
-
-  private mapOpeningBrace() {
-    this.inPseudo = true
-    this.pseudoDepth++
-    this.currentSelector += '('
-  }
-
-  private mapClosingBrace() {
-    if (this.inPseudo) {
-      this.pseudoDepth--
-      if (this.pseudoDepth === 0) this.inPseudo = false
-    }
-    this.currentSelector += ')'
-  }
-
-  private mapHash(previousCharacter: string) {
-    this.mapDotOrHash(previousCharacter, '#')
-  }
-
-  private mapDot(previousCharacter: string) {
-    this.mapDotOrHash(previousCharacter, '.')
-  }
-
-  private mapDotOrHash(previousCharacter: string, character: string) {
-    if (!this.inPseudo && previousCharacter !== ' ') {
-      this.currentSelector && this.chunks.push(this.currentSelector)
-    }
-    this.currentSelector += character
-  }
-
-  private mapSpace() {
-    if (!this.inPseudo) {
-      this.chunks.push(this.currentSelector)
-    }
-    this.currentSelector += ' '
-  }
-
-  private mapPlus(selectorText: string, iterator: number) {
-    return this.mapPlusArrowRightOrTilde(selectorText, '+', iterator)
-  }
-
-  private mapArrowRight(selectorText: string, iterator: number) {
-    return this.mapPlusArrowRightOrTilde(selectorText, '>', iterator)
-  }
-
-  private mapTilde(selectorText: string, iterator: number) {
-    return this.mapPlusArrowRightOrTilde(selectorText, '~', iterator)
-  }
-
-  private mapPlusArrowRightOrTilde(selectorText: string, character: string, iterator: number) {
-    this.currentSelector =
-      selectorText[iterator - 1] === ' ' ? this.chunks[this.chunks.length - 1] + ' ' : this.currentSelector
-    this.currentSelector += character + ' '
-    while (selectorText[++iterator] == ' ' && iterator < selectorText.length);
-    iterator--
-    return iterator
-  }
-
-  /**
-   * Maps css selector to sub selector chunks
-   */
-  map(selectorText: string) {
-    this.reset()
-
-    let i = 0
-    while (i < selectorText.length) {
-      const letter = selectorText[i]
-      switch (letter) {
-        case '(':
-          this.mapOpeningBrace()
-          break
-        case ')':
-          this.mapClosingBrace()
-          break
-
-        case '#':
-          this.mapHash(selectorText[i - 1])
-          break
-        case '.':
-          this.mapDot(selectorText[i - 1])
-          break
-        case ' ':
-          this.mapSpace()
-          break
-
-        case '+':
-          i = this.mapPlus(selectorText, i)
-          break
-        case '>':
-          i = this.mapArrowRight(selectorText, i)
-          break
-        case '~':
-          i = this.mapTilde(selectorText, i)
-          break
-
-        default:
-          this.currentSelector += letter
-      }
-      i++
-    }
-
-    if (
-      this.chunks.length === 0 ||
-      (this.chunks.length > 0 && this.chunks[this.chunks.length - 1] !== this.currentSelector)
-    ) {
-      this.chunks.push(this.currentSelector)
-    }
-    if (this.chunks.length > 0 && this.chunks[0] === '&') this.chunks.shift()
-    return this.chunks
-  }
 }
 
 /**

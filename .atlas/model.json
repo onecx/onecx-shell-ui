@@ -1,0 +1,389 @@
+{
+  "name": "OneCX Shell UI",
+  "exclude": ["**/*.spec.ts", "**/*.spec.js", "**/*.test.ts", "**/*.test.cjs", "**/*.stories.ts", "**/*.d.ts"],
+  "open": ["world"],
+  "theme": "auto",
+  "publish": false,
+  "editorUrl": "",
+  "root": {
+    "id": "world",
+    "kind": "world",
+    "name": "OneCX Shell UI",
+    "children": [
+      {
+        "id": "portal-users",
+        "kind": "actor",
+        "name": "Portal users",
+        "summary": "People working in OneCX workspaces in a browser"
+      },
+      { "id": "app-teams", "kind": "actor", "name": "App teams", "summary": "Build the remote apps the shell loads" },
+
+      {
+        "id": "shell",
+        "kind": "system",
+        "name": "OneCX Shell",
+        "summary": "Frames a workspace and loads its apps",
+        "children": [
+          {
+            "id": "shell-app",
+            "kind": "container",
+            "name": "Shell App",
+            "summary": "Angular host page around every workspace app",
+            "children": [
+              {
+                "id": "startup",
+                "name": "Startup",
+                "summary": "Boots shell: workspace, user, theme, styles",
+                "paths": [
+                  "src/main.ts",
+                  "src/bootstrap.ts",
+                  "src/environments/**",
+                  "src/app/app.module.ts",
+                  "src/app/app.component.ts",
+                  "src/app/shell/utils/initialization-error-handler.utils.ts"
+                ]
+              },
+              {
+                "id": "routing",
+                "name": "Routing",
+                "summary": "Turns workspace routes into lazily loaded apps",
+                "paths": [
+                  "src/app/app.routes.ts",
+                  "src/app/shell/services/routes.service.ts",
+                  "src/app/shell/services/shell-title.strategy.ts",
+                  "src/app/shell/services/navigation-focus.service.ts",
+                  "src/app/shell/web-component-loader/**"
+                ]
+              },
+              {
+                "id": "federation",
+                "name": "Federation runtime",
+                "summary": "Shares library versions between loaded apps",
+                "paths": ["src/app/shell/plugins/**", "src/app/shell/utils/preloader.utils.ts"]
+              },
+              {
+                "id": "portal-services",
+                "name": "Portal services",
+                "summary": "Answers apps' permission, parameter, icon, image requests",
+                "paths": [
+                  "src/app/shell/services/permission-proxy.service.ts",
+                  "src/app/shell/services/permissions-cache.service.ts",
+                  "src/app/shell/services/parameters.service.ts",
+                  "src/app/shell/services/icon-loader.service.ts",
+                  "src/app/shell/services/image-repository.service.ts"
+                ]
+              },
+              {
+                "id": "layout",
+                "name": "Layout",
+                "summary": "Page frame, slot groups, loading and errors",
+                "paths": [
+                  "src/app/shell/components/**",
+                  "src/app/shell/utils/normalize-classes.utils.ts",
+                  "src/app/shell/utils/slot-names-mapper.ts"
+                ]
+              },
+              {
+                "id": "pages",
+                "name": "Shell pages",
+                "summary": "Built-in pages: home, about, error, not found",
+                "paths": [
+                  "src/app/home/**",
+                  "src/app/about/**",
+                  "src/app/error/**",
+                  "src/app/init-error/**",
+                  "src/app/not-found/**"
+                ]
+              },
+              {
+                "id": "shell-toast",
+                "name": "Shell toast",
+                "summary": "Toast messages, exposed as a remote component",
+                "paths": ["src/app/remotes/shell-toast/**"]
+              },
+              {
+                "id": "styles",
+                "name": "Styles",
+                "summary": "Loads themes and keeps each app's CSS scoped",
+                "children": [
+                  {
+                    "id": "style-loading",
+                    "name": "Style loading",
+                    "summary": "Fetches shell, theme and legacy portal styles",
+                    "paths": [
+                      "src/app/shell/utils/styles/shell-styles.utils.ts",
+                      "src/app/shell/utils/styles/legacy-style.utils.ts",
+                      "src/app/shell/utils/styles/runtime-style.utils.ts",
+                      "src/app/shell/utils/styles/stylesheet-asset-url.interceptor.ts"
+                    ]
+                  },
+                  {
+                    "id": "style-scoping",
+                    "name": "Style scoping",
+                    "summary": "Tags dynamic elements and styles with their app",
+                    "paths": ["src/app/shell/utils/styles/**"]
+                  },
+                  {
+                    "id": "scope-polyfill",
+                    "name": "Scope polyfill",
+                    "summary": "Emulates CSS @scope where browsers lack it",
+                    "paths": ["src/scope-polyfill/**"]
+                  }
+                ]
+              },
+              {
+                "id": "bff-client",
+                "quiet": true,
+                "name": "BFF client",
+                "summary": "Generated REST client and models for the shell BFF",
+                "paths": ["src/app/shared/generated/**"]
+              },
+              {
+                "id": "test-helpers",
+                "name": "Test helpers",
+                "summary": "Fakes, fixtures and accessibility checks for specs",
+                "paths": [
+                  "src/app/a11y/axe-helper.ts",
+                  "src/app/scope-polyfill/cssom.fake.ts",
+                  "src/app/scope-polyfill/scoped-sheet.fixtures.ts"
+                ]
+              },
+              {
+                "id": "other-shell-app",
+                "name": "Other",
+                "summary": "Shell files not yet sorted into a group",
+                "paths": ["src/**"]
+              }
+            ]
+          },
+
+          {
+            "id": "preloaders",
+            "kind": "container",
+            "name": "Preloaders",
+            "summary": "Framework runtimes preloaded for remote apps to share",
+            "children": [
+              {
+                "id": "angular-preloaders",
+                "name": "Angular preloaders",
+                "summary": "One shared Angular runtime per major version",
+                "paths": [
+                  "pre_loaders/angular-*/**",
+                  "pre_loaders/angular-preloader-webpack.config.ts",
+                  "pre_loaders/primeng-theme-listener-patch.js"
+                ]
+              },
+              {
+                "id": "react-preloaders",
+                "name": "React preloader",
+                "summary": "Shared React and PrimeReact runtime",
+                "paths": ["pre_loaders/react-*/**"]
+              },
+              {
+                "id": "other-preloaders",
+                "name": "Other",
+                "summary": "Preloader files not yet sorted into a group",
+                "paths": ["pre_loaders/**"]
+              }
+            ]
+          },
+
+          {
+            "id": "tooling",
+            "kind": "container",
+            "quiet": true,
+            "name": "Dev tooling",
+            "summary": "Bundler setup, local dev, commit checks",
+            "children": [
+              {
+                "id": "bundling",
+                "name": "Bundling",
+                "summary": "Rspack, module federation and source patches",
+                "paths": [
+                  "rspack.config.ts",
+                  "module-federation.config.ts",
+                  "source-patch.loader.js",
+                  "create-dummies.js",
+                  "scripts/**"
+                ]
+              },
+              {
+                "id": "local-dev",
+                "name": "Local dev & tests",
+                "summary": "Dev server proxies, lint and Jest setup",
+                "paths": [
+                  "proxy.conf.js",
+                  "proxy.local-env.conf.js",
+                  "eslint.config.mjs",
+                  "jest.config.ts",
+                  "jest.preset.js",
+                  "setup-jest.ts"
+                ]
+              },
+              {
+                "id": "commit-checks",
+                "name": "Commit checks",
+                "summary": "Prettier and Sonar checks on staged files",
+                "paths": ["tools/**"]
+              },
+              {
+                "id": "other-tooling",
+                "name": "Other",
+                "summary": "Tooling files not yet sorted into a group",
+                "paths": ["*", "tools/**", "scripts/**"]
+              }
+            ]
+          },
+
+          { "id": "other", "name": "Other", "summary": "Files not yet sorted into a container", "paths": ["**"] }
+        ]
+      },
+
+      {
+        "id": "outside",
+        "kind": "outside",
+        "name": "Outside services",
+        "summary": "Backend, sign-in and the apps it hosts",
+        "children": [
+          {
+            "id": "ext-bff",
+            "kind": "external",
+            "name": "Shell BFF",
+            "summary": "Workspace config, user profile, permissions, parameters",
+            "detect": { "hosts": "onecx-shell-bff", "text": "['\"]\\./shell-bff['\"]", "label": "REST" }
+          },
+          {
+            "id": "ext-keycloak",
+            "kind": "external",
+            "name": "Keycloak",
+            "summary": "Signs users in, issues tokens",
+            "detect": { "packages": ["@onecx/shell-auth", "keycloak-js"], "hosts": "keycloak", "label": "OIDC" }
+          },
+          {
+            "id": "ext-remotes",
+            "kind": "external",
+            "name": "Remote apps",
+            "summary": "Workspace microfrontends loaded at runtime",
+            "detect": { "text": "\\b(loadRemote|registerRemotes)\\(", "label": "module federation" }
+          }
+        ]
+      }
+    ]
+  },
+  "links": [
+    { "from": "portal-users", "to": "shell-app", "label": "HTTPS" },
+    { "from": "portal-users", "to": "ext-keycloak", "label": "sign in" },
+    { "from": "app-teams", "to": "ext-remotes", "label": "deploy" },
+    { "from": "federation", "to": "preloaders", "label": "loads" },
+    { "from": "ext-remotes", "to": "preloaders", "label": "shared runtime" },
+    { "from": "ext-remotes", "to": "portal-services", "label": "topics" }
+  ],
+  "labels": [
+    { "from": "src/**", "to": "src/app/shared/generated/**", "label": "calls" },
+    { "from": "src/app/**", "to": "src/scope-polyfill/**", "label": "polyfills" }
+  ],
+  "notes": {
+    "pre_loaders/angular-preloader-webpack.config.ts": "Shared webpack setup of the Angular preloaders.",
+    "pre_loaders/primeng-theme-listener-patch.js": "Patches PrimeNG so theme listeners can be removed.",
+    "src/app/remotes/shell-toast/shell-toast.component.harness.ts": "Test setup and helpers of the toast specs.",
+    "src/app/scope-polyfill/scoped-sheet.fixtures.ts": "Scoped stylesheet fixtures for polyfill specs.",
+    "src/app/shell/components/error-component/global-error.harness.ts": "Test setup rendering the global error page.",
+    "src/app/shell/components/slot-group/slot-group-test-setup.harness.ts": "Test fakes and helpers of the slot group.",
+    "src/app/shell/utils/normalize-classes.utils.ts": "Turns any class input into one class string.",
+    "src/scope-polyfill/original-selector.ts": "Removes scoping from a rewritten selector.",
+    "src/scope-polyfill/scoped-sheet-update.ts": "Updates the rule selectors of one scoped stylesheet.",
+    "src/scope-polyfill/selector-chunks.ts": "Splits CSS selectors into sub selector chunks.",
+    "src/main.ts": "Registers federation plugin, loads preloaders, then boots shell.",
+    "src/bootstrap.ts": "Declares shell capabilities and bootstraps the Angular module.",
+    "src/environments/environment.ts": "Local defaults: Keycloak client, realm and URL.",
+    "src/app/app.module.ts": "Initializers: auth, workspace config, user profile, styles.",
+    "src/app/app.component.ts": "Root component: sets page language and UI translations.",
+    "src/app/shell/utils/initialization-error-handler.utils.ts": "Sends failed startup calls to the initialization error page.",
+    "src/app/app.routes.ts": "Shell's own routes: error pages and about page.",
+    "src/app/shell/services/routes.service.ts": "Turns workspace routes into lazy routes loading remote apps.",
+    "src/app/shell/services/shell-title.strategy.ts": "Document title as page name plus workspace name.",
+    "src/app/shell/services/navigation-focus.service.ts": "Moves focus and announces the page after navigation.",
+    "src/app/shell/web-component-loader/webcomponent-loader.component.ts": "Renders the current app's web component element.",
+    "src/app/shell/web-component-loader/webcomponent-loader.module.ts": "Route module wrapping the web component loader.",
+    "src/app/shell/utils/preloader.utils.ts": "Preloader list and loading of their federation manifests.",
+    "src/app/shell/services/permission-proxy.service.ts": "Answers apps' permission requests from the BFF, cached.",
+    "src/app/shell/services/permissions-cache.service.ts": "Caches permission lookups per app and product.",
+    "src/app/shell/services/parameters.service.ts": "Loads app parameters from the BFF and publishes them.",
+    "src/app/shell/services/icon-loader.service.ts": "Batches icon requests, fetches SVGs, injects icon CSS.",
+    "src/app/shell/services/image-repository.service.ts": "Publishes which theme images exist for apps.",
+    "src/app/shell/components/app-loading-spinner/app-loading-spinner.component.ts": "Loading overlay over the main region, announced to screen readers.",
+    "src/app/shell/components/error-component/global-error.component.ts": "Error page shown when the shell fails to start.",
+    "src/app/shell/components/portal-viewport/portal-viewport.component.ts": "Page frame: slot groups around the routed app.",
+    "src/app/shell/components/slot-group/slot-group.component.ts": "Start, center and end slots for remote components.",
+    "src/app/shell/components/slot-group/slot-group.harness.ts": "Test harness for slot groups.",
+    "src/app/shell/utils/slot-names-mapper.ts": "Renames and merges workspace slots into slot group names.",
+    "src/app/home/home.module.ts": "Lazy module for the workspace home page.",
+    "src/app/home/components/home/home.component.ts": "Default home page of a workspace.",
+    "src/app/home/components/welcome-message-component/welcome-message.component.ts": "Greets the signed-in user on the home page.",
+    "src/app/about/about.module.ts": "Lazy module for the about page.",
+    "src/app/about/components/about.component.ts": "Lists the Angular versions available to apps.",
+    "src/app/error/error.module.ts": "Lazy module for the remote loading error page.",
+    "src/app/error/components/error-page/error-page.component.ts": "Shown when a remote app fails to load.",
+    "src/app/init-error/init-error.module.ts": "Lazy module for the initialization error page.",
+    "src/app/init-error/components/initialization-error-page/initialization-error-page.component.ts": "Explains which startup request failed and why.",
+    "src/app/not-found/not-found.module.ts": "Lazy module for the not found page.",
+    "src/app/not-found/components/not-found-page/not-found-page.component.ts": "Shown when no workspace route matches.",
+    "src/app/remotes/shell-toast/shell-toast.component.ts": "Shows portal messages as toasts.",
+    "src/app/remotes/shell-toast/shell-toast.component.bootstrap.ts": "Bootstraps the toast as a standalone remote component.",
+    "src/app/remotes/shell-toast/shell-toast.component.main.ts": "Federation entry that lazily loads the toast bootstrap.",
+    "src/app/remotes/shell-toast/toast-policy.ts": "How long toasts stay, by severity.",
+    "src/app/shell/utils/styles/shell-styles.utils.ts": "Fetches and scopes the shell's own stylesheet.",
+    "src/app/shell/utils/styles/legacy-style.utils.ts": "Fetches and scopes legacy portal layout styles.",
+    "src/app/shell/utils/styles/runtime-style.utils.ts": "Resolves hashed style bundle URLs and fetches CSS.",
+    "src/app/shell/utils/styles/stylesheet-asset-url.interceptor.ts": "Rewrites relative asset URLs in fetched stylesheets.",
+    "src/app/shell/utils/styles/body-overwrites.utils.ts": "Wraps elements apps append to body with style data.",
+    "src/app/shell/utils/styles/dynamic-content-initializer.utils.ts": "Installs all dynamic-content style patches at startup.",
+    "src/app/shell/utils/styles/onecx-trigger-element.utils.ts": "Tracks the last element the user interacted with.",
+    "src/app/shell/utils/styles/shared-styles-host-overwrites.utils.ts": "Tags Angular component styles with their app's style id.",
+    "src/app/shell/utils/styles/style-data.utils.ts": "Marks elements and wrappers with app style data.",
+    "src/scope-polyfill/polyfill.ts": "Precision and performance modes of the CSS scope polyfill.",
+    "src/scope-polyfill/css-style-sheet-updater.ts": "Rewrites @scope rules into plain selectors per stylesheet.",
+    "src/scope-polyfill/data.ts": "Types for scoped stylesheets and selector maps.",
+    "src/scope-polyfill/utils.ts": "Selector and attribute helpers for the scope polyfill.",
+    "src/app/shared/generated/api.module.ts": "Generated Angular module providing the BFF services.",
+    "src/app/shared/generated/api/api.ts": "Generated list of all BFF services.",
+    "src/app/shared/generated/api/icon.service.ts": "Generated BFF calls: icon sets.",
+    "src/app/shared/generated/api/parameter.service.ts": "Generated BFF calls: application parameters.",
+    "src/app/shared/generated/api/permission.service.ts": "Generated BFF calls: application permissions.",
+    "src/app/shared/generated/api/translation.service.ts": "Generated BFF calls: translations.",
+    "src/app/shared/generated/api/userProfile.service.ts": "Generated BFF calls: user profile.",
+    "src/app/shared/generated/api/workspaceConfig.service.ts": "Generated BFF calls: workspace config, theme logos, images.",
+    "src/app/shared/generated/configuration.ts": "Generated client configuration: base path and credentials.",
+    "src/app/shared/generated/index.ts": "Generated client's public exports.",
+    "src/app/shared/generated/model/models.ts": "Generated list of all BFF models.",
+    "src/app/shared/generated/variables.ts": "Generated injection tokens such as BASE_PATH.",
+    "pre_loaders/react-19/src/main.ts": "Marks the React 19 preloader as loaded.",
+    "pre_loaders/react-19/module-federation.config.ts": "Shares React and PrimeReact packages as preloader remote.",
+    "pre_loaders/react-19/webpack.config.ts": "Webpack build with module federation for React 19.",
+    "create-dummies.js": "Writes dummy imports so preloaders bundle every shared package.",
+    "module-federation.config.ts": "Shell's federation config: exposes the toast component.",
+    "scripts/tailwind-shell-postcss.js": "Runs Tailwind only on the shell-styles entry.",
+    "eslint.config.mjs": "ESLint rules for TypeScript, JavaScript and templates.",
+    "jest.config.ts": "Jest config for the shell's unit tests.",
+    "jest.preset.js": "Nx Jest preset without transforms.",
+    "setup-jest.ts": "Angular test environment setup for Jest.",
+    "tools/prettier-staged.js": "Checks formatting of staged files with Prettier.",
+    "tools/sonar-staged.js": "Runs SonarCloud analysis on staged source files.",
+    "tools/staged-files.js": "Lists staged files for the commit checks.",
+    "pre_loaders/angular-18/src/main.ts": "Marks the Angular 18 preloader as loaded.",
+    "pre_loaders/angular-18/module-federation.config.ts": "Shares Angular 18 packages as a preloader remote.",
+    "pre_loaders/angular-18/webpack.config.ts": "Webpack build with module federation for Angular 18.",
+    "pre_loaders/angular-19/src/main.ts": "Marks the Angular 19 preloader as loaded.",
+    "pre_loaders/angular-19/module-federation.config.ts": "Shares Angular 19 packages as a preloader remote.",
+    "pre_loaders/angular-19/webpack.config.ts": "Webpack build with module federation for Angular 19.",
+    "pre_loaders/angular-20/src/main.ts": "Marks the Angular 20 preloader as loaded.",
+    "pre_loaders/angular-20/module-federation.config.ts": "Shares Angular 20 packages as a preloader remote.",
+    "pre_loaders/angular-20/webpack.config.ts": "Webpack build with module federation for Angular 20.",
+    "pre_loaders/angular-21/src/main.ts": "Marks the Angular 21 preloader as loaded.",
+    "pre_loaders/angular-21/module-federation.config.ts": "Shares Angular 21 packages as a preloader remote.",
+    "pre_loaders/angular-21/webpack.config.ts": "Webpack build with module federation for Angular 21.",
+    "pre_loaders/angular-22/src/main.ts": "Marks the Angular 22 preloader as loaded.",
+    "pre_loaders/angular-22/module-federation.config.ts": "Shares Angular 22 packages as a preloader remote.",
+    "pre_loaders/angular-22/webpack.config.ts": "Webpack build with module federation for Angular 22."
+  }
+}

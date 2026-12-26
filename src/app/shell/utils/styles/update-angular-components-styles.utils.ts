@@ -11,21 +11,20 @@ import { dataNoPortalLayoutStylesKey, dataStyleIdKey, replaceOptimusPrefix } fro
  * @param mutationList
  */
 export function updateAngularComponentsStyles(mutationList: MutationRecord[]) {
-  const newComponentStyleNodes = mutationList
-    .flatMap((mutation) => Array.from(mutation.addedNodes))
-    .filter((node) => isAngularComponentStyle(node))
+  const addedNodes = mutationList.flatMap((mutation) => Array.from(mutation.addedNodes))
 
-  newComponentStyleNodes.forEach((node) => {
-    if (!node.textContent) {
+  addedNodes.forEach((node) => {
+    const css = node.textContent
+    if (!css?.includes('[_nghost')) {
       return
     }
 
-    const { styleId, noPortalLayoutStyles } = getStyleDataFromNodeContent(node.textContent)
+    const { styleId, noPortalLayoutStyles } = getStyleDataFromNodeContent(css)
     if (!styleId || !doesStyleDataRequireReplacement(styleId, noPortalLayoutStyles)) {
       return
     }
 
-    node.textContent = replaceOptimusPrefix(node.textContent, styleId)
+    node.textContent = replaceOptimusPrefix(css, styleId)
   })
 }
 
@@ -33,10 +32,6 @@ function doesStyleDataRequireReplacement(styleId: string | null, noPortalLayoutS
   if (!styleId) return false
 
   return noPortalLayoutStyles === ''
-}
-
-function isAngularComponentStyle(node: Node): boolean {
-  return node.textContent?.includes('[_nghost') ?? false
 }
 
 function getStyleDataFromNodeContent(nodeContent: string): {

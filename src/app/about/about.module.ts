@@ -1,7 +1,8 @@
 import { NgModule } from '@angular/core'
 import { RouterModule, Routes } from '@angular/router'
-import { AboutComponent } from './componenets/about.component'
 import { TranslateModule } from '@ngx-translate/core'
+
+import { AboutComponent } from './components/about.component'
 
 const routes: Routes = [
   {
@@ -12,6 +13,6 @@ const routes: Routes = [
 ]
 
 @NgModule({
-  imports: [TranslateModule, AboutComponent, RouterModule.forChild(routes)]
+  imports: [AboutComponent, RouterModule.forChild(routes), TranslateModule]
 })
 export class AboutModule {}

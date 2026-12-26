@@ -1,105 +1,63 @@
-import { provideHttpClient } from '@angular/common/http'
-import { provideHttpClientTesting } from '@angular/common/http/testing'
-import { TestBed, waitForAsync, fakeAsync } from '@angular/core/testing'
-import { NoopAnimationsModule } from '@angular/platform-browser/animations'
-import { ReplaySubject, firstValueFrom } from 'rxjs'
+import { firstValueFrom } from 'rxjs'
 
-import { ConfigurationService } from '@onecx/angular-integration-interface'
-import { PortalMessageServiceMock, providePortalMessageServiceMock } from '@onecx/angular-integration-interface/mocks'
 import { REMOTE_COMPONENT_CONFIG, RemoteComponentConfig } from '@onecx/angular-utils'
 
-import { MessageService } from '@openng/optimus-ui/api'
-import { ToastModule } from '@openng/optimus-ui/toast'
-import { OneCXShellToastComponent } from './shell-toast.component'
-import { provideTranslateTestingService } from '@onecx/angular-testing'
+import { advance, createShellToast, toastElements, useShellToastTestBed } from './shell-toast.component.harness'
 
-function setUp() {
-  const fixture = TestBed.createComponent(OneCXShellToastComponent)
-  const component = fixture.componentInstance
+describe('OneCXShellToastComponent', () => {
+  useShellToastTestBed()
 
-  // Get services from component's injector (not TestBed) because overrideComponent provides separate instances
-  const messageService = fixture.componentRef.injector.get(MessageService)
-  const portalMessageServiceMock = fixture.componentRef.injector.get(PortalMessageServiceMock)
+  it('given a remote component config, when it is set as input, then it is published', async () => {
+    const { fixture } = createShellToast()
+    const config: RemoteComponentConfig = {
+      productName: 'prodName',
+      appId: 'appId',
+      baseUrl: 'base',
+      permissions: ['permission']
+    }
 
-  const messageServiceSpy = jest.spyOn(messageService, 'add')
+    fixture.componentRef.setInput('ocxRemoteComponentConfig', config)
 
-  TestBed.inject(ConfigurationService)
-  fixture.detectChanges()
+    await expect(firstValueFrom(fixture.componentRef.injector.get(REMOTE_COMPONENT_CONFIG))).resolves.toEqual(config)
+  })
 
-  return { fixture, component, messageService, portalMessageServiceMock, messageServiceSpy }
-}
+  it('given the component, when a portal message is published, then it is added to the message service', () => {
+    const { messageService, portalMessages } = createShellToast()
+    const add = jest.spyOn(messageService, 'add')
 
-describe('OneCXShellExtensionsComponent', () => {
-  const rcConfig = new ReplaySubject<RemoteComponentConfig>(1)
-  const defaultRCConfig = {
-    productName: 'prodName',
-    appId: 'appId',
-    baseUrl: 'base',
-    permissions: ['permission']
-  }
-  rcConfig.next(defaultRCConfig) // load default
+    portalMessages.success({ summaryKey: 'TEST_SUCCESS_MESSAGE_KEY' })
 
-  beforeEach(waitForAsync(() => {
-    TestBed.configureTestingModule({
-      declarations: [],
-      imports: [NoopAnimationsModule],
-      providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        { provide: REMOTE_COMPONENT_CONFIG, useValue: rcConfig },
-        MessageService,
-        provideTranslateTestingService({})
-      ]
-    })
-      .overrideComponent(OneCXShellToastComponent, {
-        set: {
-          imports: [ToastModule],
-          providers: [
-            providePortalMessageServiceMock(),
-            { provide: REMOTE_COMPONENT_CONFIG, useValue: new ReplaySubject<string>(1) },
-            MessageService
-          ]
-        }
-      })
-      .compileComponents()
-  }))
+    expect(add).toHaveBeenCalledTimes(1)
+    expect(add).toHaveBeenCalledWith(
+      expect.objectContaining({ severity: 'success', summaryKey: 'TEST_SUCCESS_MESSAGE_KEY' })
+    )
+  })
 
-  describe('initialize', () => {
-    it('should create', () => {
-      const { component } = setUp()
+  describe('with prefers-reduced-motion', () => {
+    let originalMatchMedia: typeof globalThis.matchMedia
 
-      expect(component).toBeTruthy()
+    beforeEach(() => {
+      originalMatchMedia = globalThis.matchMedia
+      globalThis.matchMedia = jest.fn((query: string) => ({
+        ...originalMatchMedia(query),
+        matches: query.includes('prefers-reduced-motion: reduce')
+      }))
     })
 
-    it('should call ocxInitRemoteComponent with the correct config', async () => {
-      const { component } = setUp()
-      const mockConfig: RemoteComponentConfig = {
-        productName: 'prodName',
-        appId: 'appId',
-        baseUrl: 'base',
-        permissions: ['permission']
-      }
-      component.ocxRemoteComponentConfig = mockConfig
-
-      const rcConfigValue = await firstValueFrom(rcConfig)
-
-      expect(rcConfigValue).toEqual(mockConfig)
+    afterEach(() => {
+      globalThis.matchMedia = originalMatchMedia
     })
 
-    it('should subscribe to portalMessageService.message$ and call messageService.add in constructor', fakeAsync(() => {
-      const { portalMessageServiceMock, messageServiceSpy } = setUp()
+    it('given reduced motion, when an error is published, then the toast is an assertive live region', async () => {
+      const { fixture, portalMessages } = createShellToast()
 
-      portalMessageServiceMock.success({
-        summaryKey: 'TEST_SUCCESS_MESSAGE_KEY'
-      })
+      portalMessages.error({ summaryKey: 'REDUCED_MOTION_TOAST' })
+      await advance(fixture, 1)
 
-      expect(messageServiceSpy).toHaveBeenCalledTimes(1)
-      expect(messageServiceSpy).toHaveBeenCalledWith(
-        expect.objectContaining({
-          severity: 'success',
-          summaryKey: 'TEST_SUCCESS_MESSAGE_KEY'
-        })
-      )
-    }))
+      const [message] = toastElements(fixture)
+      expect(message.getAttribute('role')).toBe('alert')
+      expect(message.getAttribute('aria-live')).toBe('assertive')
+      expect(message.className).toContain('p-toast-message-error')
+    })
   })
 })

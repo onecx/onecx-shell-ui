@@ -25,7 +25,6 @@
     "check": "nx lint --cache=true && npx prettier -c --cache .",
     "clean": "npm cache clean --force && rm -rf *.log dist reports .nx pre_loaders/angular*/.nx pre_loaders/react-19/.nx .angular .eslintcache node_modules/.cache/prettier/.prettier-cache",
     "lint": "nx lint --cache=true",
-    "prettier": "prettier -c --cache .",
     "format": "nx lint --fix",
     "eslint": "eslint --quiet --ext .js,.ts src",
     "browser": "npx browserslist",

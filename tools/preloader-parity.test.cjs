@@ -5,102 +5,110 @@ const path = require('node:path')
 const { test } = require('node:test')
 
 const { checkParity, formatReport } = require('./preloader-parity.js')
-const { sharedPackagesFromConfig } = require('./preloader-parity-shared.js')
+const { sharedEntriesFromConfig } = require('./preloader-parity-shared.js')
 
 const CORE = '@angular/core'
 
-// each dependency entry is [declared range, installed version]
-function writeProject(directory, { dependencies = {}, devDependencies = {} }) {
-  const ranges = (entries) => Object.fromEntries(Object.entries(entries).map(([name, [range]]) => [name, range]))
-  const packages = Object.fromEntries(
-    Object.entries({ ...devDependencies, ...dependencies }).map(([name, [, version]]) => [
-      `node_modules/${name}`,
-      { version }
-    ])
-  )
-  const manifest = { dependencies: ranges(dependencies), devDependencies: ranges(devDependencies) }
-  fs.mkdirSync(directory, { recursive: true })
-  fs.writeFileSync(path.join(directory, 'package.json'), JSON.stringify(manifest))
-  fs.writeFileSync(path.join(directory, 'package-lock.json'), JSON.stringify({ packages }))
+const entry = (settings = {}) => ({ shareScope: 'ng', singleton: true, requiredVersion: '^22', ...settings })
+
+// a project is its Angular range, the installed versions and the shared map of its build
+function project({ angular = '^22.0.0', installed = { [CORE]: '22.0.0' }, shared = { [CORE]: entry() } } = {}) {
+  return { angular, installed, shared }
 }
 
-function check(t, { shell, preloaders, sharedPackages = [CORE] }) {
+async function check(t, { shell = project(), preloaders }) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'preloader-parity-test-'))
   t.after(() => fs.rmSync(root, { recursive: true, force: true }))
-  writeProject(root, shell)
-  for (const [name, project] of Object.entries(preloaders)) {
-    writeProject(path.join(root, 'pre_loaders', name), project)
+  const sharedMaps = new Map()
+  const write = (directory, { angular, installed, shared }) => {
+    const packages = Object.fromEntries(
+      Object.entries(installed).map(([name, version]) => [`node_modules/${name}`, { version }])
+    )
+    fs.mkdirSync(directory, { recursive: true })
+    fs.writeFileSync(path.join(directory, 'package.json'), JSON.stringify({ dependencies: { [CORE]: angular } }))
+    fs.writeFileSync(path.join(directory, 'package-lock.json'), JSON.stringify({ packages }))
+    sharedMaps.set(directory, shared)
   }
-  return checkParity({ root, sharedPackages })
+  write(root, shell)
+  for (const [name, preloader] of Object.entries(preloaders)) {
+    write(path.join(root, 'pre_loaders', name), preloader)
+  }
+  return checkParity({ root, loadShared: async (directory) => sharedMaps.get(directory) })
 }
 
-const angular = (version, extra = {}) => ({ dependencies: { [CORE]: [`^${version}`, version], ...extra } })
-
-test('given equal and shared common packages, when checked, then there is no violation', (t) => {
-  const result = check(t, { shell: angular('22.1.0'), preloaders: { next: angular('22.1.0') } })
+test('given the same shared entries and versions, when checked, then there is no violation', async (t) => {
+  const result = await check(t, { preloaders: { next: project() } })
 
   assert.deepEqual(result.violations, [])
+  assert.deepEqual(result.warnings, [])
   assert.match(formatReport(result), /PASSED/)
 })
 
-test('given a different installed version, when checked, then both versions are reported', (t) => {
-  const result = check(t, { shell: angular('22.1.0'), preloaders: { next: angular('22.0.0') } })
+test('given an entry only the pre-loader shares, when checked, then it is reported', async (t) => {
+  const preloader = project({ shared: { [CORE]: entry(), [`${CORE}/testing`]: entry() } })
 
-  assert.deepEqual(result.violations, ['next @angular/core: shell 22.1.0, preloader 22.0.0 (version mismatch)'])
+  const result = await check(t, { preloaders: { next: preloader } })
+
+  assert.deepEqual(result.violations, ['next @angular/core/testing: not shared by the shell'])
+  assert.match(formatReport(result), /FAILED: 1/)
 })
 
-test('given a common runtime package the shell does not share, when checked, then it is reported', (t) => {
-  const project = angular('22.0.0', { rxjs: ['~7.8.0', '7.8.2'] })
+test('given an entry only the shell shares, when checked, then it is ignored', async (t) => {
+  const shell = project({ shared: { [CORE]: entry(), rxjs: entry() } })
 
-  const result = check(t, { shell: project, preloaders: { next: project } })
-
-  assert.deepEqual(result.violations, ['next rxjs: shell 7.8.2, preloader 7.8.2, not shared by the shell'])
-})
-
-test('given only a sub entry point is shared, when checked, then the package counts as shared', (t) => {
-  const result = check(t, {
-    shell: angular('22.0.0'),
-    preloaders: { next: angular('22.0.0') },
-    sharedPackages: [`${CORE}/rxjs-interop`]
-  })
+  const result = await check(t, { shell, preloaders: { next: project() } })
 
   assert.deepEqual(result.violations, [])
 })
 
-test('given a common devDependency, when checked, then only its version matters', (t) => {
-  const withTool = (version) => ({ ...angular('22.0.0'), devDependencies: { nx: ['23', version] } })
+test('given different share scopes, when checked, then it is reported', async (t) => {
+  const preloader = project({ shared: { [CORE]: entry({ shareScope: 'default' }) } })
 
-  const result = check(t, { shell: withTool('23.3.0'), preloaders: { next: withTool('23.2.0') } })
+  const result = await check(t, { preloaders: { next: preloader } })
 
-  assert.deepEqual(result.violations, ['next nx: shell 23.3.0, preloader 23.2.0 (version mismatch)'])
+  assert.deepEqual(result.violations, ['next @angular/core: share scope shell ng, preloader default'])
 })
 
-test('given a runtime dependency on one side only, when checked, then it must be shared', (t) => {
-  const shell = { ...angular('22.0.0'), devDependencies: { cdk: ['22', '22.0.0'] } }
-  const preloader = angular('22.0.0', { cdk: ['22', '22.0.0'] })
+test('given different versions of a shared package, when checked, then it is reported once', async (t) => {
+  const shared = { [CORE]: entry(), [`${CORE}/testing`]: entry(), 'rxjs/operators': entry() }
+  const shell = project({ shared, installed: { [CORE]: '22.1.0', rxjs: '7.8.2' } })
+  const preloader = project({ shared, installed: { [CORE]: '22.0.0', rxjs: '7.8.1' } })
 
-  const result = check(t, { shell, preloaders: { next: preloader } })
+  const result = await check(t, { shell, preloaders: { next: preloader } })
 
-  assert.match(result.violations.join(), /cdk: .*not shared/)
+  assert.deepEqual(result.violations, [
+    'next @angular/core: shell 22.1.0, preloader 22.0.0 (version mismatch)',
+    'next rxjs: shell 7.8.2, preloader 7.8.1 (version mismatch)'
+  ])
 })
 
-test('given differing declared ranges with equal versions, when checked, then it only warns', (t) => {
-  const result = check(t, {
-    shell: angular('22.0.0'),
-    preloaders: { next: { dependencies: { [CORE]: ['~22.0.0', '22.0.0'] } } }
-  })
+test('given an installed package neither side shares, when its versions differ, then it is ignored', async (t) => {
+  const shell = project({ installed: { [CORE]: '22.0.0', nx: '23.3.0' } })
+  const preloader = project({ installed: { [CORE]: '22.0.0', nx: '23.2.0' } })
+
+  const result = await check(t, { shell, preloaders: { next: preloader } })
 
   assert.deepEqual(result.violations, [])
-  assert.deepEqual(result.warnings, ['next @angular/core: shell ^22.0.0, preloader ~22.0.0'])
 })
 
-test('given pre-loaders of other majors or without Angular, when checked, then they are ignored', (t) => {
-  const result = check(t, {
-    shell: angular('23.0.0'),
+test('given differing sharing settings, when checked, then it only warns', async (t) => {
+  const shared = { [CORE]: entry(), [`${CORE}/testing`]: entry() }
+  const relaxed = { [CORE]: entry({ singleton: false }), [`${CORE}/testing`]: entry({ singleton: false }) }
+
+  const result = await check(t, { shell: project({ shared: relaxed }), preloaders: { next: project({ shared }) } })
+
+  assert.deepEqual(result.violations, [])
+  assert.deepEqual(result.warnings, [
+    'next singleton: shell false, preloader true: @angular/core, @angular/core/testing'
+  ])
+})
+
+test('given pre-loaders of other majors or without Angular, when checked, then they are ignored', async (t) => {
+  const result = await check(t, {
     preloaders: {
-      older: angular('22.0.0'),
-      react: { dependencies: { react: ['^19', '19.0.0'] } },
-      same: angular('23.0.0')
+      older: project({ angular: '^21.0.0', shared: { legacy: entry() } }),
+      react: project({ angular: null, shared: { react: entry() } }),
+      same: project()
     }
   })
 
@@ -108,20 +116,29 @@ test('given pre-loaders of other majors or without Angular, when checked, then t
   assert.deepEqual(result.violations, [])
 })
 
-test('given a declared package missing from the lockfile, when checked, then the check errors', (t) => {
-  const preloader = { dependencies: { [CORE]: ['^22', ''] } }
+test('given a shared package missing from the lockfile, when checked, then the check errors', async (t) => {
+  const preloader = project({ installed: {} })
 
-  assert.throws(() => check(t, { shell: angular('22.0.0'), preloaders: { next: preloader } }), /missing from/)
+  await assert.rejects(check(t, { preloaders: { next: preloader } }), /missing from/)
 })
 
-test('given a build config with a federation plugin, when read, then its shared packages are returned', () => {
+test('given a build config with a federation plugin, when read, then its entries carry their share scope', () => {
   class ModuleFederationPlugin {
-    _options = { shared: { rxjs: {} } }
+    _options = {
+      shareScope: 'ng',
+      shared: {
+        rxjs: { singleton: false, requiredVersion: '~7', eager: true },
+        other: { shareScope: 'own' }
+      }
+    }
   }
 
-  assert.deepEqual(sharedPackagesFromConfig({ plugins: [new ModuleFederationPlugin()] }), ['rxjs'])
+  assert.deepEqual(sharedEntriesFromConfig({ plugins: [new ModuleFederationPlugin()] }), {
+    rxjs: { shareScope: 'ng', singleton: false, requiredVersion: '~7' },
+    other: { shareScope: 'own', singleton: undefined, requiredVersion: undefined }
+  })
 })
 
 test('given a build config without a federation plugin, when read, then it errors', () => {
-  assert.throws(() => sharedPackagesFromConfig({ plugins: [] }), /no ModuleFederationPlugin shared map/)
+  assert.throws(() => sharedEntriesFromConfig({ plugins: [] }), /no ModuleFederationPlugin shared map/)
 })

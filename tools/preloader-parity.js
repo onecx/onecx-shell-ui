@@ -1,41 +1,25 @@
 /**
- * Fails when a pre-loader built with the shell's Angular major drifts from the shell.
+ * Fails when a pre-loader built with the shell's Angular major shares something
+ * through module federation that the shell does not share the same way.
  *
  * For every `pre_loaders/*` whose `@angular/core` major (package.json) equals the
- * shell's, every package declared by both must
- *   - be installed (package-lock.json) in the same version, and
- *   - if it is a runtime dependency (in `dependencies` of either side), be shared by
- *     the shell's module federation config.
- * Common devDependencies are checked for versions only, not for sharing.
- * Differing declared ranges are reported as warnings and do not fail the check.
+ * shell's, every entry of its shared map (subpaths included) must
+ *   - be shared by the shell in the same share scope, and
+ *   - come from a package installed (package-lock.json) in the same version.
+ * Differing `singleton` and `requiredVersion` settings are reported as warnings.
  *
  * Exit codes: 0 ok, 1 violations, 2 the check itself could not run.
- * Run from the repository root after installing the root dependencies (the shared
- * map is read from the real rspack.config.ts).
+ * Run from the repository root after installing the dependencies of the root and of
+ * the matching pre-loaders (the shared maps are read from the real build configs).
  */
 const fs = require('node:fs')
 const path = require('node:path')
-const { loadSharedPackages } = require('./preloader-parity-shared.js')
+const { loadSharedEntries } = require('./preloader-parity-shared.js')
 
 const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'))
 
-function readProject(directory) {
-  const manifest = readJson(path.join(directory, 'package.json'))
-  const lock = readJson(path.join(directory, 'package-lock.json'))
-  const runtime = manifest.dependencies ?? {}
-  return { runtime, declared: { ...manifest.devDependencies, ...runtime }, installed: lock.packages }
-}
-
-function angularMajor(project) {
-  return project.declared['@angular/core']?.match(/\d+/)?.[0]
-}
-
-function installedVersion(project, name) {
-  const version = project.installed[`node_modules/${name}`]?.version
-  if (!version) {
-    throw new Error(`${name} is declared but missing from package-lock.json`)
-  }
-  return version
+function angularMajor(directory) {
+  return readJson(path.join(directory, 'package.json')).dependencies?.['@angular/core']?.match(/\d+/)?.[0]
 }
 
 function findMatchingPreloaders(root, major) {
@@ -43,52 +27,82 @@ function findMatchingPreloaders(root, major) {
   return fs
     .readdirSync(directory, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && fs.existsSync(path.join(directory, entry.name, 'package.json')))
-    .map((entry) => ({ name: entry.name, project: readProject(path.join(directory, entry.name)) }))
-    .filter((preloader) => angularMajor(preloader.project) === major)
+    .map((entry) => ({ name: entry.name, directory: path.join(directory, entry.name) }))
+    .filter((preloader) => angularMajor(preloader.directory) === major)
 }
 
-function isShared(sharedPackages, name) {
-  return sharedPackages.some((key) => key === name || key.startsWith(`${name}/`))
-}
+// the package of a shared entry such as `@angular/common/locales/*`
+const packageName = (entry) =>
+  entry
+    .split('/')
+    .slice(0, entry.startsWith('@') ? 2 : 1)
+    .join('/')
 
-function checkPackage(context, name) {
-  const { shell, preloader, sharedPackages } = context
-  const versions = [installedVersion(shell, name), installedVersion(preloader.project, name)]
-  const ranges = [shell.declared[name], preloader.project.declared[name]]
-  const isRuntime = name in shell.runtime || name in preloader.project.runtime
-  const label = `${preloader.name} ${name}: shell ${versions[0]}, preloader ${versions[1]}`
-  const violations = []
-  if (versions[0] !== versions[1]) {
-    violations.push(`${label} (version mismatch)`)
+function installedVersion(packages, name) {
+  const version = packages[`node_modules/${name}`]?.version
+  if (!version) {
+    throw new Error(`${name} is shared but missing from package-lock.json`)
   }
-  if (isRuntime && !isShared(sharedPackages, name)) {
-    violations.push(`${label}, not shared by the shell`)
+  return version
+}
+
+async function readProject(directory, loadShared) {
+  const installed = readJson(path.join(directory, 'package-lock.json')).packages
+  return { installed, shared: await loadShared(directory) }
+}
+
+function sharingViolations(shell, preloader) {
+  return Object.entries(preloader.shared).flatMap(([name, { shareScope }]) => {
+    const shellScope = shell.shared[name]?.shareScope
+    if (!shellScope) {
+      return [`${preloader.name} ${name}: not shared by the shell`]
+    }
+    return shellScope === shareScope
+      ? []
+      : [`${preloader.name} ${name}: share scope shell ${shellScope}, preloader ${shareScope}`]
+  })
+}
+
+function versionViolations(shell, preloader) {
+  const names = Object.keys(preloader.shared).filter((name) => name in shell.shared)
+  return [...new Set(names.map(packageName))].flatMap((name) => {
+    const versions = [installedVersion(shell.installed, name), installedVersion(preloader.installed, name)]
+    return versions[0] === versions[1]
+      ? []
+      : [`${preloader.name} ${name}: shell ${versions[0]}, preloader ${versions[1]} (version mismatch)`]
+  })
+}
+
+// one line per distinct difference, followed by all entries that have it
+function settingWarnings(shell, preloader) {
+  const entriesByDifference = new Map()
+  for (const [name, entry] of Object.entries(preloader.shared)) {
+    for (const setting of name in shell.shared ? ['singleton', 'requiredVersion'] : []) {
+      const [ours, theirs] = [shell.shared[name][setting], entry[setting]]
+      if (ours !== theirs) {
+        const difference = `${preloader.name} ${setting}: shell ${ours}, preloader ${theirs}`
+        entriesByDifference.set(difference, [...(entriesByDifference.get(difference) ?? []), name])
+      }
+    }
   }
-  const warnings =
-    ranges[0] === ranges[1] ? [] : [`${preloader.name} ${name}: shell ${ranges[0]}, preloader ${ranges[1]}`]
-  return { violations, warnings }
+  return [...entriesByDifference].map(([difference, names]) => `${difference}: ${names.join(', ')}`)
 }
 
-function checkPreloader(context) {
-  const { shell, preloader } = context
-  const common = Object.keys(preloader.project.declared).filter((name) => name in shell.declared)
-  return common.sort().map((name) => checkPackage(context, name))
-}
-
-function checkParity({ root, sharedPackages }) {
-  const shell = readProject(root)
-  const major = angularMajor(shell)
+async function checkParity({ root, loadShared = loadSharedEntries }) {
+  const major = angularMajor(root)
   if (!major) {
     throw new Error('the shell does not declare @angular/core')
   }
-  const preloaders = findMatchingPreloaders(root, major)
-  const results = preloaders.flatMap((preloader) => checkPreloader({ shell, preloader, sharedPackages }))
-  return {
-    major,
-    preloaders: preloaders.map((preloader) => preloader.name),
-    violations: results.flatMap((result) => result.violations),
-    warnings: results.flatMap((result) => result.warnings)
+  const matching = findMatchingPreloaders(root, major)
+  const shell = await readProject(root, loadShared)
+  const violations = []
+  const warnings = []
+  for (const { name, directory } of matching) {
+    const preloader = { name, ...(await readProject(directory, loadShared)) }
+    violations.push(...sharingViolations(shell, preloader), ...versionViolations(shell, preloader))
+    warnings.push(...settingWarnings(shell, preloader))
   }
+  return { major, preloaders: matching.map((preloader) => preloader.name), violations, warnings }
 }
 
 function formatReport(result) {
@@ -96,16 +110,14 @@ function formatReport(result) {
   const checked = result.preloaders.join(', ') || 'none'
   return [
     `Shell Angular major ${result.major}; matching pre-loaders: ${checked}`,
-    'Runtime dependencies: version and sharing checked. Common devDependencies: versions only.',
-    ...list('Differing declared ranges (warning only)', result.warnings),
+    ...list('Differing sharing settings (warning only)', result.warnings),
     ...list('Violations', result.violations),
     result.violations.length ? `FAILED: ${result.violations.length} violation(s)` : 'PASSED'
   ].join('\n')
 }
 
 async function main() {
-  const root = process.cwd()
-  const result = checkParity({ root, sharedPackages: await loadSharedPackages(root) })
+  const result = await checkParity({ root: process.cwd() })
   console.log(formatReport(result))
   process.exitCode = result.violations.length ? 1 : 0
 }

@@ -24,7 +24,11 @@ const HOUR = 3600 * 1000
 
 const app = (productName: string, appId: string) => ({ productName, appId })
 
-const entry = (appId: string, expirationDate = NOW + HOUR, parameters: Record<string, string> = { old: 'value' }) => ({
+const entry = (
+  appId: string,
+  expirationDate = NOW + HOUR,
+  parameters: Record<string, string | number | boolean> = { old: 'value' }
+) => ({
   ...app('product1', appId),
   parameters,
   expirationDate
@@ -136,6 +140,18 @@ describe('ParametersService', () => {
 
     expect(payload.parameters).toEqual([
       { ...app('product1', 'appId1'), parameters: { text: 'a', flag: true, count: 42 }, expirationDate: NOW + HOUR }
+    ])
+  })
+
+  it('given several apps of several products, when initialized, then every app is published', async () => {
+    answer({ product1: { app1: [param('a', 'x')], app2: [] }, product2: { app3: [param('b', 1)] } })
+
+    const payload = await initialize([app('product1', 'app1'), app('product1', 'app2'), app('product2', 'app3')], [])
+
+    expect(payload.parameters).toEqual([
+      entry('app1', NOW + HOUR, { a: 'x' }),
+      entry('app2', NOW + HOUR, {}),
+      { ...app('product2', 'app3'), parameters: { b: 1 }, expirationDate: NOW + HOUR }
     ])
   })
 

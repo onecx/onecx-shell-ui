@@ -1,92 +1,121 @@
 import { dataNoPortalLayoutStylesKey, dataStyleIdKey } from '@onecx/angular-utils'
-import { replaceOptimusPrefix } from '@onecx/angular-utils'
 
 import { updateAngularComponentsStyles } from './update-angular-components-styles.utils'
 
-jest.mock('@onecx/angular-utils', () => {
-  const actual = jest.requireActual('@onecx/angular-utils')
-  return { ...actual, replaceOptimusPrefix: jest.fn() }
-})
+const componentCss = '[_nghost-owner] { --p-color: red; }'
+
+function addTo(parent: Node, ...nodes: Node[]): MutationRecord[] {
+  const observer = new MutationObserver(() => undefined)
+  observer.observe(parent, { childList: true })
+  nodes.forEach((node) => parent.appendChild(node))
+  const records = observer.takeRecords()
+  observer.disconnect()
+  return records
+}
+
+function createStyle(css: string): HTMLStyleElement {
+  const style = document.createElement('style')
+  style.textContent = css
+  return style
+}
+
+function addOwner(parent: HTMLElement): HTMLElement {
+  const owner = document.createElement('div')
+  owner.setAttribute('_nghost-owner', '')
+  parent.appendChild(owner)
+  return owner
+}
+
+function createApp(): HTMLElement {
+  const app = document.createElement('div')
+  app.dataset[dataStyleIdKey] = 'product|app'
+  app.dataset[dataNoPortalLayoutStylesKey] = ''
+  document.body.appendChild(app)
+  return app
+}
 
 describe('updateAngularComponentsStyles', () => {
   beforeEach(() => {
+    document.head.innerHTML = ''
     document.body.innerHTML = ''
-    jest.restoreAllMocks()
-    jest.mocked(replaceOptimusPrefix).mockReset()
   })
 
-  it('ignores ordinary styles and Angular component styles without text', () => {
-    const plain = document.createElement('style')
-    plain.textContent = 'body {}'
-    const emptyAngularStyle = document.createElement('style')
-    emptyAngularStyle.textContent = ''
-    const changingContentStyle = document.createElement('style')
-    let contentReads = 0
-    Object.defineProperty(changingContentStyle, 'textContent', {
-      configurable: true,
-      get: () => (++contentReads === 1 ? '[_nghost-changing]' : '')
-    })
-    const nullContentNode = { textContent: null } as unknown as Node
+  it('given an app without portal layout styles, when a component style is added, then its prefix is scoped', () => {
+    addOwner(createApp())
+    const style = createStyle(componentCss)
 
-    updateAngularComponentsStyles([
-      { addedNodes: [plain, emptyAngularStyle, changingContentStyle, nullContentNode] } as unknown as MutationRecord
-    ])
+    updateAngularComponentsStyles(addTo(document.head, style))
 
-    expect(plain.textContent).toBe('body {}')
-    expect(contentReads).toBe(2)
+    expect(style.textContent).toBe('[_nghost-owner] { --product-app-color: red; }')
   })
 
-  it('ignores Angular styles with missing owners or missing scope data', () => {
-    const missingOwner = document.createElement('style')
-    missingOwner.textContent = '[_nghost-missing] {}'
-    const missingAttribute = document.createElement('style')
-    missingAttribute.textContent = '[_nghost] {}'
-    updateAngularComponentsStyles([{ addedNodes: [missingOwner] } as unknown as MutationRecord])
-    updateAngularComponentsStyles([{ addedNodes: [missingAttribute] } as unknown as MutationRecord])
+  it('given an ordinary style, when processed, then it is unchanged', () => {
+    addOwner(createApp())
+    const style = createStyle('body { --p-color: red; }')
 
-    const ownerWithoutStyle = document.createElement('div')
-    ownerWithoutStyle.setAttribute('_nghost-owner', '')
-    document.body.appendChild(ownerWithoutStyle)
-    const missingStyleData = document.createElement('style')
-    missingStyleData.textContent = '[_nghost-owner] {}'
-    updateAngularComponentsStyles([{ addedNodes: [missingStyleData] } as unknown as MutationRecord])
+    updateAngularComponentsStyles(addTo(document.head, style))
 
-    expect(missingOwner.textContent).toContain('_nghost-missing')
-    expect(missingAttribute.textContent).toContain('[_nghost]')
-    expect(missingStyleData.textContent).toContain('_nghost-owner')
+    expect(style.textContent).toBe('body { --p-color: red; }')
   })
 
-  it('finds scope data on a parent and replaces PrimeNG prefixes when layout styles are enabled', () => {
-    const app = document.createElement('div')
-    app.dataset[dataStyleIdKey] = 'product|app'
-    app.dataset[dataNoPortalLayoutStylesKey] = ''
-    const owner = document.createElement('div')
-    owner.setAttribute('_nghost-owner', '')
-    app.appendChild(owner)
-    document.body.appendChild(app)
-    const style = document.createElement('style')
-    const originalCss = '[_nghost-owner] { --p-color: red; }'
-    style.textContent = originalCss
-    const replace = jest.mocked(replaceOptimusPrefix).mockReturnValue('replaced')
+  it('given an empty style, when processed, then it stays empty', () => {
+    const style = createStyle('')
 
-    updateAngularComponentsStyles([{ addedNodes: [style] } as unknown as MutationRecord])
+    updateAngularComponentsStyles(addTo(document.head, style))
 
-    expect(replace).toHaveBeenCalledWith(originalCss, 'product|app')
-    expect(style.textContent).toBe('replaced')
+    expect(style.textContent).toBe('')
   })
 
-  it('does not replace styles without a no-portal-layout-styles attribute', () => {
-    const owner = document.createElement('div')
-    owner.setAttribute('_nghost-owner', '')
-    owner.dataset[dataStyleIdKey] = 'product|app'
-    document.body.appendChild(owner)
-    const style = document.createElement('style')
-    style.textContent = '[_nghost-owner] { --p-color: red; }'
-    const replace = jest.mocked(replaceOptimusPrefix)
+  it('given an added node without any text content, when processed, then it is ignored', () => {
+    const emptyDocument = document.implementation.createDocument(null, null)
+    const doctype = document.implementation.createDocumentType('html', '', '')
+    const records = addTo(emptyDocument, doctype)
 
-    updateAngularComponentsStyles([{ addedNodes: [style] } as unknown as MutationRecord])
+    expect(() => updateAngularComponentsStyles(records)).not.toThrow()
+  })
 
-    expect(replace).not.toHaveBeenCalled()
-    expect(style.textContent).toContain('--p-color')
+  it('given a component style whose text is gone before rewriting, when processed, then nothing is written', () => {
+    const style = createStyle('')
+    const content = jest.fn().mockReturnValueOnce(componentCss).mockReturnValue(null)
+    const records = addTo(document.head, style)
+    Object.defineProperty(style, 'textContent', { configurable: true, get: content })
+
+    expect(() => updateAngularComponentsStyles(records)).not.toThrow()
+  })
+
+  it('given no element owns the component style, when processed, then it is unchanged', () => {
+    const style = createStyle(componentCss)
+
+    updateAngularComponentsStyles(addTo(document.head, style))
+
+    expect(style.textContent).toBe(componentCss)
+  })
+
+  it('given a host attribute without component id, when processed, then the style is unchanged', () => {
+    const style = createStyle('[_nghost] { --p-color: red; }')
+
+    updateAngularComponentsStyles(addTo(document.head, style))
+
+    expect(style.textContent).toBe('[_nghost] { --p-color: red; }')
+  })
+
+  it('given an owner outside any app, when processed, then the style is unchanged', () => {
+    addOwner(document.body)
+    const style = createStyle(componentCss)
+
+    updateAngularComponentsStyles(addTo(document.head, style))
+
+    expect(style.textContent).toBe(componentCss)
+  })
+
+  it('given an app that uses portal layout styles, when processed, then the style is unchanged', () => {
+    const app = createApp()
+    delete app.dataset[dataNoPortalLayoutStylesKey]
+    addOwner(app)
+    const style = createStyle(componentCss)
+
+    updateAngularComponentsStyles(addTo(document.head, style))
+
+    expect(style.textContent).toBe(componentCss)
   })
 })

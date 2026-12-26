@@ -116,15 +116,26 @@ test('given an installed package neither side shares, when its versions differ, 
   assert.deepEqual(result.violations, [])
 })
 
-test('given differing sharing settings, when checked, then it only warns', async (t) => {
-  const shared = { [CORE]: entry(), [`${CORE}/testing`]: entry() }
-  const relaxed = { [CORE]: entry({ singleton: false }), [`${CORE}/testing`]: entry({ singleton: false }) }
+test('given differing singleton settings, when checked, then they are reported', async (t) => {
+  const shell = project({ shared: { [CORE]: entry({ singleton: false }) } })
 
-  const result = await check(t, { shell: project({ shared: relaxed }), preloaders: { next: project({ shared }) } })
+  const result = await check(t, { shell, preloaders: { next: project() } })
+
+  assert.deepEqual(result.violations, ['next @angular/core: singleton shell false, preloader true'])
+})
+
+test('given differing required versions, when checked, then it only warns', async (t) => {
+  const shared = { [CORE]: entry(), [`${CORE}/testing`]: entry() }
+  const pinned = {
+    [CORE]: entry({ requiredVersion: '22.0.0' }),
+    [`${CORE}/testing`]: entry({ requiredVersion: '22.0.0' })
+  }
+
+  const result = await check(t, { shell: project({ shared: pinned }), preloaders: { next: project({ shared }) } })
 
   assert.deepEqual(result.violations, [])
   assert.deepEqual(result.warnings, [
-    'next singleton: shell false, preloader true: @angular/core, @angular/core/testing'
+    'next requiredVersion: shell 22.0.0, preloader ^22: @angular/core, @angular/core/testing'
   ])
 })
 

@@ -5,9 +5,9 @@
  * For every `pre_loaders/*` whose `@angular/core` major (package.json) equals the
  * shell's, every entry of its shared map (subpaths included) that belongs to a
  * package the shell depends on as well must
- *   - be shared by the shell in the same share scope, and
+ *   - be shared by the shell in the same share scope with the same `singleton` setting, and
  *   - come from a package installed (package-lock.json) in the same version.
- * Differing `singleton` and `requiredVersion` settings are reported as warnings.
+ * Differing `requiredVersion` settings are reported as warnings.
  *
  * Exit codes: 0 ok, 1 violations, 2 the check itself could not run.
  * Run from the repository root after installing the dependencies of the root and of
@@ -59,14 +59,20 @@ function declaredPackages(directory) {
 
 function sharingViolations(shell, preloader) {
   const common = Object.entries(preloader.shared).filter(([name]) => shell.declared.has(packageName(name)))
-  return common.flatMap(([name, { shareScope }]) => {
-    const shellScope = shell.shared[name]?.shareScope
-    if (!shellScope) {
+  return common.flatMap(([name, entry]) => {
+    const ours = shell.shared[name]
+    if (!ours) {
       return [`${preloader.name} ${name}: not shared by the shell`]
     }
-    return shellScope === shareScope
-      ? []
-      : [`${preloader.name} ${name}: share scope shell ${shellScope}, preloader ${shareScope}`]
+    return [
+      ['share scope', ours.shareScope, entry.shareScope],
+      ['singleton', ours.singleton, entry.singleton]
+    ]
+      .filter(([, shellValue, preloaderValue]) => shellValue !== preloaderValue)
+      .map(
+        ([setting, shellValue, preloaderValue]) =>
+          `${preloader.name} ${name}: ${setting} shell ${shellValue}, preloader ${preloaderValue}`
+      )
   })
 }
 
@@ -81,15 +87,13 @@ function versionViolations(shell, preloader) {
 }
 
 // one line per distinct difference, followed by all entries that have it
-function settingWarnings(shell, preloader) {
+function requiredVersionWarnings(shell, preloader) {
   const entriesByDifference = new Map()
   for (const [name, entry] of Object.entries(preloader.shared)) {
-    for (const setting of name in shell.shared ? ['singleton', 'requiredVersion'] : []) {
-      const [ours, theirs] = [shell.shared[name][setting], entry[setting]]
-      if (ours !== theirs) {
-        const difference = `${preloader.name} ${setting}: shell ${ours}, preloader ${theirs}`
-        entriesByDifference.set(difference, [...(entriesByDifference.get(difference) ?? []), name])
-      }
+    const ours = shell.shared[name]
+    if (ours && ours.requiredVersion !== entry.requiredVersion) {
+      const difference = `${preloader.name} requiredVersion: shell ${ours.requiredVersion}, preloader ${entry.requiredVersion}`
+      entriesByDifference.set(difference, [...(entriesByDifference.get(difference) ?? []), name])
     }
   }
   return [...entriesByDifference].map(([difference, names]) => `${difference}: ${names.join(', ')}`)
@@ -107,7 +111,7 @@ async function checkParity({ root, loadShared = loadSharedEntries }) {
   for (const { name, directory } of matching) {
     const preloader = { name, ...(await readProject(directory, loadShared)) }
     violations.push(...sharingViolations(shell, preloader), ...versionViolations(shell, preloader))
-    warnings.push(...settingWarnings(shell, preloader))
+    warnings.push(...requiredVersionWarnings(shell, preloader))
   }
   return { major, preloaders: matching.map((preloader) => preloader.name), violations, warnings }
 }
@@ -117,7 +121,7 @@ function formatReport(result) {
   const checked = result.preloaders.join(', ') || 'none'
   return [
     `Shell Angular major ${result.major}; matching pre-loaders: ${checked}`,
-    ...list('Differing sharing settings (warning only)', result.warnings),
+    ...list('Differing required versions (warning only)', result.warnings),
     ...list('Violations', result.violations),
     result.violations.length ? `FAILED: ${result.violations.length} violation(s)` : 'PASSED'
   ].join('\n')

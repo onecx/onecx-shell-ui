@@ -1,8 +1,10 @@
 name: Atlas Preview
 
 # Builds the Atlas map (.atlas/model.json, .claude/skills/atlas) as one
-# self-contained atlas.html: for every pull request (opening on its change, with
-# one sticky comment linking the artifact) and for every push to main.
+# atlas.html: for every pull request (opening on its change, with one sticky
+# comment linking the artifact) and for every push to main. The diffs and code are
+# embedded in the file, but viewing it needs network access: the viewer loads
+# elkjs from cdn.jsdelivr.net and its fonts from Google Fonts.
 # Scripts and the builder come from main; the pull request is checked out as data
 # only and nothing from it is executed, so pull_request_target is safe here. Its
 # model is checked first so the builder scans only the pull request's checkout.
@@ -25,8 +27,37 @@ env:
   OUT: ${{ github.workspace }}/atlas-out
 
 jobs:
-  pull-request:
+  # A conflicted pull request has no current merge ref to preview, so it is skipped instead of failing.
+  mergeable:
     if: github.event_name == 'pull_request_target'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      conflicted: ${{ steps.check.outputs.conflicted }}
+    steps:
+      - name: Check for merge conflicts
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          # "null" until GitHub has computed it.
+          for _ in 1 2 3 4 5 6; do
+            mergeable=$(gh api "repos/$REPO/pulls/$PR" --jq .mergeable) || mergeable=null
+            [ "$mergeable" = true ] || [ "$mergeable" = false ] && break
+            sleep 10
+          done
+          if [ "$mergeable" = false ]; then
+            echo "::notice::#$PR has merge conflicts, so there is no Atlas preview until they are resolved."
+            echo "conflicted=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  pull-request:
+    needs: mergeable
+    if: github.event_name == 'pull_request_target' && needs.mergeable.outputs.conflicted != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -37,7 +68,7 @@ jobs:
         run: rm -rf "$OUT" && mkdir -p "$OUT"
 
       - name: Check out trusted scripts (main)
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           ref: main
           path: trusted
@@ -45,7 +76,7 @@ jobs:
           fetch-depth: 1
 
       - name: Check out the pull request (data only)
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           ref: refs/pull/${{ github.event.pull_request.number }}/merge
           path: pr
@@ -72,10 +103,10 @@ jobs:
             fi
           done
           fresh && exit 0
-          echo "::error::The merge ref for #$PR is not at the pull request head (stale or the pull request has conflicts)."
+          echo "::error::The merge ref for #$PR is not at the pull request head (stale)."
           exit 1
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with: { node-version: "24" }
 
       - name: Check the pull request's model
@@ -89,7 +120,7 @@ jobs:
 
       - name: Upload
         id: upload
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: atlas-pr-${{ github.event.pull_request.number }}
           path: ${{ env.OUT }}/atlas.html
@@ -101,14 +132,14 @@ jobs:
         id: drift
         run: |
           preview=trusted/.github/scripts/atlas-preview.mjs
-          git -C pr -c core.quotePath=false diff --name-status -M HEAD^1 HEAD > "$OUT/changed.txt"
+          git -C pr diff --name-status -z -M HEAD^1 HEAD > "$OUT/changed.txt"
           node "$preview" drift "$OUT" --model pr/.atlas/model.json --changed "$OUT/changed.txt" > "$OUT/drift.json"
           # Only drift since the agent's last commit may dispatch it again.
           since=$(git -C pr log -n1 --format=%H --grep='^chore(atlas):' HEAD^1..HEAD^2)
           if [ -n "$since" ]; then
-            git -C pr -c core.quotePath=false diff --name-status -M "$since" HEAD^2 > "$OUT/new-changed.txt"
+            git -C pr diff --name-status -z -M "$since" HEAD^2 > "$OUT/new-changed.txt"
           else
-            git -C pr -c core.quotePath=false diff --name-status -M HEAD^1...HEAD^2 > "$OUT/new-changed.txt"
+            git -C pr diff --name-status -z -M HEAD^1...HEAD^2 > "$OUT/new-changed.txt"
           fi
           # Only paths this pull request changes: not those from main merged into its branch.
           node "$preview" drift "$OUT" --model pr/.atlas/model.json --changed "$OUT/new-changed.txt" --within "$OUT/changed.txt" > "$OUT/new-drift.json"
@@ -129,10 +160,15 @@ jobs:
         run: |
           preview=trusted/.github/scripts/atlas-preview.mjs
           body="$RUNNER_TEMP/atlas-comment.md"
-          if [ -n "$ARTIFACT_URL" ] && [ -s "$OUT/drift.json" ]; then
-            node "$preview" comment --drift "$OUT/drift.json" --artifact-url "$ARTIFACT_URL" --artifact "atlas-pr-$PR" --sha "$SHA" > "$body"
-          else
+          if [ -z "$ARTIFACT_URL" ]; then
             node "$preview" comment --failed "$RUN_URL" > "$body"
+          else
+            if [ -s "$OUT/drift.json" ]; then
+              result=(--drift "$OUT/drift.json")
+            else
+              result=(--drift-failed "$RUN_URL")
+            fi
+            node "$preview" comment "${result[@]}" --artifact-url "$ARTIFACT_URL" --artifact "atlas-pr-$PR" --sha "$SHA" > "$body"
           fi
           id=$(gh api "repos/$REPO/issues/$PR/comments" --paginate \
             --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- atlas-preview -->"))) | .id' | head -n1)
@@ -173,13 +209,13 @@ jobs:
       - name: Start with an empty output folder
         run: rm -rf "$OUT" && mkdir -p "$OUT"
 
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           path: repo
           persist-credentials: false
           fetch-depth: 0
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with: { node-version: "24" }
 
       - name: Build the map
@@ -189,7 +225,7 @@ jobs:
         run: node repo/.github/scripts/atlas-preview.mjs inline "$OUT"
 
       - name: Upload
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: atlas-main
           path: ${{ env.OUT }}/atlas.html

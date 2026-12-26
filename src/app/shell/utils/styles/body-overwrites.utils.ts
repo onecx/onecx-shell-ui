@@ -91,26 +91,37 @@ function wrapWithStyleData(
   originalAppendChild: (newChild: Node) => any,
   polyfillMode: string | undefined
 ) {
-  let childToAppend = newChild
-
   markElement(newChild, 'overwriteAppendChild')
-  if (newChild.nodeType === Node.ELEMENT_NODE && newChild instanceof HTMLElement) {
-    const onecxTriggerElement = getOnecxTriggerElement()
-    const triggerElementStyleData = onecxTriggerElement
-      ? getStyleDataOrIntermediateStyleData(onecxTriggerElement)
-      : null
-    const childElementStyleData = getStyleDataOrIntermediateStyleData(newChild)
-    const styleData = childElementStyleData ?? triggerElementStyleData ?? undefined
-    childToAppend = wrapWithDiv(newChild, styleData)
-    removeStyleDataRecursive(newChild)
-  }
+  const childToAppend = wrapIfHtmlElement(newChild)
   const result = originalAppendChild.call(el, childToAppend)
+  updatePrecisionModeStyleSheets(childToAppend, polyfillMode)
+  return result
+}
+
+function wrapIfHtmlElement(newChild: Node): Node {
+  if (newChild.nodeType !== Node.ELEMENT_NODE || !(newChild instanceof HTMLElement)) {
+    return newChild
+  }
+  const wrapper = wrapWithDiv(newChild, findStyleDataForAddedElement(newChild))
+  removeStyleDataRecursive(newChild)
+  return wrapper
+}
+
+// Style data of the element itself wins over the one of the element which triggered its creation
+function findStyleDataForAddedElement(element: HTMLElement) {
+  const onecxTriggerElement = getOnecxTriggerElement()
+  const triggerElementStyleData = onecxTriggerElement ? getStyleDataOrIntermediateStyleData(onecxTriggerElement) : null
+  const childElementStyleData = getStyleDataOrIntermediateStyleData(element)
+  return childElementStyleData ?? triggerElementStyleData ?? undefined
+}
+
+function updatePrecisionModeStyleSheets(addedChild: Node, polyfillMode: string | undefined) {
   if (!isCssScopeRuleSupported() && polyfillMode === POLYFILL_SCOPE_MODE.PRECISION) {
     updateStyleSheets([
       {
         type: 'childList',
         target: document.body,
-        addedNodes: createNodeList([childToAppend]),
+        addedNodes: createNodeList([addedChild]),
         attributeName: null,
         attributeNamespace: null,
         nextSibling: null,
@@ -120,7 +131,6 @@ function wrapWithStyleData(
       } as MutationRecord
     ])
   }
-  return result
 }
 
 /**
@@ -135,13 +145,7 @@ function overwriteAngularMaterialOverlayContainer(cdkNode: Node) {
   cdkNode.appendChild = function (newChild: Node): any {
     markElement(newChild, 'overwriteAppendChild')
     if (newChild.nodeType === Node.ELEMENT_NODE && newChild instanceof HTMLElement) {
-      // Get style data
-      const onecxTriggerElement = getOnecxTriggerElement()
-      const triggerElementStyleData = onecxTriggerElement
-        ? getStyleDataOrIntermediateStyleData(onecxTriggerElement)
-        : null
-      const childElementStyleData = getStyleDataOrIntermediateStyleData(newChild)
-      const styleData = childElementStyleData ?? triggerElementStyleData ?? undefined
+      const styleData = findStyleDataForAddedElement(newChild)
 
       // Set style data on the cdk-overlay-container directly to have fresh value
       if (styleData) {

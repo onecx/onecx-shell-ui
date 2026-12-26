@@ -15,29 +15,27 @@ export async function fetchShellStyles(http: HttpClient) {
 
 export function loadShellStyles(css: string) {
   if (isCssScopeRuleSupported()) {
-    const styleElement = addStyleToHead(
+    addMarkedShellStyle(
       `
       @scope([${dataStyleIdAttribute}="${shellScopeId}"]) to ([${dataStyleIsolationAttribute}]) {
           ${replaceRootWithScope(css)}
         }
-      `,
-      {
-        shellStylesStyles: ''
-      }
+      `
     )
-    markElement(styleElement, 'shellStylesStyles')
   } else {
-    const styleElement = addStyleToHead(
+    const styleElement = addMarkedShellStyle(
       `
       @supports (@scope([${dataStyleIdAttribute}="${shellScopeId}"]) to ([${dataStyleIsolationAttribute}])) {
           ${replaceRootWithScope(css)}
           }
-      `,
-      {
-        shellStylesStyles: ''
-      }
+      `
     )
     ;(styleElement as any).onecxOriginalCss = css
-    markElement(styleElement, 'shellStylesStyles')
   }
+}
+
+function addMarkedShellStyle(content: string) {
+  const styleElement = addStyleToHead(content, { shellStylesStyles: '' })
+  markElement(styleElement, 'shellStylesStyles')
+  return styleElement
 }

@@ -19,6 +19,8 @@ export function initializationErrorHandler(error: any, router: Router): Observab
   } else if (error instanceof HttpErrorResponse) {
     initError.details = error.error
     initError.message = error.message
+  } else if (error instanceof Error) {
+    initError.message = error.message
   }
 
   const params = new URLSearchParams()

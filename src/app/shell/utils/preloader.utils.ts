@@ -1,6 +1,8 @@
+import type { RemoteComponent, Route } from 'src/app/shared/generated'
+
 declare global {
   interface Window {
-    onecxPreloaders: Record<string, any>
+    onecxPreloaders: Record<string, boolean>
   }
 }
 
@@ -60,36 +62,82 @@ export const react19Preloader: Preloader = {
   shareScope: 'react_19'
 }
 
-export async function loadPreloaderModule(preloader: Preloader) {
-  const moduleFederation = await import('@module-federation/enhanced/runtime')
-  moduleFederation.registerRemotes([
-    {
-      type: 'module',
-      entry: `${getLocation().deploymentPath}${preloader.relativeRemoteEntryUrl}`,
-      name: preloader.name,
-      shareScope: preloader.shareScope
-    }
-  ])
-  await moduleFederation.loadRemote(preloader.name + '/' + preloader.exposedModule).catch((e) => {
-    console.warn(`Could not load preloader: ${preloader.windowKey}. Application might not work as expected.`)
-    console.error(e)
-    window['onecxPreloaders'][preloader.windowKey] = true
-  })
+export const allPreloaders = [
+  angular18Preloader,
+  angular19Preloader,
+  angular20Preloader,
+  angular21Preloader,
+  angular22Preloader,
+  react19Preloader
+]
+
+type PreloaderMetadata = Pick<Route, 'shareScope'> | Pick<RemoteComponent, 'shareScope'>
+
+export function selectRequiredPreloaders(
+  routes: readonly PreloaderMetadata[],
+  components: readonly PreloaderMetadata[]
+): Preloader[] {
+  const scopes = new Set([...routes, ...components].map(({ shareScope }) => shareScope))
+  for (const scope of scopes) {
+    if (!allPreloaders.some((preloader) => preloader.shareScope === scope)) return [...allPreloaders]
+  }
+  return allPreloaders.filter((preloader) => scopes.has(preloader.shareScope))
 }
 
-export function ensurePreloaderModuleLoaded(preloader: Preloader) {
-  return new Promise((resolve) => {
-    if (window['onecxPreloaders'][preloader.windowKey]) {
-      resolve(true)
-      return
-    }
-    const ensureIntevalId = setInterval(() => {
-      if (window['onecxPreloaders'][preloader.windowKey]) {
-        clearInterval(ensureIntevalId)
-        resolve(true)
+export async function loadPreloadersForWorkspace(
+  routes: readonly PreloaderMetadata[],
+  components: readonly PreloaderMetadata[]
+) {
+  await Promise.all(selectRequiredPreloaders(routes, components).map(loadPreloaderModule))
+}
+
+/** Loads all preloaders, ignoring unavailable ones: their failure is logged by the loader. */
+export async function loadAvailablePreloaders(): Promise<void> {
+  await Promise.allSettled(allPreloaders.map(loadPreloaderModule))
+}
+
+const inFlightPreloaderLoads = new Map<string, Promise<void>>()
+
+export function loadPreloaderModule(preloader: Preloader): Promise<void> {
+  window['onecxPreloaders'] ??= {}
+  const inFlightLoad = inFlightPreloaderLoads.get(preloader.windowKey)
+  if (inFlightLoad) {
+    return inFlightLoad
+  }
+  if (window['onecxPreloaders'][preloader.windowKey]) {
+    return Promise.resolve()
+  }
+
+  const load = loadAndWaitForPreloader(preloader)
+  inFlightPreloaderLoads.set(preloader.windowKey, load)
+  load.then(
+    () => inFlightPreloaderLoads.delete(preloader.windowKey),
+    () => inFlightPreloaderLoads.delete(preloader.windowKey)
+  )
+  return load
+}
+
+async function loadAndWaitForPreloader(preloader: Preloader): Promise<void> {
+  try {
+    const moduleFederation = await import('@module-federation/enhanced/runtime')
+    moduleFederation.registerRemotes([
+      {
+        type: 'module',
+        entry: `${getLocation().deploymentPath}${preloader.relativeRemoteEntryUrl}`,
+        name: preloader.name,
+        shareScope: preloader.shareScope
       }
-    }, 50)
-  })
+    ])
+    await moduleFederation.loadRemote(preloader.name + '/' + preloader.exposedModule)
+    if (!window['onecxPreloaders'][preloader.windowKey]) {
+      throw new Error(`Preloader did not report readiness: ${preloader.windowKey}`)
+    }
+  } catch (error) {
+    delete window['onecxPreloaders'][preloader.windowKey]
+    console.warn(`Could not load preloader: ${preloader.windowKey}`)
+    console.error(error)
+    throw error
+  }
 }
 
 export function getLocation() {

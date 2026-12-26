@@ -1,0 +1,35 @@
+name: Pre-loader Parity
+
+# Pre-loaders built with the shell's Angular major must install the same versions
+# of all common packages as the shell, and the shell must share the runtime ones.
+# See tools/preloader-parity.js.
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  parity:
+    name: Shell and pre-loader parity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      # the shared map is read from rspack.config.ts, so only the root is installed;
+      # pre-loader versions come from their lockfiles
+      - name: Install root dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Check parity
+        run: node tools/preloader-parity.js

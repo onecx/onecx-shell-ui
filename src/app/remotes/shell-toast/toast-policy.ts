@@ -19,7 +19,8 @@ const STICKY_SEVERITIES: ReadonlySet<string | undefined> = new Set(['error', 'wa
  */
 export function applyToastPolicy(message: ToastMessageOptions): ToastMessageOptions {
   if (STICKY_SEVERITIES.has(message.severity)) {
-    const { life, ...rest } = message // eslint-disable-line @typescript-eslint/no-unused-vars
+    const rest = { ...message }
+    delete rest.life
     return { ...rest, sticky: true }
   }
   if (message.sticky) {

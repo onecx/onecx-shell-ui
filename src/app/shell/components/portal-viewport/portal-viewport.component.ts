@@ -6,13 +6,15 @@ import { RouterModule } from '@angular/router'
 import { TranslatePipe } from '@ngx-translate/core'
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy'
 import { AppStateService, Theme, ThemeService, UserService } from '@onecx/angular-integration-interface'
-import { AngularRemoteComponentsModule } from '@onecx/angular-remote-components'
-import { filter, first, from, mergeMap, Observable, of } from 'rxjs'
+import { AngularRemoteComponentsModule, SLOT_SERVICE } from '@onecx/angular-remote-components'
+import { combineLatest, filter, first, from, map, mergeMap, Observable, of, shareReplay } from 'rxjs'
 import { WorkspaceConfigBffService } from 'src/app/shared/generated/api/workspaceConfig.service'
 import { RoutesService } from '../../services/routes.service'
 import { AppLoadingSpinnerComponent } from '../app-loading-spinner/app-loading-spinner.component'
 import { GlobalErrorComponent } from '../error-component/global-error.component'
 import { SlotGroupComponent } from '../slot-group/slot-group.component'
+
+type FaviconDataUrl = string | ArrayBuffer | null
 
 @Component({
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -47,6 +49,17 @@ export class PortalViewportComponent implements OnInit {
   private readonly httpClient = inject(HttpClient)
   routesService = inject(RoutesService)
   workspaceConfigBffService = inject(WorkspaceConfigBffService)
+  private readonly slotService = inject(SLOT_SERVICE)
+
+  // Landmarks are only exposed when their slot group has content
+  headerHasContent$ = this.slotGroupHasContent('onecx-shell-header')
+  menuHasContent$ = this.slotGroupHasContent('onecx-shell-body-start')
+  footerHasContent$ = this.slotGroupHasContent('onecx-shell-footer')
+  // Legacy footer slots are mapped to the body footer, it is the contentinfo unless the footer slot group is shown
+  bodyFooterIsContentInfo$ = combineLatest([
+    this.slotGroupHasContent('onecx-shell-body-footer'),
+    this.footerHasContent$
+  ]).pipe(map(([bodyFooterHasContent, footerHasContent]) => bodyFooterHasContent && !footerHasContent))
 
   @ViewChild('mainRegion') mainRegion?: ElementRef<HTMLElement>
 
@@ -77,46 +90,10 @@ export class PortalViewportComponent implements OnInit {
   }
 
   constructor() {
-    this.userService.profile$.pipe(untilDestroyed(this)).subscribe((profile) => {
-      this.menuMode =
-        (profile?.accountSettings?.layoutAndThemeSettings?.menuMode?.toLowerCase() as
-          typeof this.menuMode | undefined) ?? this.menuMode
-
-      this.colorScheme =
-        (profile?.accountSettings?.layoutAndThemeSettings?.colorScheme?.toLowerCase() as
-          typeof this.colorScheme | undefined) ?? this.colorScheme
-    })
-
-    this.themeService.currentTheme$
-      .pipe(
-        first(),
-        mergeMap((theme) => {
-          return (
-            theme.faviconUrl
-              ? this.httpClient.get(theme.faviconUrl ?? '', { responseType: 'blob' })
-              : (this.workspaceConfigBffService?.getThemeFaviconByName(theme.name ?? '') ?? of())
-          ).pipe(
-            filter((blob) => !!blob),
-            mergeMap((blob) => from(this.readBlobAsDataURL(blob)))
-          )
-        })
-      )
-      .subscribe((url) => {
-        let link: HTMLLinkElement | null = document.querySelector("link[rel~='icon']")
-        if (!link) {
-          link = document.createElement('link')
-          link.rel = 'icon'
-          document.head.appendChild(link)
-        }
-        if (typeof url === 'string' && url !== null) {
-          link.href = url
-        }
-      })
-
+    this.applyUserLayoutSettings()
+    this.linkThemeFavicon()
     this.currentTheme$ = this.themeService.currentTheme$.asObservable()
-    this.logoLoadingEmitter.subscribe((data: boolean) => {
-      this.themeLogoLoadingFailed = data
-    })
+    this.trackLogoLoadingFailure()
   }
 
   onSkipLinkClick(event: Event) {
@@ -124,7 +101,64 @@ export class PortalViewportComponent implements OnInit {
     this.mainRegion?.nativeElement.focus()
   }
 
-  private readBlobAsDataURL(blob: Blob): Promise<string | ArrayBuffer | null> {
+  private slotGroupHasContent(slotGroupName: string): Observable<boolean> {
+    return combineLatest(
+      ['start', 'center', 'end'].map((position) =>
+        this.slotService.isSomeComponentDefinedForSlot(`${slotGroupName}.${position}`)
+      )
+    ).pipe(
+      map((slotsHaveContent) => slotsHaveContent.some(Boolean)),
+      shareReplay({ bufferSize: 1, refCount: true })
+    )
+  }
+
+  private applyUserLayoutSettings(): void {
+    this.userService.profile$.pipe(untilDestroyed(this)).subscribe((profile) => {
+      const settings = profile?.accountSettings?.layoutAndThemeSettings
+      this.menuMode = (settings?.menuMode?.toLowerCase() as typeof this.menuMode | undefined) ?? this.menuMode
+      this.colorScheme =
+        (settings?.colorScheme?.toLowerCase() as typeof this.colorScheme | undefined) ?? this.colorScheme
+    })
+  }
+
+  private linkThemeFavicon(): void {
+    this.themeService.currentTheme$
+      .pipe(
+        first(),
+        mergeMap((theme) => this.loadFaviconAsDataURL(theme))
+      )
+      .subscribe((url) => this.setFaviconLink(url))
+  }
+
+  private loadFaviconAsDataURL(theme: Theme): Observable<FaviconDataUrl> {
+    const favicon$: Observable<Blob> = theme.faviconUrl
+      ? this.httpClient.get(theme.faviconUrl, { responseType: 'blob' })
+      : (this.workspaceConfigBffService?.getThemeFaviconByName(theme.name ?? '') ?? of())
+    return favicon$.pipe(
+      filter((blob) => !!blob),
+      mergeMap((blob) => from(this.readBlobAsDataURL(blob)))
+    )
+  }
+
+  private setFaviconLink(url: FaviconDataUrl): void {
+    let link: HTMLLinkElement | null = document.querySelector("link[rel~='icon']")
+    if (!link) {
+      link = document.createElement('link')
+      link.rel = 'icon'
+      document.head.appendChild(link)
+    }
+    if (typeof url === 'string') {
+      link.href = url
+    }
+  }
+
+  private trackLogoLoadingFailure(): void {
+    this.logoLoadingEmitter.subscribe((loadingFailed) => {
+      this.themeLogoLoadingFailed = loadingFailed
+    })
+  }
+
+  private readBlobAsDataURL(blob: Blob): Promise<FaviconDataUrl> {
     return new Promise((resolve) => {
       const reader = new FileReader()
       reader.onload = (e) => resolve(e.target?.result ?? null)

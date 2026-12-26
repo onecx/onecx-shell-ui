@@ -52,5 +52,14 @@
     "HEADER_LEFT": "Header left",
     "HEADER_CENTER": "Header center",
     "HEADER_RIGHT": "Header right"
+  },
+  "SHELL_LANDMARKS": {
+    "MAIN_NAVIGATION": "Main navigation"
+  },
+  "GLOBAL_ERROR": {
+    "TITLE": "Something went wrong",
+    "DESCRIPTION": "The application could not be started. Please try again. If the problem persists, contact your administrator.",
+    "ERROR_CODE": "Error code:",
+    "ACTION": "Try again"
   }
 }

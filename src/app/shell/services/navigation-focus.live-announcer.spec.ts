@@ -15,6 +15,7 @@ describe('createShellLiveAnnouncerElement', () => {
     expect(el.isConnected).toBe(true)
     expect(el.getAttribute('aria-live')).toBe('polite')
     expect(el.getAttribute('aria-atomic')).toBe('true')
+    expect(el.classList.contains('cdk-live-announcer-element')).toBe(false)
   })
 
   it('given the element, when an MFE removes CDK announcer elements, then it survives', () => {
@@ -27,7 +28,9 @@ describe('createShellLiveAnnouncerElement', () => {
 
   it('given a document without body, when created, then a configured but unattached element is returned', () => {
     const doc = document.implementation.createHTMLDocument('no-body')
+    // no <body> yet, e.g. before it is parsed
     doc.body.remove()
+    expect(doc.body).toBeNull()
 
     const el = createShellLiveAnnouncerElement(doc)
 

@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing'
 import { Event, NavigationEnd, Router } from '@angular/router'
 import { Subject } from 'rxjs'
 
-import { NavigationFocusService } from './navigation-focus.service'
+import { NavigationFocusService, TITLE_SETTLE_MS } from './navigation-focus.service'
 
 const SHELL_MARKUP = `
   <nav><a id="menu-link" href="/b">Menu entry</a></nav>
@@ -15,6 +15,9 @@ const SHELL_MARKUP = `
   <div role="dialog" aria-modal="true"><button id="dialog-button">OK</button></div>`
 
 export const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
+
+export const flushRender = () => jest.advanceTimersByTime(0)
+export const flushTitle = () => jest.advanceTimersByTime(TITLE_SETTLE_MS)
 
 export const interact = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
 

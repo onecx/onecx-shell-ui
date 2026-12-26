@@ -1,4 +1,6 @@
 import {
+  flushRender,
+  flushTitle,
   byId,
   interact,
   setupNavigationFocus,
@@ -6,17 +8,13 @@ import {
   setTitle,
   teardownNavigationFocus,
   trackScrollTop
-} from './navigation-focus.fixtures'
-import { TITLE_SETTLE_MS } from './navigation-focus.service'
+} from './navigation-focus.harness'
 
 const NESTED_CONTAINERS = `
   <div class="onecx-body-wrapper" id="outer">
     <div class="onecx-body-center" id="center"><main id="ocx_main_content"></main></div>
   </div>
   <div class="onecx-body-center" id="unrelated"></div>`
-
-const flushRender = () => jest.advanceTimersByTime(0)
-const flushTitle = () => jest.advanceTimersByTime(TITLE_SETTLE_MS)
 
 describe('NavigationFocusService focus and scroll', () => {
   let h: ReturnType<typeof startNavigationFocus<jest.Mock>>
@@ -145,8 +143,10 @@ describe('NavigationFocusService focus and scroll', () => {
     byId('inside').focus()
     h.navigateTo('/workspace/app-b')
     flushRender()
+    expect(document.activeElement).toBe(byId('inside'))
 
     byId('inside').remove()
+    expect(document.activeElement).toBe(document.body)
     flushTitle()
 
     expect(document.activeElement).toBe(h.main)

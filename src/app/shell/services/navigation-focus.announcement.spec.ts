@@ -1,14 +1,13 @@
 import {
+  flushRender,
+  flushTitle,
   interact,
   setupNavigationFocus,
   startNavigationFocus,
   setTitle,
   teardownNavigationFocus
-} from './navigation-focus.fixtures'
+} from './navigation-focus.harness'
 import { TITLE_MAX_WAIT_MS, TITLE_SETTLE_MS } from './navigation-focus.service'
-
-const flushRender = () => jest.advanceTimersByTime(0)
-const flushTitle = () => jest.advanceTimersByTime(TITLE_SETTLE_MS)
 
 describe('NavigationFocusService title announcement', () => {
   let h: ReturnType<typeof startNavigationFocus<jest.Mock>>
@@ -25,9 +24,12 @@ describe('NavigationFocusService title announcement', () => {
   })
 
   const visit = (url: string) => {
+    h.menuLink.focus()
     h.navigateTo(url)
     flushRender()
+    const focused = document.activeElement
     flushTitle()
+    return focused
   }
 
   const keepChangingTitle = async (duration: number) => {
@@ -49,10 +51,9 @@ describe('NavigationFocusService title announcement', () => {
   })
 
   it('given an unchanged title, when navigating repeatedly, then it is announced only once', () => {
-    visit('/workspace/app-a/search')
-    visit('/workspace/app-a/details/1')
-    visit('/workspace/app-b')
+    const focused = [visit('/workspace/app-a/search'), visit('/workspace/app-a/details/1'), visit('/workspace/app-b')]
 
+    expect(focused).toEqual([h.main, h.main, h.main])
     expect(h.announce).toHaveBeenCalledTimes(1)
   })
 
@@ -60,8 +61,9 @@ describe('NavigationFocusService title announcement', () => {
     visit('/workspace/app-b')
     await setTitle('Other - Workspace')
 
-    visit('/workspace/app-c')
+    const focused = visit('/workspace/app-c')
 
+    expect(focused).toBe(h.main)
     expect(h.announce).toHaveBeenCalledTimes(2)
     expect(h.announce).toHaveBeenLastCalledWith('Other - Workspace', 'polite')
   })

@@ -1,15 +1,13 @@
 import { NavigationSkipped, NavigationSkippedCode } from '@angular/router'
 
 import {
+  flushRender,
+  flushTitle,
   interact,
   setupNavigationFocus,
   startNavigationFocus,
   teardownNavigationFocus
-} from './navigation-focus.fixtures'
-import { TITLE_SETTLE_MS } from './navigation-focus.service'
-
-const flushRender = () => jest.advanceTimersByTime(0)
-const flushTitle = () => jest.advanceTimersByTime(TITLE_SETTLE_MS)
+} from './navigation-focus.harness'
 
 describe('NavigationFocusService without a relevant navigation', () => {
   let h: ReturnType<typeof startNavigationFocus<jest.Mock>>

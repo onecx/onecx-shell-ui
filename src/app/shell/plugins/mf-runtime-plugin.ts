@@ -64,7 +64,7 @@ function findBestLoadedCandidate(
   pkgName: string,
   thisApp: SectionAppData
 ): LoadingOrLoadedCandidate | undefined {
-  const requiredMajor = /\d+/.exec(thisApp.requiredVersion ?? '')?.[0]
+  const requiredMajor = /\d+/.exec(thisApp.requiredVersion)?.[0]
   return getLoadingOrLoadedCandidates(sharedScopeState, pkgName, requiredMajor).find((candidate) =>
     thisApp.packages.every((pkg) => !!sharedScopeState[pkg]?.[candidate.version])
   )

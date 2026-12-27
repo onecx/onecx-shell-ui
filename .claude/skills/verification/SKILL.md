@@ -52,7 +52,7 @@ Commands 5, 6 and 7 are also in the pre-commit hook (`.husky/pre-commit`), which
 
 | #   | Command                                                                          | Success                                                            | In the PR check? |
 | --- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ---------------- |
-| 1   | `npm run prettier:all` (whole repository)                                        | exit 0                                                             | **no**           |
+| 1   | `npm run prettier:all` (whole repository)                                        | exit 0                                                             | yes              |
 | 2   | guardrail, see below                                                             | `PASSED` with more than 0 files                                    | **no**           |
 | 3   | `npm run lint` (`src/` only)                                                     | `0 errors` (warnings exist on main)                                | yes              |
 | 4   | `npx vitest run <path to spec> --coverage.enabled=false` while working           | `Tests  N passed`                                                  | part of 5        |

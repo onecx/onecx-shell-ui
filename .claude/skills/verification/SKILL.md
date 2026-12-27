@@ -9,7 +9,7 @@ Run commands from the repository root. **Do this, in order:**
 
 1. Find your rows in section 1. Before anything else, list their command numbers (section 2), one todo each.
 2. Run every command on your list, on the final version, **then** commit and report. A one-line fix gets the same
-   commands as a large one. Where the commit hook runs commands 5–7 (section 2), the commit is that run. Taking an hour is normal: this runs in unattended pipelines, and nobody else runs
+   commands as a large one. Only commands 5–7 may be left to the commit hook (section 2). Taking an hour is normal: this runs in unattended pipelines, and nobody else runs
    these for you. None of these is a reason to skip one: "small change", "slow", "CI runs it", "a person should
    look", "I checked that one file with `eslint`, `prettier` or `tsc`".
 
@@ -44,17 +44,9 @@ Stage **every** changed file first, modified ones too (`git add <files>`): the g
 **staged content only**. `npm run prettier` and `npm run sonar` pass when nothing is staged, also when your change is already committed. "In the PR check? **no**" means nothing
 stops that error later, so it is yours to find; it does not make the command optional.
 
-Commands 5, 6 and 7 are also in the pre-commit hook (`.husky/pre-commit`). Check which of you runs them:
-`echo "CI=$CI FORCE_CI_COMMIT_HOOKS=$FORCE_CI_COMMIT_HOOKS"`.
-
-- **Both unset, empty or `false`:** run them yourself. The hook counts `false` as on, so commit with
-  `env -u CI -u FORCE_CI_COMMIT_HOOKS git commit` to not run them twice.
-- **Either one has another value (also `0`):** first check that the hook is installed:
-  `test -f "$(git rev-parse --git-path hooks/pre-commit)"`. If it is not, run them yourself. If it is, do not run them:
-  commit, the hook runs all three, for any change, and you report what it printed. Run command 8 after the commit, it
-  needs that build.
-- The hook cannot pass without `SONAR_TOKEN` when `src/` files are staged. Then follow the first case, whose commit
-  command switches the hook's extra checks off.
+Commands 5, 6 and 7 are also run by the commit hook. Always check first:
+`echo "CI=$CI FORCE_CI_COMMIT_HOOKS=$FORCE_CI_COMMIT_HOOKS"`. If either is `true`, skip them: the hook runs them on
+commit (run command 8 after it, it needs that build). Never set, change or unset these variables.
 
 | #   | Command                                                                          | Success                                                            | In the PR check? |
 | --- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ---------------- |

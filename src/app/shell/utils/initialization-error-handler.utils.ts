@@ -11,36 +11,33 @@ interface InitializationError {
   details?: InitializationErrorDetails
 }
 
+function toInitializationError(error: any): InitializationError {
+  if (error instanceof ErrorEvent) return { message: error.error.message }
+  if (error instanceof HttpErrorResponse) return { message: error.message, details: error.error }
+  return { message: '' }
+}
+
+function formatList<T>(items: T[] | undefined, format: (item: T) => string) {
+  return items ? `[${items.map(format).join(',')}]` : ''
+}
+
+function toErrorParams({ message, details }: InitializationError) {
+  return new URLSearchParams({
+    message,
+    requestedUrl: window.location.href,
+    detail: details?.detail ?? '',
+    errorCode: details?.errorCode ?? '',
+    invalidParams: formatList(details?.invalidParams, (p) => `${p.name}: ${p.message}`),
+    params: formatList(details?.params, (p) => `${p.key}: ${p.value}`)
+  }).toString()
+}
+
 export function initializationErrorHandler(error: any, router: Router): Observable<any> {
   console.error(error)
-  const initError: InitializationError = { message: '' }
-  if (error instanceof ErrorEvent) {
-    initError.message = error.error.message
-  } else if (error instanceof HttpErrorResponse) {
-    initError.details = error.error
-    initError.message = error.message
-  }
-
-  const params = new URLSearchParams()
-  params.set('message', initError.message)
-  params.set('requestedUrl', window.location.href)
-  params.set('detail', initError.details?.detail ?? '')
-  params.set('errorCode', initError.details?.errorCode ?? '')
-  params.set(
-    'invalidParams',
-    initError.details?.invalidParams
-      ? '['.concat(initError.details.invalidParams.map((p) => `${p.name}: ${p.message}`).join(',')).concat(']')
-      : ''
-  )
-  params.set(
-    'params',
-    initError.details?.params
-      ? '['.concat(initError.details.params.map((p) => `${p.key}: ${p.value}`).join(',')).concat(']')
-      : ''
-  )
+  const fragment = toErrorParams(toInitializationError(error))
 
   // only on first time: redirect and add message
-  if (!params.toString().includes('portal-initialization-error-page'))
-    router.navigate(['portal-initialization-error-page'], { fragment: params.toString() })
+  if (!fragment.includes('portal-initialization-error-page'))
+    router.navigate(['portal-initialization-error-page'], { fragment })
   return of(undefined)
 }

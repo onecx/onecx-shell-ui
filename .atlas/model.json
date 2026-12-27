@@ -40,7 +40,10 @@
                   "src/environments/**",
                   "src/app/app.module.ts",
                   "src/app/app.component.ts",
-                  "src/app/shell/utils/initialization-error-handler.utils.ts"
+                  "src/app/shell/utils/initialization-error-handler.utils.ts",
+                  "src/app/shell/utils/workspace-config-initializer.ts",
+                  "src/app/shell/initializers/**",
+                  "src/app/shell/providers/**"
                 ]
               },
               {

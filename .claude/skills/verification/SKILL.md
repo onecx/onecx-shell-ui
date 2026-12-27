@@ -49,11 +49,12 @@ Commands 5, 6 and 7 are also in the pre-commit hook (`.husky/pre-commit`). Check
 
 - **Both unset, empty or `false`:** run them yourself. The hook counts `false` as on, so commit with
   `env -u CI -u FORCE_CI_COMMIT_HOOKS git commit` to not run them twice.
-- **Either one has another value (also `0`):** do not run them yourself. Commit: the hook runs all three, for any
-  change, and you report what it printed. Run command 8 after the commit, it needs that build. If the commit does not
-  print `CI/FORCE_CI_COMMIT_HOOKS detected`, the hook did not run them (not installed): run them yourself.
-- The hook cannot pass without `SONAR_TOKEN` when `src/` files are staged. Then `unset CI FORCE_CI_COMMIT_HOOKS` and
-  follow the first case.
+- **Either one has another value (also `0`):** first check that the hook is installed:
+  `test -f "$(git rev-parse --git-path hooks/pre-commit)"`. If it is not, run them yourself. If it is, do not run them:
+  commit, the hook runs all three, for any change, and you report what it printed. Run command 8 after the commit, it
+  needs that build.
+- The hook cannot pass without `SONAR_TOKEN` when `src/` files are staged. Then follow the first case, whose commit
+  command switches the hook's extra checks off.
 
 | #   | Command                                                                          | Success                                                            | In the PR check? |
 | --- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ---------------- |

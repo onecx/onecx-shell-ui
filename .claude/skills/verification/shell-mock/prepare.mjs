@@ -1,0 +1,87 @@
+// Puts test app builds into appsDir(). Usage: node prepare.mjs <id>... (ids from apps.json)
+// Released apps are taken from their public images (no Docker needed). Other versions are generated.
+import { execFileSync } from 'node:child_process'
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { basename, dirname, join } from 'node:path'
+import { appsDir, catalogue, isPrepared } from './apps.mjs'
+
+const REGISTRY = 'https://ghcr.io'
+const HTML = 'usr/share/nginx/html'
+const MANIFESTS = [
+  'application/vnd.oci.image.index.v1+json',
+  'application/vnd.oci.image.manifest.v1+json',
+  'application/vnd.docker.distribution.manifest.list.v2+json',
+  'application/vnd.docker.distribution.manifest.v2+json'
+].join(',')
+
+async function get(url, token) {
+  const response = await fetch(url, { headers: { Accept: MANIFESTS, Authorization: `Bearer ${token}` } })
+  if (!response.ok) throw new Error(`${response.status} for ${url}`)
+  return response
+}
+
+async function imageLayers(repository, reference, token) {
+  const read = async (ref) => (await get(`${REGISTRY}/v2/${repository}/manifests/${ref}`, token)).json()
+  const manifest = await read(reference)
+  if (!manifest.manifests) return manifest.layers
+  return (await read(manifest.manifests.find((m) => m.platform?.architecture === 'amd64').digest)).layers
+}
+
+function unpack(archive, into) {
+  try {
+    execFileSync('tar', ['-xzf', archive, '-C', into, HTML], { stdio: 'ignore' })
+    // Images ship read-only folders; the next layer and the copy need to write into them.
+    execFileSync('chmod', ['-R', 'u+w', join(into, HTML)])
+  } catch {
+    // Layers of the base image do not contain the web root.
+  }
+}
+
+async function pullImage(image, target) {
+  const [repository, reference] = image.includes('@') ? image.split('@') : image.split(':')
+  const tokenUrl = `${REGISTRY}/token?scope=repository:${repository}:pull`
+  const { token } = await (await fetch(tokenUrl)).json()
+  const work = mkdtempSync(join(tmpdir(), 'onecx-image-'))
+  for (const layer of await imageLayers(repository, reference, token)) {
+    const blob = await get(`${REGISTRY}/v2/${repository}/blobs/${layer.digest}`, token)
+    writeFileSync(join(work, 'layer.tgz'), Buffer.from(await blob.arrayBuffer()))
+    unpack(join(work, 'layer.tgz'), work)
+  }
+  // ".wh." files only mark deletions between image layers and are not readable.
+  cpSync(join(work, HTML), target, { recursive: true, filter: (file) => !basename(file).startsWith('.wh.') })
+  rmSync(work, { recursive: true, force: true })
+}
+
+function findRemoteEntry(dir) {
+  const hit = readdirSync(dir, { recursive: true }).find((file) => file.endsWith('remoteEntry.js'))
+  if (!hit) throw new Error(`no remoteEntry.js below ${dir}`)
+  return join(dir, dirname(hit))
+}
+
+function generateApp({ version, flavor, name }, target) {
+  const work = mkdtempSync(join(tmpdir(), 'onecx-generate-'))
+  const run = (cwd, command, args) => execFileSync(command, args, { cwd, stdio: ['ignore', 'inherit', 'inherit'] })
+  run(work, 'npx', ['-y', `@onecx/create-workspace@${version}`, flavor, name])
+  run(join(work, name), 'npm', ['run', 'build'])
+  cpSync(findRemoteEntry(join(work, name, 'dist')), target, { recursive: true })
+  rmSync(work, { recursive: true, force: true })
+}
+
+async function prepare(app) {
+  if (isPrepared(app)) return console.log(`${app.id}: already prepared`)
+  const target = join(appsDir(), app.id)
+  console.log(`${app.id}: ${app.image ?? `generating with @onecx/create-workspace@${app.generator.version}`}`)
+  mkdirSync(appsDir(), { recursive: true })
+  if (app.image) await pullImage(app.image, target)
+  else generateApp(app.generator, target)
+  console.log(`${app.id}: ready in ${target}`)
+}
+
+const ids = process.argv.slice(2)
+const wanted = catalogue().filter((app) => ids.includes(app.id))
+if (ids.length === 0 || wanted.length !== ids.length) {
+  console.error(`usage: node prepare.mjs <id>...   ids: ${catalogue().map((app) => app.id)}`)
+  process.exit(2)
+}
+for (const app of wanted) await prepare(app)

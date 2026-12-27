@@ -18,7 +18,9 @@ export const DE_TRANSLATIONS = {
 
 let mounted: ComponentFixture<GlobalErrorComponent> | undefined
 
-export function configureRenderTestBed(queryParams: Record<string, string> = { err: 'E42' }) {
+const DEFAULT_QUERY_PARAMS: Record<string, string> = { err: 'E42' }
+
+export function configureRenderTestBed(queryParams = DEFAULT_QUERY_PARAMS) {
   TestBed.configureTestingModule({
     imports: [GlobalErrorComponent, TranslateModule.forRoot()],
     providers: [

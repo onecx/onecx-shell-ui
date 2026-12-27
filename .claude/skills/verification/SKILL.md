@@ -49,8 +49,8 @@ stops that error later, so it is yours to find; it does not make the command opt
 | 1   | `npm run prettier:all` (whole repository)                                        | exit 0                                                             | **no**           |
 | 2   | guardrail, see below                                                             | `PASSED` with more than 0 files                                    | **no**           |
 | 3   | `npm run lint` (`src/` only)                                                     | `0 errors` (warnings exist on main)                                | yes              |
-| 4   | `npx jest <path to spec> --coverage=false` while working                         | `Tests: N passed`                                                  | part of 5        |
-| 5   | `npm run test:ci` (Jest, then `test:tools`; 6 GB RAM)                            | no failed suite, `ℹ fail 0`                                        | yes              |
+| 4   | `npx vitest run <path to spec> --coverage.enabled=false` while working           | `Tests  N passed`                                                  | part of 5        |
+| 5   | `npm run test:ci` (spec types, Vitest, `test:tools`; 6 GB)                       | no failed suite, `ℹ fail 0`                                        | yes              |
 | 6   | `npm run build` (preloaders, then shell)                                         | `Successfully ran target build for project onecx-shell-ui`, exit 0 | yes              |
 | 7   | `npm run sonar`                                                                  | `no issues on new or changed lines`                                | Sonar gate       |
 | 8   | browser check: the built shell with a mock BFF, [running-app.md](running-app.md) | every line `PASS`                                                  | **no**           |
@@ -80,12 +80,10 @@ stops that error later, so it is yours to find; it does not make the command opt
 - **Bug fix:** a test that fails without the fix. Keep the new test, take the fix out and run it:
   ```sh
   git diff --merge-base origin/main -- <fixed source files> > /tmp/fix.patch
-  git apply -R /tmp/fix.patch && npx jest <spec> --coverage=false   # must FAIL, for the reason of the bug
-  git apply /tmp/fix.patch && npx jest <spec> --coverage=false      # must pass
+  git apply -R /tmp/fix.patch && npx vitest run <spec> --coverage.enabled=false   # must FAIL, for the reason of the bug
+  git apply /tmp/fix.patch && npx vitest run <spec> --coverage.enabled=false      # must pass
   ```
   If the test passes without the fix, it proves nothing: rewrite it. Never report the bug as covered before that.
-- Jest cannot import `src/app/app.module.ts` (`TS1343`: `import.meta`). To test a function there, move it into
-  its own file and import it from both.
 - **New behaviour:** a test that fails if the behaviour is missing. Show it the same way.
 - **Refactoring:** existing tests stay unchanged. Otherwise explain every changed test.
 - **Visible change:** run command 8 and look at the page with Playwright MCP or

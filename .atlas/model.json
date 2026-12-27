@@ -149,7 +149,8 @@
                   "src/app/a11y/axe-helper.ts",
                   "src/app/scope-polyfill/cssom.fake.ts",
                   "src/app/scope-polyfill/polyfill.fixtures.ts",
-                  "src/app/scope-polyfill/scoped-sheet.fixtures.ts"
+                  "src/app/scope-polyfill/scoped-sheet.fixtures.ts",
+                  "src/app/shell/services/routes.service.harness.ts"
                 ]
               },
               {
@@ -305,6 +306,7 @@
     "src/app/app.component.ts": "Root component: sets page language and UI translations.",
     "src/app/shell/utils/initialization-error-handler.utils.ts": "Sends failed startup calls to the initialization error page.",
     "src/app/app.routes.ts": "Shell's own routes: error pages and about page.",
+    "src/app/shell/services/routes.service.harness.ts": "Test setup of the routes service specs.",
     "src/app/shell/services/routes.service.ts": "Turns workspace routes into lazy routes loading remote apps.",
     "src/app/shell/services/shell-title.strategy.ts": "Document title as page name plus workspace name.",
     "src/app/shell/services/navigation-focus.service.ts": "Moves focus and announces the page after navigation.",

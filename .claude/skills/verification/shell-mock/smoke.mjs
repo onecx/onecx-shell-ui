@@ -1,5 +1,6 @@
 // Loads the built shell in a browser and navigates through the prepared test apps without a page reload.
 // Usage: node smoke.mjs [<id>...]   no id: every app of apps.json.   PLAYWRIGHT_DIR: folder whose node_modules has "playwright".
+// VERIFY_NO_SCOPE=1: the browser looks like one without `@scope`, so the shell's scope polyfill runs.
 import { mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
@@ -10,6 +11,20 @@ import { startServer } from './server.mjs'
 // Raise VERIFY_TIMEOUT_MS on a slow or busy machine.
 const TIMEOUT = Number(process.env.VERIFY_TIMEOUT_MS || 60000)
 const SHOTS = process.env.VERIFY_SHOTS_DIR || join(tmpdir(), 'onecx-shell-verify', 'screenshots')
+
+const NO_SCOPE = process.env.VERIFY_NO_SCOPE === '1'
+
+// The polyfill replaces every `@scope` rule, so none may be left once it has run.
+async function polyfillRewroteStyles(page) {
+  const left = await page.evaluate(
+    () =>
+      [...document.querySelectorAll('style')]
+        .flatMap((style) => [...(style.sheet?.cssRules ?? [])])
+        .filter((rule) => rule.cssText.startsWith('@scope')).length
+  )
+  console.log(`${left ? 'FAIL' : 'PASS'} polyfill: ${left} @scope rules left`)
+  return left === 0
+}
 
 function loadPlaywright() {
   const base = process.env.PLAYWRIGHT_DIR ? join(process.env.PLAYWRIGHT_DIR, 'x.js') : import.meta.url
@@ -101,11 +116,13 @@ async function run(ids) {
   const browser = await chromium.launch()
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
   page.setDefaultTimeout(TIMEOUT)
+  if (NO_SCOPE) await page.addInitScript(() => delete window.CSSScopeRule)
   const session = { page, seen: watch(page) }
   const results = [await startShell(page, origin, session.seen)]
   for (const [index, app] of apps.entries()) results.push(await visit(session, app, `${index + 1}-${app.id}`))
   // Going back shows whether an app still works after other versions have been loaded.
   if (apps.length > 1) results.push(await visit(session, apps[0], `back-to-${apps[0].id}`))
+  if (NO_SCOPE) results.push(await polyfillRewroteStyles(page))
   await browser.close()
   server.close()
   console.log(`screenshots: ${SHOTS}`)

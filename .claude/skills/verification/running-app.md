@@ -14,7 +14,8 @@ the time it takes to generate an app is no reason to leave it out.
 
 1. Build. First time: `npm run build`. After a change to `src/` only:
    `npm run build-shell-only && bash copy-preloaders.sh`.
-   After `SKIP 5 6 7` (SKILL.md, step A) do not build: `git commit` already built it.
+   After `SKIP 5 6 7` (SKILL.md, step A) do not build here: `git commit` already built it. The builds in
+   "Run your changed lines" you still do.
 2. Prepare the apps once (kept in the temp folder, `VERIFY_APPS_DIR` changes it):
    `node .claude/skills/verification/shell-mock/prepare.mjs ng18 ng19 ng20`
 
@@ -39,6 +40,40 @@ Angular version (React: only that it shows text), not that it looks right or tha
 preloader may show only as a `console:` line or at "shell start". **Every app must show content**: `ng21` and `ng22` show
 "Hello World from …", `react19` a welcome page. A blank page is a failure.
 On a busy machine a timeout is not a failed app: repeat with `VERIFY_TIMEOUT_MS=200000`.
+
+## Run your changed lines
+
+A `PASS` does **not** show that your changed lines ran. Do all of these for changed code under `src/` or
+`pre_loaders/`, with the build from step 1:
+
+1. In every function or block you changed, add this as its first line, with the real file and line:
+   `console.error('VERIFY <file>:<line>')`
+2. Build again. Change in `src/`: `npm run build-shell-only && bash copy-preloaders.sh`. In `pre_loaders/`:
+   `npm run build`.
+3. Run step 4. **If `git diff --merge-base origin/main --name-only` lists a file under `src/scope-polyfill/`**, run
+   both of these instead, all six apps each:
+
+   ```sh
+   VERIFY_NO_SCOPE=1 VERIFY_POLYFILL_MODE=PERFORMANCE PLAYWRIGHT_DIR=/tmp/pw node .claude/skills/verification/shell-mock/smoke.mjs
+   VERIFY_NO_SCOPE=1 VERIFY_POLYFILL_MODE=PRECISION PLAYWRIGHT_DIR=/tmp/pw node .claude/skills/verification/shell-mock/smoke.mjs
+   ```
+
+   Both must end with `PASS polyfill: 0 @scope rules left`.
+
+4. Every marker must show up as a `console: VERIFY <file>:<line>` line. A missing marker means that line did not run.
+5. For a missing marker, change the test setup until it runs. You are allowed to change the test apps and the mock:
+   - **An app:** make a folder with the files to replace, at their path in the app (for example
+     `src/app/app-entrypoint.component.html`). Then run
+     `VERIFY_APP_OVERLAY=<folder> node .claude/skills/verification/shell-mock/prepare.mjs ng21` and run the smoke test
+     with `ng21`. This works for `ng21`, `ng22` and `react19`. `ng18`, `ng19` and `ng20` cannot be changed.
+   - **Backend answers or settings:** edit `shell-mock/bff.mjs`, `shell-mock/server.mjs` or `shell-mock/apps.json`.
+   - **A click or a DOM change:** do it in the browser of step 5.
+6. Bug fix: take the fix out, build and run the same setup again. The result must be different (a `FAIL`, another
+   `console:` line or another page). If it is the same, the setup does not test the fix: go back to 5.
+7. Remove every marker and every change you made for testing, then build again. `git status` must list only your
+   change. **Never commit** a marker, an overlay or a test change to `shell-mock/`.
+8. A line you still cannot run: write file, line and reason under "Not checked" in the pull request. Never write that
+   it was tested.
 
 ## Which apps
 

@@ -37,7 +37,7 @@ Run commands from the repository root. **Do this, in order:**
 | **Anything else, or in doubt**                                  | all                  | section 3                             |
 
 **8 is also required** for changes to loading, routing or sharing: `src/app/shell/`, `src/main.ts`,
-`src/bootstrap.ts`, `src/app/app.module.ts`, `module-federation.config.ts`. Several rows apply: take all. Added, moved or deleted a source file: follow the Atlas instructions in [AGENTS.md](../../../AGENTS.md).
+`src/bootstrap.ts`, `src/app/app.module.ts`, `module-federation.config.ts`, `src/scope-polyfill/`. Several rows apply: take all. Added, moved or deleted a source file: follow the Atlas instructions in [AGENTS.md](../../../AGENTS.md).
 
 ## 2. Commands, fast to slow
 
@@ -121,6 +121,8 @@ r="RUN 5 6 7"; for v in "$CI" "$FORCE_CI_COMMIT_HOOKS"; do case "$v" in ""|false
   the pull request. See [mutation.md](../../../docs/testing/mutation.md).
 - **New behaviour:** a test that fails if the behaviour is missing. Show it the same way.
 - **Refactoring:** existing tests stay unchanged. Otherwise explain every changed test.
+- **Command 8 on your list:** your changed lines must run in the browser. Follow
+  [running-app.md, "Run your changed lines"](running-app.md#run-your-changed-lines).
 - **Visible change:** run command 8 and look at the page with Playwright MCP or
   Chrome MCP, in the state and screen size the change is about.
 

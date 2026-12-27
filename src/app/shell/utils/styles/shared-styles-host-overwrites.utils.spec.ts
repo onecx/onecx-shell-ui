@@ -1,47 +1,76 @@
 import { ensureAngularComponentStylesContainStyleId, MARKED_FOR_WRAPPING } from './shared-styles-host-overwrites.utils'
 
 type DynamicDocument = Document & {
-  createElementFromSharedStylesHost: (context: { this: object }, tagName: string) => HTMLElement
+  createElementFromSharedStylesHost: (context: { this: object | undefined }, tagName: string) => HTMLElement
 }
 
-const dynamicDocument = document as DynamicDocument
+const prefix = 'Expected to overwrite SharedStyleHost createElement method, but'
 
-describe('shared styles host overwrites utils', () => {
+function createStyle(sharedStylesHost: object | undefined): HTMLElement {
+  ensureAngularComponentStylesContainStyleId()
+  return (document as DynamicDocument).createElementFromSharedStylesHost({ this: sharedStylesHost }, 'style')
+}
+
+describe('createElementFromSharedStylesHost', () => {
+  let warning: jest.SpyInstance
+
   beforeEach(() => {
     document.body.innerHTML = ''
+    warning = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+  })
+
+  afterEach(() => {
+    Reflect.deleteProperty(document, 'createElementFromSharedStylesHost')
     jest.restoreAllMocks()
   })
 
-  it('marks shared Angular styles only when an app and style data can be found', () => {
-    const warning = jest.spyOn(console, 'warn').mockImplementation()
-    ensureAngularComponentStylesContainStyleId()
+  it.each([undefined, {}])(
+    'given the shared styles host %j without appId, when a style is created, then the missing appId is reported',
+    (sharedStylesHost) => {
+      const style = createStyle(sharedStylesHost)
 
-    const noApp = dynamicDocument.createElementFromSharedStylesHost({ this: {} }, 'style')
-    expect(noApp.dataset[MARKED_FOR_WRAPPING]).toBeUndefined()
-    const noElementName = dynamicDocument.createElementFromSharedStylesHost({ this: { appId: {} } }, 'style')
-    expect(noElementName.dataset[MARKED_FOR_WRAPPING]).toBeUndefined()
-    const appNotFound = dynamicDocument.createElementFromSharedStylesHost(
-      { this: { appId: { appElementName: 'ocx-missing' } } },
-      'style'
-    )
-    expect(appNotFound.dataset[MARKED_FOR_WRAPPING]).toBeUndefined()
+      expect(style.tagName).toBe('STYLE')
+      expect(style.dataset[MARKED_FOR_WRAPPING]).toBeUndefined()
+      expect(warning.mock.calls).toEqual([[`${prefix} no appId found on context.`]])
+    }
+  )
 
-    const appWithoutStyle = document.createElement('ocx-no-style')
-    document.body.appendChild(appWithoutStyle)
-    const noStyle = dynamicDocument.createElementFromSharedStylesHost(
-      { this: { appId: { appElementName: 'ocx-no-style' } } },
-      'style'
-    )
-    expect(noStyle.dataset[MARKED_FOR_WRAPPING]).toBeUndefined()
+  it('given an appId without element name, when a style is created, then the appId type is reported', () => {
+    const style = createStyle({ appId: {} })
 
+    expect(style.dataset[MARKED_FOR_WRAPPING]).toBeUndefined()
+    expect(warning.mock.calls).toEqual([[`${prefix} appId is not instance of DynamicAppId.`]])
+  })
+
+  it('given no element of the app, when a style is created, then the missing context element is reported', () => {
+    const style = createStyle({ appId: { appElementName: 'ocx-missing' } })
+
+    expect(style.dataset[MARKED_FOR_WRAPPING]).toBeUndefined()
+    expect(warning.mock.calls).toEqual([
+      [`${prefix} could not find context element for Angular component styles: ocx-missing`]
+    ])
+  })
+
+  it('given an app element without style data, when a style is created, then the missing data is reported', () => {
+    document.body.appendChild(document.createElement('ocx-unstyled'))
+
+    const style = createStyle({ appId: { appElementName: 'ocx-unstyled' } })
+
+    expect(style.dataset[MARKED_FOR_WRAPPING]).toBeUndefined()
+    expect(warning.mock.calls).toEqual([
+      [`${prefix} could not find style data for Angular component styles in context element: ocx-unstyled`]
+    ])
+  })
+
+  it('given a styled app element, when a style is created, then it is marked without a warning', () => {
     const app = document.createElement('ocx-styled')
     app.dataset['styleId'] = 'product|app'
     document.body.appendChild(app)
-    const style = dynamicDocument.createElementFromSharedStylesHost(
-      { this: { appId: { appElementName: 'ocx-styled' } } },
-      'style'
-    )
+
+    const style = createStyle({ appId: { appElementName: 'ocx-styled' } })
+
     expect(style.dataset[MARKED_FOR_WRAPPING]).toBe('product|app')
-    expect(warning).toHaveBeenCalledTimes(4)
+    expect(style).toHaveProperty('onecx.markers', ['ensureAngularComponentStylesContainStyleId'])
+    expect(warning).not.toHaveBeenCalled()
   })
 })

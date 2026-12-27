@@ -8,8 +8,8 @@ description: Use before every commit and before opening or updating a pull reque
 Run commands from the repository root. **Do this, in order:**
 
 1. Find your rows in section 1. Before anything else, list their command numbers (section 2), one todo each.
-2. If 5, 6 or 7 is on your list: run the check in section 2, step A. It prints `RUN 5 6 7` or `SKIP 5 6 7`.
-3. Run every command on your list (not 5, 6, 7 after `SKIP 5 6 7`), on the final version, **then** commit and report. A one-line fix gets the same
+2. Always run the check in section 2, step A. It prints `RUN 5 6 7` or `SKIP 5 6 7`.
+3. Run every command on your list (after `SKIP 5 6 7`: not 5, 6, 7, and 8 only after `git commit`), on the final version, **then** commit and report. A one-line fix gets the same
    commands as a large one. Taking an hour is normal: this runs in unattended pipelines, and nobody else runs
    these for you. None of these is a reason to skip one: "small change", "slow", "CI runs it", "a person should
    look", "I checked that one file with `eslint`, `prettier` or `tsc`".
@@ -53,10 +53,14 @@ Run exactly this command. Do not guess the answer.
 r="RUN 5 6 7"; for v in "$CI" "$FORCE_CI_COMMIT_HOOKS"; do case "$v" in ""|false) ;; *) r="SKIP 5 6 7" ;; esac; done; echo "$r"
 ```
 
-- It prints `RUN 5 6 7`: run commands 5, 6 and 7.
+- It prints `RUN 5 6 7`: run those of 5, 6 and 7 that are on your list. Do not add one that is not on your list.
 - It prints `SKIP 5 6 7`: do **not** run commands 5, 6 and 7. `git commit` runs them for you. If 8 is on your list,
   run 8 **after** `git commit`.
-- Never set, change or unset `CI` or `FORCE_CI_COMMIT_HOOKS`.
+- Skipping 5, 6, 7 after `SKIP 5 6 7` is the only allowed skip. 4, 5b and 8 are not 5, 6 or 7: the hook does not run them.
+- Never set, change or unset `CI`, `FORCE_CI_COMMIT_HOOKS` or `HUSKY`. Never commit with `--no-verify` or `-n`.
+- After `SKIP 5 6 7`, `git commit` takes over 30 minutes on a busy machine: run it in the background and wait.
+- If `git commit` fails in the hook: fix the cause and run `git commit` again, not the failed command by itself. If
+  the cause is a missing `SONAR_TOKEN`, you cannot fix it: do not commit, report it.
 
 ### Step B: the commands
 
@@ -135,6 +139,9 @@ passing would need a configuration, baseline, suppression or weaker test; or the
 Put this into the description. Use only results of the final version: after any edit, run again. A check you
 did not run is "not run", never "passed". The same holds for commit hooks: without their output in front of you,
 do not say that they ran.
+
+After `SKIP 5 6 7`, report 5, 6 and 7 from what `git commit` printed: command `git commit (hook)`, result the line
+`OK: build`, `OK: test:ci` or `OK: sonar`. A check without its `OK:` line is not "passed".
 
 ```md
 ## Verification

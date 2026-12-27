@@ -14,6 +14,7 @@ the time it takes to generate an app is no reason to leave it out.
 
 1. Build. First time: `npm run build`. After a change to `src/` only:
    `npm run build-shell-only && bash copy-preloaders.sh`.
+   After `SKIP 5 6 7` (SKILL.md, step A) do not build: `git commit` already built it.
 2. Prepare the apps once (kept in the temp folder, `VERIFY_APPS_DIR` changes it):
    `node .claude/skills/verification/shell-mock/prepare.mjs ng18 ng19 ng20`
 

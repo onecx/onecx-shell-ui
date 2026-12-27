@@ -8,7 +8,8 @@ description: Use before every commit and before opening or updating a pull reque
 Run commands from the repository root. **Do this, in order:**
 
 1. Find your rows in section 1. Before anything else, list their command numbers (section 2), one todo each.
-2. Run every command on your list, on the final version, **then** commit and report. A one-line fix gets the same
+2. Always run the check in section 2, step A. It prints `RUN 5 6 7` or `SKIP 5 6 7`.
+3. Run every command on your list (after `SKIP 5 6 7`: not 5, 6, 7, and 8 only after `git commit`), on the final version, **then** commit and report. A one-line fix gets the same
    commands as a large one. Taking an hour is normal: this runs in unattended pipelines, and nobody else runs
    these for you. None of these is a reason to skip one: "small change", "slow", "CI runs it", "a person should
    look", "I checked that one file with `eslint`, `prettier` or `tsc`".
@@ -36,7 +37,7 @@ Run commands from the repository root. **Do this, in order:**
 | **Anything else, or in doubt**                                  | all                  | section 3                             |
 
 **8 is also required** for changes to loading, routing or sharing: `src/app/shell/`, `src/main.ts`,
-`src/bootstrap.ts`, `src/app/app.module.ts`, `module-federation.config.ts`. Several rows apply: take all. Added, moved or deleted a source file: follow the Atlas instructions in [AGENTS.md](../../../AGENTS.md).
+`src/bootstrap.ts`, `src/app/app.module.ts`, `module-federation.config.ts`, `src/scope-polyfill/`. Several rows apply: take all. Added, moved or deleted a source file: follow the Atlas instructions in [AGENTS.md](../../../AGENTS.md).
 
 ## 2. Commands, fast to slow
 
@@ -44,9 +45,29 @@ Stage **every** changed file first, modified ones too (`git add <files>`): the g
 **staged content only**. `npm run prettier` and `npm run sonar` pass when nothing is staged, also when your change is already committed. "In the PR check? **no**" means nothing
 stops that error later, so it is yours to find; it does not make the command optional.
 
+### Step A: run or skip 5, 6 and 7
+
+Run exactly this command. Do not guess the answer.
+
+```sh
+r="RUN 5 6 7"; for v in "$CI" "$FORCE_CI_COMMIT_HOOKS"; do case "$v" in ""|false) ;; *) r="SKIP 5 6 7" ;; esac; done; echo "$r"
+```
+
+- It prints `RUN 5 6 7`: run those of 5, 6 and 7 that are on your list. Do not add one that is not on your list.
+- It prints `SKIP 5 6 7`: do **not** run commands 5, 6 and 7. `git commit` runs them for you. If 8 is on your list,
+  run 8 **after** `git commit`.
+- Skipping 5, 6, 7 after `SKIP 5 6 7` is the only allowed skip. 4, 5b and 8 are not 5, 6 or 7: the hook does not run them.
+- Never set, change or unset `CI`, `FORCE_CI_COMMIT_HOOKS` or `HUSKY`. Never commit with `--no-verify` or `-n`,
+  not for a single command either (`CI= git commit`, `env -u CI ...`), and never change `core.hooksPath`.
+- After `SKIP 5 6 7`, `git commit` takes over 30 minutes on a busy machine: run it in the background and wait.
+- If `git commit` fails in the hook: fix the cause and run `git commit` again, not the failed command by itself. If
+  the cause is a missing `SONAR_TOKEN`, you cannot fix it: do not commit, report it.
+
+### Step B: the commands
+
 | #   | Command                                                                          | Success                                                            | In the PR check? |
 | --- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ---------------- |
-| 1   | `npm run prettier:all` (whole repository)                                        | exit 0                                                             | **no**           |
+| 1   | `npm run prettier:all` (whole repository)                                        | exit 0                                                             | yes              |
 | 2   | guardrail, see below                                                             | `PASSED` with more than 0 files                                    | **no**           |
 | 3   | `npm run lint` (`src/` only)                                                     | `0 errors` (warnings exist on main)                                | yes              |
 | 4   | `npx vitest run <path to spec> --coverage.enabled=false` while working           | `Tests  N passed`                                                  | part of 5        |
@@ -69,7 +90,8 @@ stops that error later, so it is yours to find; it does not make the command opt
   (cd "$d" && npx --prefer-offline -y @onecx/guardrail@latest --staged); rc=$?
   git worktree remove --force "$d"; (exit $rc)   # not 0: do not commit
   ```
-- Sonar needs `SONAR_TOKEN`. Without it the command fails for staged `src/` files: write "not run, no token".
+- Sonar needs `SONAR_TOKEN`. Without it the command fails for staged `src/` files. After `RUN 5 6 7`: write
+  "not run, no token". After `SKIP 5 6 7`: see step A.
   The Sonar quality gate still runs on the pull request and is required.
 - On a busy machine: command 3 takes six minutes, 5 eight, 6 over 25 (CI: seconds, one, five).
 - Changes to `.npmrc`, `package*.json` or `pre_loaders/` also need the install-script policy (needs npm 12):
@@ -99,6 +121,8 @@ stops that error later, so it is yours to find; it does not make the command opt
   the pull request. See [mutation.md](../../../docs/testing/mutation.md).
 - **New behaviour:** a test that fails if the behaviour is missing. Show it the same way.
 - **Refactoring:** existing tests stay unchanged. Otherwise explain every changed test.
+- **Command 8 on your list:** your changed lines must run in the browser. Follow
+  [running-app.md, "Run your changed lines"](running-app.md#run-your-changed-lines).
 - **Visible change:** run command 8 and look at the page with Playwright MCP or
   Chrome MCP, in the state and screen size the change is about.
 
@@ -111,7 +135,7 @@ To show a failure is not yours, run the same command on a clean `origin/main` in
 (`git worktree add --detach <dir> origin/main`, then `npm ci`). Report it with both outputs.
 
 A guardrail number over its limit may stay but not grow: move code into a new file, keep the test, or ask.
-**Stop and ask a person** when: the same check still fails after three different fixes; it also fails on main;
+**Stop and ask a person** (except for the "Known failure" in [running-app.md](running-app.md#run-your-changed-lines)) when: the same check still fails after three different fixes; it also fails on main;
 passing would need a configuration, baseline, suppression or weaker test; or the intended behaviour is unclear.
 
 ## 5. Evidence for the pull request
@@ -119,6 +143,9 @@ passing would need a configuration, baseline, suppression or weaker test; or the
 Put this into the description. Use only results of the final version: after any edit, run again. A check you
 did not run is "not run", never "passed". The same holds for commit hooks: without their output in front of you,
 do not say that they ran.
+
+After `SKIP 5 6 7`, report 5, 6 and 7 from what `git commit` printed: command `git commit (hook)`, result the line
+`OK: build`, `OK: test:ci` or `OK: sonar`. A check without its `OK:` line is not "passed".
 
 ```md
 ## Verification
@@ -131,6 +158,7 @@ Commit: <sha> · Node <version>
 | <name> | `<cmd>` | not run: <the error that stopped it> |
 
 **Behaviour:** <test name; its result without the change and with it; or screenshots>
+**Changed lines run:** <after command 8: the `VERIFY` lines it printed, per run>
 **Not checked:** <what and why>
 **Please look at:** <what a person should check>
 ```

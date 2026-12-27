@@ -27,8 +27,8 @@ Run commands from the repository root. **Do this, in order:**
 | Change                                                          | Commands (section 2) | Also                                  |
 | --------------------------------------------------------------- | -------------------- | ------------------------------------- |
 | Documentation only (`*.md`, `docs/`)                            | 1                    | nothing else: no lint, tests or build |
-| Tests only (`*.spec.ts`)                                        | 1–5                  | section 3                             |
-| Code in `src/`                                                  | 1–7                  | section 3                             |
+| Tests only (`*.spec.ts`)                                        | 1–5, 5b              | section 3                             |
+| Code in `src/`                                                  | 1–7, 5b              | section 3                             |
 | Styles and templates                                            | 1–8                  | section 3                             |
 | Preloaders (`pre_loaders/`)                                     | 1–3, 5, 6, 8         | use that version in 8                 |
 | Build and dependency files (`package*.json`, bundler, tsconfig) | all                  | use all versions in 8                 |
@@ -51,6 +51,7 @@ stops that error later, so it is yours to find; it does not make the command opt
 | 3   | `npm run lint` (`src/` only)                                                     | `0 errors` (warnings exist on main)                                | yes              |
 | 4   | `npx vitest run <path to spec> --coverage.enabled=false` while working           | `Tests  N passed`                                                  | part of 5        |
 | 5   | `npm run test:ci` (spec types, Vitest, `test:tools`; 6 GB)                       | no failed suite, `ℹ fail 0`                                        | yes              |
+| 5b  | `npm run test:mutation` on the changed code, see section 3                       | no `Survived` or `NoCoverage` mutant in your lines                 | reports only     |
 | 6   | `npm run build` (preloaders, then shell)                                         | `Successfully ran target build for project onecx-shell-ui`, exit 0 | yes              |
 | 7   | `npm run sonar`                                                                  | `no issues on new or changed lines`                                | Sonar gate       |
 | 8   | browser check: the built shell with a mock BFF, [running-app.md](running-app.md) | every line `PASS`                                                  | **no**           |
@@ -84,6 +85,18 @@ stops that error later, so it is yours to find; it does not make the command opt
   git apply /tmp/fix.patch && npx vitest run <spec> --coverage.enabled=false      # must pass
   ```
   If the test passes without the fix, it proves nothing: rewrite it. Never report the bug as covered before that.
+- **Changed code:** run mutation testing and **kill every mutant** in the lines you added or changed. A change to a
+  spec counts for the source it tests. Mutate the changed line ranges (or whole files), the second command lists the files
+  to pick from once the change is committed:
+  ```sh
+  npm run test:mutation -- --mutate 'src/app/path/a.ts:10-24,src/app/path/b.ts'
+  node tools/mutation-files.js origin/main   # lists the files the pull request run mutates
+  node tools/mutation-summary.js             # lists the mutants that are left
+  ```
+  `Timeout` counts as detected but depends on the machine's load, so do not rely on it for your lines.
+  `Survived`: add or sharpen an assertion on the behaviour. `NoCoverage`: add the missing test. A mutant that no test
+  can ever notice usually means redundant code: simplify it. If it cannot be simplified, name it and the reason in
+  the pull request. See [mutation.md](../../../docs/testing/mutation.md).
 - **New behaviour:** a test that fails if the behaviour is missing. Show it the same way.
 - **Refactoring:** existing tests stay unchanged. Otherwise explain every changed test.
 - **Visible change:** run command 8 and look at the page with Playwright MCP or

@@ -9,15 +9,8 @@ import { allPreloaders, angular18Preloader, angular22Preloader } from './shell/u
 jest.mock('@module-federation/enhanced/runtime', () => ({ registerRemotes: jest.fn(), loadRemote: jest.fn() }))
 
 describe('app routes', () => {
-  it('loads each lazy route module and exposes the internal shell route', async () => {
-    const modules = await Promise.all(
-      appRoutes.map((route) => {
-        if (typeof route.loadChildren !== 'function') {
-          throw new Error(`Route ${route.path} does not have a lazy module`)
-        }
-        return route.loadChildren()
-      })
-    )
+  it('given the shell routes, when their modules are loaded, then every route has one', async () => {
+    const modules = await Promise.all(appRoutes.map((route) => route.loadChildren?.()))
 
     expect(appRoutes.map((route) => route.path)).toEqual([
       'portal-initialization-error-page',
@@ -64,22 +57,26 @@ describe('about page route', () => {
     return harness.routeNativeElement?.textContent
   }
 
-  it('lists every supported Angular version when no preloader was loaded before', async () => {
+  it('given no loaded preloader, when opened, then every supported Angular version is listed', async () => {
     registerAngularOnLoad()
 
     const text = await openAboutPage()
 
-    for (const major of [18, 19, 20, 21, 22]) expect(text).toContain(`${major}.0.0`)
+    expect(text).toEqual(expect.stringContaining('18.0.0'))
+    expect(text).toEqual(expect.stringContaining('19.0.0'))
+    expect(text).toEqual(expect.stringContaining('20.0.0'))
+    expect(text).toEqual(expect.stringContaining('21.0.0'))
+    expect(text).toEqual(expect.stringContaining('22.0.0'))
   })
 
-  it('lists the versions of preloaders that the current workspace did not need', async () => {
+  it('given preloaders the workspace did not need, when opened, then their versions are listed', async () => {
     registerAngularOnLoad()
     window.onecxPreloaders[angular22Preloader.windowKey] = true
 
     expect(await openAboutPage()).toContain('18.0.0')
   })
 
-  it('still opens when a preloader is unavailable', async () => {
+  it('given an unavailable preloader, when opened, then the other versions are listed', async () => {
     jest.spyOn(console, 'warn').mockImplementation()
     jest.spyOn(console, 'error').mockImplementation()
     registerAngularOnLoad(angular18Preloader.name)

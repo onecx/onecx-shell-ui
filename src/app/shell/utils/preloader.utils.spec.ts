@@ -35,7 +35,7 @@ beforeEach(() => {
 })
 
 describe('selectRequiredPreloaders', () => {
-  it('selects all preloaders sharing the default scope', () => {
+  it('given the default scope, when selecting, then all preloaders sharing it are returned', () => {
     expect(selectRequiredPreloaders([{ shareScope: 'default' }], [])).toEqual([
       angular18Preloader,
       angular19Preloader,
@@ -43,7 +43,7 @@ describe('selectRequiredPreloaders', () => {
     ])
   })
 
-  it('maps each explicit non-default scope to its preloader', () => {
+  it('given explicit scopes, when selecting, then each maps to its preloader', () => {
     expect(
       selectRequiredPreloaders(
         [{ shareScope: 'angular_21' }, { shareScope: 'angular_22' }],
@@ -52,7 +52,7 @@ describe('selectRequiredPreloaders', () => {
     ).toEqual([angular21Preloader, angular22Preloader, react19Preloader])
   })
 
-  it('deduplicates preloader selections across routes and components', () => {
+  it('given scopes shared by routes and components, when selecting, then each preloader appears once', () => {
     expect(
       selectRequiredPreloaders(
         [{ shareScope: 'angular_21' }],
@@ -61,24 +61,27 @@ describe('selectRequiredPreloaders', () => {
     ).toEqual([angular21Preloader, angular22Preloader])
   })
 
-  it.each([undefined, 'unknown'])('falls back to all preloaders for scope %s', (shareScope) => {
-    expect(selectRequiredPreloaders([{ shareScope }], [])).toEqual(allPreloaders)
-  })
+  it.each([undefined, 'unknown'])(
+    'given the scope %s, when selecting, then all preloaders are returned',
+    (shareScope) => {
+      expect(selectRequiredPreloaders([{ shareScope }], [])).toEqual(allPreloaders)
+    }
+  )
 
-  it('keeps the fallback complete when a caller changes the returned list', () => {
+  it('given a changed fallback result, when selecting again, then the fallback is still complete', () => {
     const count = allPreloaders.length
     selectRequiredPreloaders([{ shareScope: undefined }], []).pop()
 
     expect(selectRequiredPreloaders([{ shareScope: undefined }], [])).toHaveLength(count)
   })
 
-  it('selects no preloaders when the workspace has no remotes', () => {
+  it('given a workspace without remotes, when selecting, then no preloader is returned', () => {
     expect(selectRequiredPreloaders([], [])).toEqual([])
   })
 })
 
 describe('preloader definitions', () => {
-  it('defines the Angular 22 preloader with the angular_22 share scope', () => {
+  it('given the Angular 22 preloader, when read, then it uses the angular_22 share scope', () => {
     expect(angular22Preloader).toEqual({
       name: 'angular-22-preloader',
       relativeRemoteEntryUrl: 'pre_loaders/onecx-angular-22-loader/mf-manifest.json',
@@ -88,7 +91,7 @@ describe('preloader definitions', () => {
     })
   })
 
-  it('keeps the Angular 21 preloader isolated in the angular_21 share scope', () => {
+  it('given the Angular 21 and 22 preloaders, when compared, then their share scopes are isolated', () => {
     expect(angular21Preloader.shareScope).toBe('angular_21')
     expect(angular22Preloader.shareScope).toBe('angular_22')
     expect(angular21Preloader.shareScope).not.toBe(angular22Preloader.shareScope)
@@ -96,7 +99,7 @@ describe('preloader definitions', () => {
 })
 
 describe('loading ready or in-flight preloaders', () => {
-  it('does not reload a preloader that is already marked ready', async () => {
+  it('given a ready preloader, when loaded, then it is not requested again', async () => {
     window.onecxPreloaders['mock-key'] = true
 
     await loadPreloaderModule(mockPreloader)
@@ -105,7 +108,7 @@ describe('loading ready or in-flight preloaders', () => {
     expect(moduleFederation.loadRemote).not.toHaveBeenCalled()
   })
 
-  it('shares an in-flight load and waits for remote loading to finish', async () => {
+  it('given an in-flight load, when loaded again, then both wait for the same remote', async () => {
     let resolveRemote!: (value: string) => void
     const remoteLoad = new Promise<string>((resolve) => {
       resolveRemote = resolve
@@ -130,30 +133,33 @@ describe('loading ready or in-flight preloaders', () => {
 it.each([
   { base: '/base/', expected: '/base/' },
   { base: undefined, expected: '/' }
-])('registers the preloader relative to $expected when base is $base', async ({ base, expected }) => {
-  const element = document.createElement('base')
-  if (base) {
-    element.href = base
-    document.head.prepend(element)
+])(
+  'given the base $base, when loaded, then the preloader is registered relative to $expected',
+  async ({ base, expected }) => {
+    const element = document.createElement('base')
+    if (base) {
+      element.href = base
+      document.head.prepend(element)
+    }
+    try {
+      await loadPreloaderModule(mockPreloader)
+      expect(moduleFederation.registerRemotes).toHaveBeenCalledWith([
+        {
+          type: 'module',
+          entry: `${expected}${mockPreloader.relativeRemoteEntryUrl}`,
+          name: mockPreloader.name,
+          shareScope: mockPreloader.shareScope
+        }
+      ])
+      expect(moduleFederation.loadRemote).toHaveBeenCalledWith(`${mockPreloader.name}/${mockPreloader.exposedModule}`)
+    } finally {
+      element.remove()
+    }
   }
-  try {
-    await loadPreloaderModule(mockPreloader)
-    expect(moduleFederation.registerRemotes).toHaveBeenCalledWith([
-      {
-        type: 'module',
-        entry: `${expected}${mockPreloader.relativeRemoteEntryUrl}`,
-        name: mockPreloader.name,
-        shareScope: mockPreloader.shareScope
-      }
-    ])
-    expect(moduleFederation.loadRemote).toHaveBeenCalledWith(`${mockPreloader.name}/${mockPreloader.exposedModule}`)
-  } finally {
-    element.remove()
-  }
-})
+)
 
 describe('preloader failures', () => {
-  it('rejects when a preloader remote fails instead of marking it as loaded', async () => {
+  it('given a failing remote, when loaded, then it rejects and is not marked ready', async () => {
     const failure = new Error('preloader unavailable')
     const warning = jest.spyOn(console, 'warn').mockImplementation()
     const error = jest.spyOn(console, 'error').mockImplementation()
@@ -167,7 +173,7 @@ describe('preloader failures', () => {
     error.mockRestore()
   })
 
-  it('rejects if a resolved preloader remote did not signal readiness', async () => {
+  it('given a remote without readiness signal, when loaded, then it rejects', async () => {
     const error = jest.spyOn(console, 'error').mockImplementation()
     jest.mocked(moduleFederation.loadRemote).mockResolvedValue('MockModule')
 

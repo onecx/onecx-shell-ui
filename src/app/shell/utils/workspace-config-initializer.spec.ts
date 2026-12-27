@@ -77,7 +77,7 @@ function pauseRemoteLoads() {
   return { route, slot }
 }
 
-it('given different route and slot scopes, publishes neither until both preloaders finish', async () => {
+it('given different route and slot scopes, when preloaders are pending, then nothing is published', async () => {
   const { initRoutes, publishComponents } = configureWorkspace()
   const { route, slot } = pauseRemoteLoads()
   const initialization = TestBed.runInInjectionContext(() => workspaceConfigInitializer(jest.fn(), jest.fn()))
@@ -98,7 +98,7 @@ it('given different route and slot scopes, publishes neither until both preloade
   expect(publishComponents).toHaveBeenCalledWith({ components: workspace.components, slots: workspace.slots })
 })
 
-it('given an internal shell route, does not request workspace configuration', async () => {
+it('given an internal shell route, when initialized, then no workspace is requested', async () => {
   const { loadWorkspaceConfig } = configureWorkspace()
   const originalUrl = location.href
   try {
@@ -110,7 +110,7 @@ it('given an internal shell route, does not request workspace configuration', as
   }
 })
 
-it('given an unavailable workspace, redirects to the initialization error without publishing remotes', async () => {
+it('given an unavailable workspace, when initialized, then the error page is opened without remotes', async () => {
   const unavailable = throwError(() => new Error('Workspace unavailable'))
   const { initRoutes, publishComponents, navigate } = configureWorkspace(unavailable)
   await TestBed.runInInjectionContext(() => workspaceConfigInitializer(jest.fn(), jest.fn()))
@@ -150,7 +150,7 @@ describe('given a failing preloader', () => {
     await initialization
   }
 
-  it('publishes the remotes once a retry succeeds', async () => {
+  it('when a retry succeeds, then the remotes are published', async () => {
     const { initRoutes, publishComponents, navigate } = configureWorkspace()
     failAngular21(3)
 
@@ -161,7 +161,7 @@ describe('given a failing preloader', () => {
     expect(navigate).not.toHaveBeenCalled()
   })
 
-  it('redirects to the initialization error without publishing remotes when all retries fail', async () => {
+  it('when all retries fail, then the error page is opened without publishing remotes', async () => {
     const { initRoutes, publishComponents, navigate } = configureWorkspace()
     failAngular21(Infinity)
 

@@ -16,7 +16,7 @@ async function renderParagraphWithSheet() {
   const app = renderApp('<p></p>')
   await flushObservers()
   const sheet = createSheet(scopedCss('.a {color: red;}'))
-  jest.spyOn(document, 'styleSheets', 'get').mockReturnValue(asStyleSheetList(sheet))
+  vi.spyOn(document, 'styleSheets', 'get').mockReturnValue(asStyleSheetList(sheet))
   return { paragraph: app.children[0], sheet }
 }
 
@@ -28,7 +28,7 @@ describe('scope polyfill precision mode without native @scope', () => {
     disconnectObservers = trackObservers()
     applyPrecisionPolyfill()
   })
-  afterEach(() => jest.restoreAllMocks())
+  afterEach(() => vi.restoreAllMocks())
   afterAll(() => disconnectObservers())
 
   it('given precision mode, when a class is added, then the sheet is updated at once', async () => {

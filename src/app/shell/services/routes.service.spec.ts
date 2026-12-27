@@ -1,15 +1,16 @@
 import { PathMatch } from 'src/app/shared/generated'
 import { appRoutes, MFE_ROUTE_DATA_KEY } from 'src/app/app.routes'
 import { createBffRoute, RoutesHarness, setupRoutesService } from './routes.service.harness'
+import type { MockInstance } from 'vitest'
 
 describe('RoutesService route registration', () => {
   let harness: RoutesHarness
-  let log: jest.SpyInstance
+  let log: MockInstance
 
   const workspacePaths = () => harness.router.config.slice(appRoutes.length, -1).map((route) => route.path)
 
   beforeEach(async () => {
-    log = jest.spyOn(console, 'log').mockImplementation(() => undefined)
+    log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
     harness = await setupRoutesService()
   })
 

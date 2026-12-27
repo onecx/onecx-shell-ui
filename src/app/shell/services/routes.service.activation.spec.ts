@@ -1,13 +1,14 @@
 import { updateStylesForMfeChange } from '@onecx/angular-utils/style'
 
 import { createBffRoute, RoutesHarness, setupRoutesService } from './routes.service.harness'
+import type { Mock } from 'vitest'
 
-jest.mock('@onecx/angular-utils/style', () => ({
-  updateStylesForMfeChange: jest.fn()
+vi.mock('@onecx/angular-utils/style', () => ({
+  updateStylesForMfeChange: vi.fn()
 }))
 
 describe('RoutesService application activation', () => {
-  const updateStyles = updateStylesForMfeChange as jest.Mock
+  const updateStyles = updateStylesForMfeChange as Mock
   const route = createBffRoute()
   const otherRoute = createBffRoute({
     appId: 'onecx-second-ui',
@@ -104,7 +105,7 @@ describe('RoutesService application activation', () => {
   })
 
   it('given failing styles, when activated, then the error is logged and the activation succeeds', async () => {
-    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     const styleError = new Error('style boom')
     updateStyles.mockRejectedValue(styleError)
 

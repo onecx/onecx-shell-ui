@@ -59,7 +59,7 @@ describe('Shell views accessibility (axe)', () => {
     microfrontendRegistrations: []
   })
   const appStateService = {
-    currentMfe$: { publish: jest.fn() },
+    currentMfe$: { publish: vi.fn() },
     currentWorkspace$: workspace$,
     globalError$: new BehaviorSubject<string | undefined>(undefined)
   }

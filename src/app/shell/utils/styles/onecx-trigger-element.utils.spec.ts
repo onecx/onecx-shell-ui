@@ -39,7 +39,7 @@ describe('initializeOnecxTriggerElementListener', () => {
   })
 
   it('given an interacted element is removed, when navigation ends, then its trigger reference is cleared', () => {
-    const warning = jest.spyOn(console, 'warn').mockImplementation()
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const routerEvents = setupTriggerListener()
     const focused = document.createElement('input')
     document.body.appendChild(focused)
@@ -83,7 +83,7 @@ describe('getOnecxTriggerElement', () => {
   })
 
   it('returns null with a warning if the body container is absent', () => {
-    const warning = jest.spyOn(console, 'warn').mockImplementation()
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
 
     expect(getOnecxTriggerElement()).toBeNull()
     expect(warning).toHaveBeenCalledWith(
@@ -94,7 +94,7 @@ describe('getOnecxTriggerElement', () => {
   })
 
   it('given the trigger is disconnected, when requested, then the connected app is used as fallback', () => {
-    const warning = jest.spyOn(console, 'warn').mockImplementation()
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     globalThis.onecxTriggerElement = document.createElement('button')
     const app = createFallbackApp()
 
@@ -104,7 +104,7 @@ describe('getOnecxTriggerElement', () => {
   })
 
   it('returns null if the body contains no styled app and uses the first styled app otherwise', () => {
-    const warning = jest.spyOn(console, 'warn').mockImplementation()
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const body = document.createElement('div')
     body.className = 'onecx-body'
     document.body.appendChild(body)

@@ -3,18 +3,19 @@ import { loadRemote } from '@module-federation/enhanced/runtime'
 import { Technologies } from 'src/app/shared/generated'
 import { WebcomponentLoaderModule } from '../web-component-loader/webcomponent-loader.module'
 import { createBffRoute, RoutesHarness, setupRoutesService } from './routes.service.harness'
+import type { MockedFunction } from 'vitest'
 
-jest.mock('@module-federation/enhanced/runtime', () => ({
-  loadRemote: jest.fn(),
-  registerRemotes: jest.fn()
+vi.mock('@module-federation/enhanced/runtime', () => ({
+  loadRemote: vi.fn(),
+  registerRemotes: vi.fn()
 }))
 
-jest.mock('@onecx/angular-utils/style', () => ({
-  updateStylesForMfeChange: jest.fn(() => Promise.resolve())
+vi.mock('@onecx/angular-utils/style', () => ({
+  updateStylesForMfeChange: vi.fn(() => Promise.resolve())
 }))
 
 describe('RoutesService remote module loading', () => {
-  const loadRemoteMock = loadRemote as jest.MockedFunction<typeof loadRemote>
+  const loadRemoteMock = loadRemote as MockedFunction<typeof loadRemote>
   const remoteModule = { moduleName: 'MockWelcomeModule' }
   const angularRoute = createBffRoute({ technology: Technologies.Angular })
   let harness: RoutesHarness
@@ -67,7 +68,7 @@ describe('RoutesService remote module loading', () => {
   })
 
   it('given a failing remote, when loaded, then the error is reported and rethrown', async () => {
-    const navigate = jest.spyOn(harness.router, 'navigate').mockResolvedValue(true)
+    const navigate = vi.spyOn(harness.router, 'navigate').mockResolvedValue(true)
     window.history.pushState({}, '', '/failing-app')
     loadRemoteMock.mockRejectedValue(new Error('boom'))
     await harness.service.init([angularRoute])

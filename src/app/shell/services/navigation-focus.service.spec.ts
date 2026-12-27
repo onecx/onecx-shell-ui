@@ -9,6 +9,7 @@ import {
   teardownNavigationFocus,
   trackScrollTop
 } from './navigation-focus.harness'
+import type { Mock } from 'vitest'
 
 const NESTED_CONTAINERS = `
   <div class="onecx-body-wrapper" id="outer">
@@ -17,16 +18,16 @@ const NESTED_CONTAINERS = `
   <div class="onecx-body-center" id="unrelated"></div>`
 
 describe('NavigationFocusService focus and scroll', () => {
-  let h: ReturnType<typeof startNavigationFocus<jest.Mock>>
+  let h: ReturnType<typeof startNavigationFocus<Mock>>
 
   beforeEach(() => {
-    jest.useFakeTimers()
-    h = setupNavigationFocus(jest.fn().mockResolvedValue(undefined))
+    vi.useFakeTimers()
+    h = setupNavigationFocus(vi.fn().mockResolvedValue(undefined))
   })
 
   afterEach(() => {
     teardownNavigationFocus(h)
-    jest.useRealTimers()
+    vi.useRealTimers()
   })
 
   const visit = async (url: string, title: string) => {

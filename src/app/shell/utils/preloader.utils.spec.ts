@@ -7,15 +7,15 @@ import {
   angular22Preloader
 } from './preloader.utils'
 
-jest.mock('@module-federation/enhanced/runtime', () => ({
-  registerRemotes: jest.fn(),
-  loadRemote: jest.fn().mockResolvedValue('MockModule')
+vi.mock('@module-federation/enhanced/runtime', () => ({
+  registerRemotes: vi.fn(),
+  loadRemote: vi.fn().mockResolvedValue('MockModule')
 }))
 
 describe('Preloader Utils', () => {
   beforeEach(() => {
-    jest.clearAllMocks()
-    jest.mocked(moduleFederation.loadRemote).mockResolvedValue('MockModule')
+    vi.clearAllMocks()
+    vi.mocked(moduleFederation.loadRemote).mockResolvedValue('MockModule')
   })
 
   describe('preloader definitions', () => {
@@ -39,7 +39,7 @@ describe('Preloader Utils', () => {
   describe('loadPreloaderModule', () => {
     it('should load a remote module using module federation with document base href', async () => {
       const dom = document
-      jest.spyOn(dom, 'getElementsByTagName').mockReturnValue([{ href: 'http://localhost/base/' }] as any)
+      vi.spyOn(dom, 'getElementsByTagName').mockReturnValue([{ href: 'http://localhost/base/' }] as any)
       const mockPreloader = {
         name: 'mock-preloader',
         relativeRemoteEntryUrl: 'mock/remoteEntry.js',
@@ -63,7 +63,7 @@ describe('Preloader Utils', () => {
 
     it('should load a remote module using module federation with location origin', async () => {
       const dom = document
-      jest.spyOn(dom, 'getElementsByTagName').mockReturnValue([undefined as any] as any)
+      vi.spyOn(dom, 'getElementsByTagName').mockReturnValue([undefined as any] as any)
       location.href = 'http://localhost/baseOrigin/admin'
       const mockPreloader = {
         name: 'mock-preloader',
@@ -88,10 +88,10 @@ describe('Preloader Utils', () => {
 
     it('marks a preloader as failed when its remote module rejects', async () => {
       const failure = new Error('preloader unavailable')
-      const warning = jest.spyOn(console, 'warn').mockImplementation()
-      const error = jest.spyOn(console, 'error').mockImplementation()
+      const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
       window.onecxPreloaders = {}
-      jest.mocked(moduleFederation.loadRemote).mockRejectedValue(failure)
+      vi.mocked(moduleFederation.loadRemote).mockRejectedValue(failure)
 
       await loadPreloaderModule({
         name: 'mock-preloader',

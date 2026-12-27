@@ -10,7 +10,7 @@ Commits are validated locally by [Husky](https://typicode.github.io/husky/) hook
 
 - `npm run lint` and `npm run prettier` run on every commit. `prettier` checks the staged files only; `npm run prettier:all` checks the whole repository.
 - `build`, `test:ci` and `sonar` (plus `test:arch` and `test:a11y` if defined) only run when the `CI` or `FORCE_CI_COMMIT_HOOKS` environment variable is set.
-- `test:ci` runs the Jest unit tests with coverage (`nx test`) and the tool tests (`npm run test:tools`); no browser is needed.
+- `test:ci` runs the Vitest unit tests with coverage (`nx test`, see [docs/testing/vitest.md](docs/testing/vitest.md)) and the tool tests (`npm run test:tools`); no browser is needed.
 - `sonar` analyses the staged source files under `src/` and needs `SONAR_TOKEN` (optionally `SONAR_HOST_URL`).
 - `EXTRA_LINT_SCRIPTS` adds more always-run scripts and `EXTRA_QA_SCRIPTS` adds more CI-gated scripts, both as space-separated script names.
 - The commit is aborted if any check fails. Fix the reported issues, for example with `npm run format` or `npx prettier --write <file>`, and commit again.

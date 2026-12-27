@@ -1,9 +1,9 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "types": ["jest", "node"]
+    "types": ["vitest/globals", "node"]
   },
-  "files": ["setup-jest.ts"],
+  "files": ["src/test-setup.ts"],
   "include": ["src/app/**/*.spec.ts", "src/app/a11y/axe-helper.ts", "src/**/*.d.ts"],
   "exclude": ["src/app/shared/generated/**/*"]
 }

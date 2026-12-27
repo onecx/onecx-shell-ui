@@ -6,15 +6,16 @@ import { ImageRepositoryService as ImageRepositoryInterface, ThemeService } from
 
 import { WorkspaceConfigBffService } from 'src/app/shared/generated'
 import { ImageRepositoryService } from './image-repository.service'
+import type { MockInstance } from 'vitest'
 
 type ImageRepository = { images: Record<string, string> }
 
 const imagePath = (type: string) => `/shell-bff/workspaceConfig/themes/dark/images/${type}`
 
 describe('ImageRepositoryService', () => {
-  const getAvailableImageTypes = jest.fn()
+  const getAvailableImageTypes = vi.fn()
   let published: ImageRepository[]
-  let logError: jest.SpyInstance
+  let logError: MockInstance
 
   const init = (theme: { name?: string } = { name: 'dark' }) => {
     const imageRepositoryTopic = new FakeTopic<ImageRepository>()
@@ -33,11 +34,11 @@ describe('ImageRepositoryService', () => {
   beforeEach(() => {
     published = []
     getAvailableImageTypes.mockReset().mockReturnValue(of({ types: ['logo', 'previewIcon'] }))
-    logError = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    logError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
   })
 
   afterEach(() => {
-    jest.restoreAllMocks()
+    vi.restoreAllMocks()
   })
 
   it('given a current theme, when initialized, then the image types of that theme are requested', () => {

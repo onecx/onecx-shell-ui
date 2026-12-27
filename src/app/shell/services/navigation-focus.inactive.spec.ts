@@ -8,20 +8,21 @@ import {
   startNavigationFocus,
   teardownNavigationFocus
 } from './navigation-focus.harness'
+import type { Mock } from 'vitest'
 
 describe('NavigationFocusService without a relevant navigation', () => {
-  let h: ReturnType<typeof startNavigationFocus<jest.Mock>>
+  let h: ReturnType<typeof startNavigationFocus<Mock>>
 
   beforeEach(() => {
-    jest.useFakeTimers()
+    vi.useFakeTimers()
   })
 
   afterEach(() => {
     teardownNavigationFocus(h)
-    jest.useRealTimers()
+    vi.useRealTimers()
   })
 
-  const announcer = () => jest.fn().mockResolvedValue(undefined)
+  const announcer = () => vi.fn().mockResolvedValue(undefined)
 
   const settle = () => {
     flushRender()

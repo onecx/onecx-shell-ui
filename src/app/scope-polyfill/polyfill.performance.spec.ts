@@ -27,7 +27,7 @@ describe('scope polyfill performance mode', () => {
   beforeEach(() => (disconnectObservers = trackObservers()))
   afterEach(() => {
     disconnectObservers()
-    jest.restoreAllMocks()
+    vi.restoreAllMocks()
     Reflect.deleteProperty(globalThis, 'CSSScopeRule')
   })
 
@@ -68,7 +68,7 @@ describe('scope polyfill performance mode', () => {
   })
 
   it('given a supports rule without a scope, when applied, then a warning is logged and it is kept', () => {
-    const warn = jest.spyOn(console, 'warn').mockImplementation()
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const { sheet } = addStyle('@supports (display: grid) {.a {color: red;}}')
 
     applyPerformancePolyfill()

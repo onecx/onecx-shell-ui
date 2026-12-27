@@ -15,7 +15,7 @@ const MINUTE = 60 * 1000
 
 function createExpiryService() {
   const bffResponse: GetParametersResponse = { products: { product1: { appId1: [] } } }
-  const getParametersSpy = jest.fn().mockReturnValue(of(bffResponse))
+  const getParametersSpy = vi.fn().mockReturnValue(of(bffResponse))
 
   TestBed.configureTestingModule({
     providers: [
@@ -45,23 +45,23 @@ async function seedAndRequestAfter(service: ExpiryService, minutes: number): Pro
   })
   await remoteComponentsServiceMock.remoteComponents$.publish({ components: [], slots: [] })
   parametersService.initialize()
-  await jest.advanceTimersByTimeAsync(0)
-  jest.setSystemTime(new Date(startTime + minutes * MINUTE))
+  await vi.advanceTimersByTimeAsync(0)
+  vi.setSystemTime(new Date(startTime + minutes * MINUTE))
   parametersService.initialize()
-  await jest.advanceTimersByTimeAsync(0)
+  await vi.advanceTimersByTimeAsync(0)
 }
 
 describe('ParametersService cache expiry', () => {
   let service: ExpiryService
 
   beforeEach(() => {
-    jest.useFakeTimers()
+    vi.useFakeTimers()
     localStorage.clear()
     service = createExpiryService()
   })
 
   afterEach(() => {
-    jest.useRealTimers()
+    vi.useRealTimers()
     localStorage.clear()
   })
 

@@ -21,7 +21,7 @@ function createShellToastInForeignToast() {
   closeButton.className = 'p-toast-close-button'
   foreignToast.append(closeButton, fixture.nativeElement)
   document.body.append(foreignToast)
-  const onClose = jest.fn()
+  const onClose = vi.fn()
   closeButton.addEventListener('click', onClose)
   return { host: fixture.nativeElement as HTMLElement, foreignToast, onClose }
 }
@@ -63,7 +63,7 @@ describe('OneCXShellToastComponent keyboard handling', () => {
 
   it('given an event target that is not an element, when Escape is pressed, then no error is raised', () => {
     const { fixture } = createShellToast()
-    const handleError = jest.spyOn(TestBed.inject(ErrorHandler), 'handleError')
+    const handleError = vi.spyOn(TestBed.inject(ErrorHandler), 'handleError')
     const text = document.createTextNode('text')
     fixture.nativeElement.append(text)
 
@@ -87,7 +87,7 @@ describe('OneCXShellToastComponent keyboard handling', () => {
 
     it('given a surrounding foreign toast, when the component gets focus, then its timer is not paused', () => {
       const { host, foreignToast } = createShellToastInForeignToast()
-      const onPause = jest.fn()
+      const onPause = vi.fn()
       foreignToast.addEventListener('mouseenter', onPause)
 
       focusIn(host)
@@ -97,7 +97,7 @@ describe('OneCXShellToastComponent keyboard handling', () => {
 
     it('given a surrounding foreign toast, when the component loses focus, then its timer is not restarted', () => {
       const { host, foreignToast } = createShellToastInForeignToast()
-      const onResume = jest.fn()
+      const onResume = vi.fn()
       foreignToast.addEventListener('mouseleave', onResume)
 
       focusOut(host)

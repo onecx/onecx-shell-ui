@@ -29,14 +29,14 @@ export const createBffRoute = (partial: Partial<Route> = {}): Route => ({
 })
 
 const createCollaborators = () => ({
-  portalMessageService: { error: jest.fn() },
-  configurationService: { getProperty: jest.fn().mockResolvedValue('') },
+  portalMessageService: { error: vi.fn() },
+  configurationService: { getProperty: vi.fn().mockResolvedValue('') },
   permissionsCacheService: {
-    getPermissions: jest.fn((appId: string, productName: string, resolve: (a: string, p: string) => unknown) =>
+    getPermissions: vi.fn((appId: string, productName: string, resolve: (a: string, p: string) => unknown) =>
       resolve(appId, productName)
     )
   },
-  permissionBffService: { getPermissions: jest.fn().mockReturnValue(of({ permissions: ['P_READ'] })) }
+  permissionBffService: { getPermissions: vi.fn().mockReturnValue(of({ permissions: ['P_READ'] })) }
 })
 
 /** The routes service in a workspace at '/', with no application loading. */

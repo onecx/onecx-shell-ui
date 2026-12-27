@@ -23,8 +23,8 @@ describe('primeNg overwrites utils', () => {
   beforeEach(() => {
     document.body.innerHTML = ''
     globalThis.onecxTriggerElement = null
-    jest.restoreAllMocks()
-    jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    vi.restoreAllMocks()
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     ensurePrimengDynamicDataIncludesIntermediateStyleData()
   })
 

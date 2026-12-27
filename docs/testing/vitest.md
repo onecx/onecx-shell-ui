@@ -4,12 +4,12 @@ All specs run on [Vitest](https://vitest.dev) with `jsdom`.
 
 ## Commands
 
-| Command                 | Runs                                                |
-| ----------------------- | --------------------------------------------------- |
-| `npm test` (`nx test`)  | all specs with coverage and the Sonar report        |
-| `npx vitest run <path>` | the specs matching `<path>`                         |
-| `npx vitest`            | watch mode                                          |
-| `npm run test:ci`       | `nx test` and the tool tests (`npm run test:tools`) |
+| Command                 | Runs                                                                     |
+| ----------------------- | ------------------------------------------------------------------------ |
+| `npm test` (`nx test`)  | all specs with coverage and the Sonar report                             |
+| `npx vitest run <path>` | the specs matching `<path>`                                              |
+| `npx vitest watch`      | watch mode                                                               |
+| `npm run test:ci`       | the spec type check, `nx test` and the tool tests (`npm run test:tools`) |
 
 When running a subset, add `--coverage.enabled=false` to skip the coverage report.
 

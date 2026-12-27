@@ -25,7 +25,7 @@
       "e2eTestRunner": "none",
       "linter": "eslint",
       "style": "scss",
-      "unitTestRunner": "vitest-analog"
+      "unitTestRunner": "jest"
     }
   },
   "defaultProject": "􏿿onecx-angular-19-loader",

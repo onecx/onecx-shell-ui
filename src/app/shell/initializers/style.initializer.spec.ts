@@ -5,25 +5,25 @@ import { fetchPortalLayoutStyles, loadPortalLayoutStyles } from '../utils/styles
 import { fetchShellStyles, loadShellStyles } from '../utils/styles/shell-styles.utils'
 import { styleInitializer } from './style.initializer'
 
-jest.mock('src/scope-polyfill/polyfill', () => ({
-  applyPrecisionPolyfill: jest.fn(),
-  applyPerformancePolyfill: jest.fn()
+vi.mock('src/scope-polyfill/polyfill', () => ({
+  applyPrecisionPolyfill: vi.fn(),
+  applyPerformancePolyfill: vi.fn()
 }))
-jest.mock('../utils/styles/shell-styles.utils', () => ({
-  fetchShellStyles: jest.fn().mockResolvedValue('shell-css'),
-  loadShellStyles: jest.fn()
+vi.mock('../utils/styles/shell-styles.utils', () => ({
+  fetchShellStyles: vi.fn().mockResolvedValue('shell-css'),
+  loadShellStyles: vi.fn()
 }))
-jest.mock('../utils/styles/legacy-style.utils', () => ({
-  fetchPortalLayoutStyles: jest.fn().mockResolvedValue('layout-css'),
-  loadPortalLayoutStyles: jest.fn()
+vi.mock('../utils/styles/legacy-style.utils', () => ({
+  fetchPortalLayoutStyles: vi.fn().mockResolvedValue('layout-css'),
+  loadPortalLayoutStyles: vi.fn()
 }))
 
-beforeEach(() => jest.clearAllMocks())
+beforeEach(() => vi.clearAllMocks())
 
 const http = {} as any
 
 function initialize(mode: string, isInitialized: Promise<void> = Promise.resolve()) {
-  const configService = { getProperty: jest.fn().mockResolvedValue(mode) }
+  const configService = { getProperty: vi.fn().mockResolvedValue(mode) }
   const appState = { isAuthenticated$: { isInitialized } }
   return styleInitializer(configService as any, http, appState as any)
 }

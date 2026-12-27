@@ -11,12 +11,12 @@ import {
 describe('mfRuntimePlugin initialization', () => {
   beforeEach(async () => {
     await givenAllowedPackageGroups('@onecx')
-    jest.spyOn(console, 'warn').mockImplementation(() => undefined)
-    jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
   })
 
   afterEach(() => {
-    jest.restoreAllMocks()
+    vi.restoreAllMocks()
     resetShareStore()
   })
 

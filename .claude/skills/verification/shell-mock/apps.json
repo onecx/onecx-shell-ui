@@ -1,0 +1,94 @@
+{
+  "ng18": {
+    "framework": "Angular 18",
+    "image": "onecx/onecx-announcement-ui@sha256:15c793250ead28119013a0403e9fff570fe54b97fad679edd3558f73cbe140fb",
+    "productName": "onecx-announcement",
+    "appId": "onecx-announcement-ui",
+    "exposedModule": "./OneCXAnnouncementModule",
+    "remoteName": "onecx-announcement",
+    "elementName": "ocx-announcement-component",
+    "permissions": [
+      "ANNOUNCEMENT#CREATE",
+      "ANNOUNCEMENT#DELETE",
+      "ANNOUNCEMENT#EDIT",
+      "ANNOUNCEMENT#SEARCH",
+      "ANNOUNCEMENT#VIEW"
+    ],
+    "angular": "18",
+    "expectText": "Announcements"
+  },
+  "ng19": {
+    "framework": "Angular 19",
+    "image": "onecx/onecx-help-ui@sha256:37c207c466841ff37b5b254781ca7afd114d690b33eb73e09e54429d6fb746d1",
+    "productName": "onecx-help",
+    "appId": "onecx-help-ui",
+    "exposedModule": "./OneCXHelpModule",
+    "remoteName": "onecx-help",
+    "elementName": "ocx-help-component",
+    "permissions": ["HELP#CREATE", "HELP#DELETE", "HELP#EDIT", "HELP#SEARCH", "HELP#VIEW"],
+    "angular": "19",
+    "expectText": "Help"
+  },
+  "ng20": {
+    "framework": "Angular 20",
+    "image": "onecx/onecx-theme-ui@sha256:130f5a6531997e019a772db91fb8aa92866edbca87cc654146c26ad5ab96285d",
+    "productName": "onecx-theme",
+    "appId": "onecx-theme-ui",
+    "exposedModule": "./OneCXThemeModule",
+    "remoteName": "onecx-theme",
+    "elementName": "ocx-theme-component",
+    "permissions": ["THEME#CREATE", "THEME#DELETE", "THEME#EDIT", "THEME#SEARCH", "THEME#VIEW"],
+    "angular": "20",
+    "expectText": "Theme"
+  },
+  "ng21": {
+    "framework": "Angular 21",
+    "generator": {
+      "version": "9.0.0",
+      "flavor": "ngrx",
+      "name": "verifyngtwentyone"
+    },
+    "productName": "verifyngtwentyone",
+    "appId": "verifyngtwentyone-ui",
+    "exposedModule": "./VerifyngtwentyoneUiModule",
+    "remoteName": "verifyngtwentyoneUi",
+    "elementName": "verifyngtwentyone-ui-component",
+    "shareScope": "angular_21",
+    "permissions": [],
+    "angular": "21",
+    "expectText": "Hello World"
+  },
+  "ng22": {
+    "framework": "Angular 22",
+    "generator": {
+      "version": "9.1.0",
+      "flavor": "ngrx",
+      "name": "verifyngtwentytwo"
+    },
+    "productName": "verifyngtwentytwo",
+    "appId": "verifyngtwentytwo-ui",
+    "exposedModule": "./VerifyngtwentytwoUiModule",
+    "remoteName": "verifyngtwentytwoUi",
+    "elementName": "verifyngtwentytwo-ui-component",
+    "shareScope": "angular_22",
+    "permissions": [],
+    "angular": "22",
+    "expectText": "Hello World"
+  },
+  "react19": {
+    "framework": "React 19",
+    "generator": {
+      "version": "9.1.0",
+      "flavor": "react",
+      "name": "verifyreact"
+    },
+    "productName": "onecx-verifyreact",
+    "appId": "verifyreact-ui",
+    "exposedModule": "./VerifyreactUiModule",
+    "remoteName": "verifyreactUi",
+    "elementName": "verifyreact-ui-component",
+    "shareScope": "react_19",
+    "permissions": [],
+    "expectText": "Welcome to OneCX"
+  }
+}

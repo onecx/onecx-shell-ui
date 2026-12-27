@@ -16,8 +16,8 @@ const SHELL_MARKUP = `
 
 export const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 
-export const flushRender = () => jest.advanceTimersByTime(0)
-export const flushTitle = () => jest.advanceTimersByTime(TITLE_SETTLE_MS)
+export const flushRender = () => vi.advanceTimersByTime(0)
+export const flushTitle = () => vi.advanceTimersByTime(TITLE_SETTLE_MS)
 
 export const interact = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
 

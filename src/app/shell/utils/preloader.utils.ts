@@ -1,3 +1,4 @@
+import { loadRemote, registerRemotes } from '@module-federation/enhanced/runtime'
 import type { RemoteComponent, Route } from 'src/app/shared/generated'
 
 declare global {
@@ -119,8 +120,7 @@ export function loadPreloaderModule(preloader: Preloader): Promise<void> {
 
 async function loadAndWaitForPreloader(preloader: Preloader): Promise<void> {
   try {
-    const moduleFederation = await import('@module-federation/enhanced/runtime')
-    moduleFederation.registerRemotes([
+    registerRemotes([
       {
         type: 'module',
         entry: `${getLocation().deploymentPath}${preloader.relativeRemoteEntryUrl}`,
@@ -128,7 +128,7 @@ async function loadAndWaitForPreloader(preloader: Preloader): Promise<void> {
         shareScope: preloader.shareScope
       }
     ])
-    await moduleFederation.loadRemote(preloader.name + '/' + preloader.exposedModule)
+    await loadRemote(preloader.name + '/' + preloader.exposedModule)
     if (!window['onecxPreloaders'][preloader.windowKey]) {
       throw new Error(`Preloader did not report readiness: ${preloader.windowKey}`)
     }

@@ -6,7 +6,7 @@ import { TranslateModule } from '@ngx-translate/core'
 import { appRoutes, internalShellRoute } from './app.routes'
 import { allPreloaders, angular18Preloader, angular22Preloader } from './shell/utils/preloader.utils'
 
-jest.mock('@module-federation/enhanced/runtime', () => ({ registerRemotes: jest.fn(), loadRemote: jest.fn() }))
+vi.mock('@module-federation/enhanced/runtime', () => ({ registerRemotes: vi.fn(), loadRemote: vi.fn() }))
 
 describe('app routes', () => {
   it('given the shell routes, when their modules are loaded, then every route has one', async () => {
@@ -33,11 +33,11 @@ describe('about page route', () => {
 
   afterEach(() => {
     federation.__FEDERATION__ = originalFederation
-    jest.restoreAllMocks()
+    vi.restoreAllMocks()
   })
 
   function registerAngularOnLoad(failingPreloader?: string) {
-    jest.mocked(loadRemote).mockImplementation(async (id) => {
+    vi.mocked(loadRemote).mockImplementation(async (id) => {
       const preloader = allPreloaders.find(({ name }) => id.startsWith(`${name}/`))
       if (!preloader || preloader.name === failingPreloader) throw new Error(`Unavailable remote: ${id}`)
       const major = /^angular-(\d+)$/.exec(preloader.windowKey)?.[1]
@@ -77,8 +77,8 @@ describe('about page route', () => {
   })
 
   it('given an unavailable preloader, when opened, then the other versions are listed', async () => {
-    jest.spyOn(console, 'warn').mockImplementation()
-    jest.spyOn(console, 'error').mockImplementation()
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
     registerAngularOnLoad(angular18Preloader.name)
 
     const text = await openAboutPage()

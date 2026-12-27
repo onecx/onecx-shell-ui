@@ -2,17 +2,17 @@ import { OverrideType, Theme } from '@onecx/integration-interface'
 
 import { applyThemeVariables } from './theme-variables.utils'
 
-const themeService = { currentTheme$: { publish: jest.fn() } }
+const themeService = { currentTheme$: { publish: vi.fn() } }
 const appendedOverrides = () =>
   Array.from(document.head.querySelectorAll('style[data-css-overrides]'), (style) => style.textContent)
 
-beforeEach(() => jest.spyOn(console, 'log').mockImplementation())
+beforeEach(() => vi.spyOn(console, 'log').mockImplementation(() => undefined))
 
 afterEach(() => {
   document.head.querySelectorAll('style').forEach((style) => style.remove())
   document.documentElement.removeAttribute('style')
-  jest.clearAllMocks()
-  jest.restoreAllMocks()
+  vi.clearAllMocks()
+  vi.restoreAllMocks()
 })
 
 it('given a theme with properties, when applied, then it is published and exposed as CSS variables', async () => {

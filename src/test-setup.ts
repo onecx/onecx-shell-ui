@@ -1,14 +1,26 @@
-const teo = {
+import '@angular/compiler'
+import '@analogjs/vitest-angular/setup-zone'
+import { NgModule, provideZoneChangeDetection } from '@angular/core'
+import { getTestBed } from '@angular/core/testing'
+import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing'
+
+@NgModule({ providers: [provideZoneChangeDetection()] })
+class ZoneTestingModule {}
+
+// The OneCX libraries only recognize other test runners, so tell them that they run in a test.
+vi.mock('@onecx/accelerator', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@onecx/accelerator')>()),
+  isTest: () => true
+}))
+
+getTestBed().initTestEnvironment([BrowserTestingModule, ZoneTestingModule], platformBrowserTesting(), {
   teardown: {
     destroyAfterEach: false,
     rethrowErrors: true
   },
   errorOnUnknownElements: true,
   errorOnUnknownProperties: true
-}
-
-import { setupZoneTestEnv } from 'jest-preset-angular/setup-env/zone'
-setupZoneTestEnv(teo)
+})
 
 Object.defineProperty(globalThis, 'matchMedia', {
   value: (query: string): MediaQueryList => ({

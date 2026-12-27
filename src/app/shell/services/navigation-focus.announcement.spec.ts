@@ -8,19 +8,20 @@ import {
   teardownNavigationFocus
 } from './navigation-focus.harness'
 import { TITLE_MAX_WAIT_MS, TITLE_SETTLE_MS } from './navigation-focus.service'
+import type { Mock } from 'vitest'
 
 describe('NavigationFocusService title announcement', () => {
-  let h: ReturnType<typeof startNavigationFocus<jest.Mock>>
+  let h: ReturnType<typeof startNavigationFocus<Mock>>
 
   beforeEach(() => {
-    jest.useFakeTimers()
-    h = setupNavigationFocus(jest.fn().mockResolvedValue(undefined))
+    vi.useFakeTimers()
+    h = setupNavigationFocus(vi.fn().mockResolvedValue(undefined))
     interact()
   })
 
   afterEach(() => {
     teardownNavigationFocus(h)
-    jest.useRealTimers()
+    vi.useRealTimers()
   })
 
   const visit = (url: string) => {
@@ -35,7 +36,7 @@ describe('NavigationFocusService title announcement', () => {
   const keepChangingTitle = async (duration: number) => {
     for (let elapsed = 0; elapsed < duration; elapsed += TITLE_SETTLE_MS / 2) {
       await setTitle(`Title ${elapsed}`)
-      jest.advanceTimersByTime(TITLE_SETTLE_MS / 2)
+      vi.advanceTimersByTime(TITLE_SETTLE_MS / 2)
     }
   }
 
@@ -70,12 +71,12 @@ describe('NavigationFocusService title announcement', () => {
 
   it('given a title set asynchronously, when it is stable, then only the final title is announced', async () => {
     h.navigateTo('/workspace/app-b')
-    jest.advanceTimersByTime(TITLE_SETTLE_MS - 100)
+    vi.advanceTimersByTime(TITLE_SETTLE_MS - 100)
     await setTitle('Themes - Workspace')
-    jest.advanceTimersByTime(TITLE_SETTLE_MS - 100)
+    vi.advanceTimersByTime(TITLE_SETTLE_MS - 100)
     expect(h.announce).not.toHaveBeenCalled()
 
-    jest.advanceTimersByTime(100)
+    vi.advanceTimersByTime(100)
 
     expect(h.announce).toHaveBeenCalledTimes(1)
     expect(h.announce).toHaveBeenCalledWith('Themes - Workspace', 'polite')
@@ -83,11 +84,11 @@ describe('NavigationFocusService title announcement', () => {
 
   it('given head changes without a title change, when the title settles, then the wait is not extended', async () => {
     h.navigateTo('/workspace/app-b')
-    jest.advanceTimersByTime(TITLE_SETTLE_MS - 100)
+    vi.advanceTimersByTime(TITLE_SETTLE_MS - 100)
     document.head.appendChild(document.createElement('style'))
     await Promise.resolve()
 
-    jest.advanceTimersByTime(100)
+    vi.advanceTimersByTime(100)
 
     expect(h.announce).toHaveBeenCalledTimes(1)
   })

@@ -14,7 +14,7 @@ import { PageNotFoundComponent } from './not-found-page.component'
 describe('PageNotFoundComponent', () => {
   it('publishes an empty current microfrontend and exposes workspace updates', () => {
     const currentWorkspace$ = new Subject<Workspace>()
-    const publish = jest.fn()
+    const publish = vi.fn()
     TestBed.configureTestingModule({
       providers: [
         {
@@ -25,7 +25,7 @@ describe('PageNotFoundComponent', () => {
     })
 
     const component = TestBed.runInInjectionContext(() => new PageNotFoundComponent())
-    const next = jest.fn()
+    const next = vi.fn()
     component.workspace$.subscribe(next)
     const workspace: Workspace = {
       baseUrl: '/home',
@@ -70,7 +70,7 @@ describe('PageNotFoundComponent template', () => {
         provideTranslateTestingService({ en: { NOT_FOUND_PAGE: { ACTION: 'Workspace Home' } } }),
         {
           provide: AppStateService,
-          useValue: { currentMfe$: { publish: jest.fn() }, currentWorkspace$ }
+          useValue: { currentMfe$: { publish: vi.fn() }, currentWorkspace$ }
         }
       ]
     })
@@ -93,7 +93,7 @@ describe('PageNotFoundComponent template', () => {
 
   it('navigates to the workspace home via the router without a reload', async () => {
     const { harness, router } = await setup()
-    const navigateByUrl = jest.spyOn(router, 'navigateByUrl')
+    const navigateByUrl = vi.spyOn(router, 'navigateByUrl')
     const link = (harness.routeNativeElement as HTMLElement).querySelector<HTMLAnchorElement>(
       'a#onecxNotFoundPageAction'
     )

@@ -2,10 +2,10 @@ import { constructCurrentUrl, syncHistoryWithLocationTopic } from './history-loc
 
 const originalPushState = history.pushState
 const originalReplaceState = history.replaceState
-const publish = jest.fn()
+const publish = vi.fn()
 
 beforeEach(() => {
-  jest.spyOn(console, 'warn').mockImplementation()
+  vi.spyOn(console, 'warn').mockImplementation(() => undefined)
   originalReplaceState.call(history, null, '', '/start')
   syncHistoryWithLocationTopic({ publish } as any)
 })
@@ -14,8 +14,8 @@ afterEach(() => {
   history.pushState = originalPushState
   history.replaceState = originalReplaceState
   originalReplaceState.call(history, null, '', '/')
-  jest.resetAllMocks()
-  jest.restoreAllMocks()
+  vi.resetAllMocks()
+  vi.restoreAllMocks()
 })
 
 it('given a path with query and hash, when the current url is constructed, then it is relative to the deployment', () => {

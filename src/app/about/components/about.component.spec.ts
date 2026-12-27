@@ -46,7 +46,7 @@ describe('AboutComponent', () => {
 
   afterEach(() => {
     Reflect.set(globalThis, '__FEDERATION__', originalFederation)
-    jest.restoreAllMocks()
+    vi.restoreAllMocks()
   })
 
   it('given loader packages in several share scopes, when initialized, then lists each version with its details', () => {
@@ -147,7 +147,7 @@ describe('AboutComponent', () => {
   })
 
   it('given no module federation runtime, when initialized, then lists no versions', () => {
-    jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
 
     fixture.detectChanges()
 
@@ -155,7 +155,7 @@ describe('AboutComponent', () => {
   })
 
   it('given no shell federation instance, when initialized, then warns and lists no versions', () => {
-    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     provideFederationInstances([])
 
     fixture.detectChanges()

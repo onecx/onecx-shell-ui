@@ -9,18 +9,18 @@ import { PermissionProxyService } from '../services/permission-proxy.service'
 import { dynamicContentInitializer } from '../utils/styles/dynamic-content-initializer.utils'
 import { provideDataInitializers } from './data-initializers.providers'
 
-jest.mock('../initializers/user-profile.initializer', () => ({ userProfileInitializer: jest.fn() }))
-jest.mock('../utils/styles/dynamic-content-initializer.utils', () => ({ dynamicContentInitializer: jest.fn() }))
+vi.mock('../initializers/user-profile.initializer', () => ({ userProfileInitializer: vi.fn() }))
+vi.mock('../utils/styles/dynamic-content-initializer.utils', () => ({ dynamicContentInitializer: vi.fn() }))
 
-const permissionProxy = { init: jest.fn() }
-const configuration = { init: jest.fn() }
+const permissionProxy = { init: vi.fn() }
+const configuration = { init: vi.fn() }
 const router = { events: {} }
 const userProfileBffService = {}
 const userService = {}
 const appState = {}
 
 beforeEach(async () => {
-  jest.clearAllMocks()
+  vi.clearAllMocks()
   TestBed.configureTestingModule({
     providers: [
       provideDataInitializers(),

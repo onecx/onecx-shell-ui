@@ -5,23 +5,25 @@ import { urlChangeListenerInitializer } from './url-change-listener.initializer'
 
 const events$ = new Subject<{ type: string }>()
 
-jest.mock('@onecx/integration-interface', () => ({ EventsTopic: jest.fn() }))
+vi.mock('@onecx/integration-interface', () => ({ EventsTopic: vi.fn() }))
 
 beforeEach(() => {
-  jest.mocked(EventsTopic).mockImplementation(() => ({ pipe: events$.pipe.bind(events$) }) as any)
+  vi.mocked(EventsTopic).mockImplementation(function () {
+    return { pipe: events$.pipe.bind(events$) } as any
+  })
   history.replaceState(null, '', '/first')
 })
 
 afterEach(() => {
   history.replaceState(null, '', '/')
-  jest.restoreAllMocks()
+  vi.restoreAllMocks()
 })
 
 async function startListening() {
-  const router = { navigateByUrl: jest.fn() }
+  const router = { navigateByUrl: vi.fn() }
   const currentLocation$ = new Subject<void>()
   const appState = { isAuthenticated$: { isInitialized: Promise.resolve() }, currentLocation$ }
-  const topic = { publish: jest.fn() }
+  const topic = { publish: vi.fn() }
   await urlChangeListenerInitializer(router as any, appState as any, topic as any)()
   const changeLocation = (path: string) => {
     history.replaceState(null, '', path)
@@ -63,8 +65,8 @@ it('given an unchanged location, when reported again, then the router does not n
 })
 
 it('given a previous history entry, when a revert is requested, then the browser goes back', async () => {
-  jest.spyOn(history, 'length', 'get').mockReturnValue(2)
-  const back = jest.spyOn(history, 'back').mockImplementation()
+  vi.spyOn(history, 'length', 'get').mockReturnValue(2)
+  const back = vi.spyOn(history, 'back').mockImplementation(() => undefined)
   await startListening()
 
   events$.next({ type: 'revertNavigation' })
@@ -73,9 +75,9 @@ it('given a previous history entry, when a revert is requested, then the browser
 })
 
 it('given no previous history entry, when a revert is requested, then it is only logged', async () => {
-  jest.spyOn(history, 'length', 'get').mockReturnValue(1)
-  const back = jest.spyOn(history, 'back').mockImplementation()
-  const log = jest.spyOn(console, 'log').mockImplementation()
+  vi.spyOn(history, 'length', 'get').mockReturnValue(1)
+  const back = vi.spyOn(history, 'back').mockImplementation(() => undefined)
+  const log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
   await startListening()
 
   events$.next({ type: 'revertNavigation' })
@@ -85,8 +87,8 @@ it('given no previous history entry, when a revert is requested, then it is only
 })
 
 it('given another event, when received, then the browser does not go back', async () => {
-  jest.spyOn(history, 'length', 'get').mockReturnValue(2)
-  const back = jest.spyOn(history, 'back').mockImplementation()
+  vi.spyOn(history, 'length', 'get').mockReturnValue(2)
+  const back = vi.spyOn(history, 'back').mockImplementation(() => undefined)
   await startListening()
 
   events$.next({ type: 'somethingElse' })

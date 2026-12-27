@@ -5,29 +5,29 @@ import { userProfileInitializer } from './user-profile.initializer'
 const response = { userProfile: { userId: 'jane', organization: 'onecx' } }
 
 function setup(profile$: Observable<unknown>) {
-  const userProfileBffService = { getUserProfile: jest.fn(() => profile$) }
-  const userService = { profile$: { publish: jest.fn() } }
+  const userProfileBffService = { getUserProfile: vi.fn(() => profile$) }
+  const userService = { profile$: { publish: vi.fn() } }
   const appStateService = { isAuthenticated$: { isInitialized: Promise.resolve() } }
-  const router = { navigate: jest.fn() }
+  const router = { navigate: vi.fn() }
   const dependencies = { userProfileBffService, userService, appStateService, router } as any
   return { dependencies, userService, router }
 }
 
 async function initialize(dependencies: Parameters<typeof userProfileInitializer>[0]) {
   const initialization = userProfileInitializer(dependencies)
-  await jest.advanceTimersByTimeAsync(5000)
+  await vi.advanceTimersByTimeAsync(5000)
   await initialization
 }
 
 beforeEach(() => {
-  jest.useFakeTimers()
-  jest.spyOn(console, 'log').mockImplementation()
-  jest.spyOn(console, 'error').mockImplementation()
+  vi.useFakeTimers()
+  vi.spyOn(console, 'log').mockImplementation(() => undefined)
+  vi.spyOn(console, 'error').mockImplementation(() => undefined)
 })
 
 afterEach(() => {
-  jest.useRealTimers()
-  jest.restoreAllMocks()
+  vi.useRealTimers()
+  vi.restoreAllMocks()
 })
 
 it('given an available user profile, when initialized, then it is published', async () => {

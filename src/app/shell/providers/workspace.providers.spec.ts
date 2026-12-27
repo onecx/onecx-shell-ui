@@ -8,18 +8,18 @@ import { urlChangeListenerInitializer } from '../initializers/url-change-listene
 import { workspaceConfigInitializer } from '../utils/workspace-config-initializer'
 import { provideWorkspace } from './workspace.providers'
 
-jest.mock('../initializers/theme-variables.utils', () => ({ applyThemeVariables: jest.fn() }))
-jest.mock('../initializers/url-change-listener.initializer', () => ({ urlChangeListenerInitializer: jest.fn() }))
-jest.mock('../utils/workspace-config-initializer', () => ({ workspaceConfigInitializer: jest.fn() }))
+vi.mock('../initializers/theme-variables.utils', () => ({ applyThemeVariables: vi.fn() }))
+vi.mock('../initializers/url-change-listener.initializer', () => ({ urlChangeListenerInitializer: vi.fn() }))
+vi.mock('../utils/workspace-config-initializer', () => ({ workspaceConfigInitializer: vi.fn() }))
 
 const router = {}
 const appState = {}
 const themeService = {}
 const topic = {} as any
-const onRoutesReady = jest.fn()
+const onRoutesReady = vi.fn()
 
 beforeEach(async () => {
-  jest.mocked(urlChangeListenerInitializer).mockReturnValue(onRoutesReady)
+  vi.mocked(urlChangeListenerInitializer).mockReturnValue(onRoutesReady)
   TestBed.configureTestingModule({
     providers: [
       provideWorkspace(topic),
@@ -37,7 +37,7 @@ it('given the shell, when started, then the workspace is loaded with the url cha
 })
 
 it('given a workspace theme, when applied, then the theme variables are set through the theme service', async () => {
-  const [, applyTheme] = jest.mocked(workspaceConfigInitializer).mock.calls[0]
+  const [, applyTheme] = vi.mocked(workspaceConfigInitializer).mock.calls[0]
 
   await applyTheme({ name: 'dark' })
 

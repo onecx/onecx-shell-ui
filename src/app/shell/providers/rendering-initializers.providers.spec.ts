@@ -10,18 +10,18 @@ import { ImageRepositoryService } from '../services/image-repository.service'
 import { styleChangesListenerInitializer } from '../utils/styles/style-changes-listener.utils'
 import { provideRenderingInitializers } from './rendering-initializers.providers'
 
-jest.mock('../initializers/mf-container.initializer', () => ({ shareMfContainer: jest.fn() }))
-jest.mock('../initializers/style.initializer', () => ({ styleInitializer: jest.fn() }))
-jest.mock('../utils/styles/style-changes-listener.utils', () => ({ styleChangesListenerInitializer: jest.fn() }))
+vi.mock('../initializers/mf-container.initializer', () => ({ shareMfContainer: vi.fn() }))
+vi.mock('../initializers/style.initializer', () => ({ styleInitializer: vi.fn() }))
+vi.mock('../utils/styles/style-changes-listener.utils', () => ({ styleChangesListenerInitializer: vi.fn() }))
 
-const slots = { init: jest.fn() }
-const images = { init: jest.fn() }
+const slots = { init: vi.fn() }
+const images = { init: vi.fn() }
 const configuration = {}
 const appState = {}
 const http = {}
 
 beforeEach(async () => {
-  jest.clearAllMocks()
+  vi.clearAllMocks()
   TestBed.configureTestingModule({
     providers: [
       provideRenderingInitializers(),

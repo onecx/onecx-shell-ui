@@ -23,7 +23,7 @@ describe('OneCXShellToastComponent', () => {
 
   it('given the component, when a portal message is published, then it is added to the message service', () => {
     const { messageService, portalMessages } = createShellToast()
-    const add = jest.spyOn(messageService, 'add')
+    const add = vi.spyOn(messageService, 'add')
 
     portalMessages.success({ summaryKey: 'TEST_SUCCESS_MESSAGE_KEY' })
 
@@ -38,7 +38,7 @@ describe('OneCXShellToastComponent', () => {
 
     beforeEach(() => {
       originalMatchMedia = globalThis.matchMedia
-      globalThis.matchMedia = jest.fn((query: string) => ({
+      globalThis.matchMedia = vi.fn((query: string) => ({
         ...originalMatchMedia(query),
         matches: query.includes('prefers-reduced-motion: reduce')
       }))

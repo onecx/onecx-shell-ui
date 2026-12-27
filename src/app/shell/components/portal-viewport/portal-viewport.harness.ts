@@ -13,9 +13,9 @@ import { PortalViewportComponent } from './portal-viewport.component'
 
 // Slot groups observe their rendered size; jsdom has no ResizeObserver
 class ResizeObserverStub {
-  observe = jest.fn()
-  unobserve = jest.fn()
-  disconnect = jest.fn()
+  observe = vi.fn()
+  unobserve = vi.fn()
+  disconnect = vi.fn()
 }
 
 Object.assign(globalThis, { ResizeObserver: ResizeObserverStub })
@@ -51,13 +51,13 @@ const createCollaborators = (setup: ViewportSetup) => {
     currentTheme$,
     globalError$: new Subject<string | undefined>(),
     profile$: new BehaviorSubject<UserProfile | null>(setup.profile ?? null),
-    get: jest.fn(() => setup.httpFavicon)
+    get: vi.fn(() => setup.httpFavicon)
   }
 }
 
 const configureViewport = (setup: ViewportSetup, collaborators: ReturnType<typeof createCollaborators>) => {
   const { currentTheme$, globalError$, profile$, get } = collaborators
-  const { workspaceConfig = { getThemeFaviconByName: jest.fn(() => of()) }, routesService = {} } = setup
+  const { workspaceConfig = { getThemeFaviconByName: vi.fn(() => of()) }, routesService = {} } = setup
   TestBed.configureTestingModule({
     imports: [PortalViewportComponent, TranslateModule.forRoot()],
     providers: [

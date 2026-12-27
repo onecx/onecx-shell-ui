@@ -17,8 +17,8 @@ describe('WelcomeMessageComponent', () => {
     })
 
     const component = TestBed.runInInjectionContext(() => new WelcomeMessageComponent())
-    const userNext = jest.fn()
-    const workspaceNext = jest.fn()
+    const userNext = vi.fn()
+    const workspaceNext = vi.fn()
     component.user$.subscribe(userNext)
     component.workspace$.subscribe(workspaceNext)
     profile$.next({ userName: 'user' })

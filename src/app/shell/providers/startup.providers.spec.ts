@@ -9,15 +9,15 @@ import { provideDataInitializers } from './data-initializers.providers'
 import { provideRenderingInitializers } from './rendering-initializers.providers'
 import { provideShellStartup } from './startup.providers'
 
-jest.mock('./data-initializers.providers', () => ({ provideDataInitializers: jest.fn(() => []) }))
-jest.mock('./rendering-initializers.providers', () => ({ provideRenderingInitializers: jest.fn(() => []) }))
+vi.mock('./data-initializers.providers', () => ({ provideDataInitializers: vi.fn(() => []) }))
+vi.mock('./rendering-initializers.providers', () => ({ provideRenderingInitializers: vi.fn(() => []) }))
 
-const icons = { init: jest.fn() }
-const navigationFocus = { init: jest.fn() }
+const icons = { init: vi.fn() }
+const navigationFocus = { init: vi.fn() }
 const slots = {}
 
 beforeEach(async () => {
-  jest.clearAllMocks()
+  vi.clearAllMocks()
   TestBed.configureTestingModule({
     providers: [
       provideShellStartup(),

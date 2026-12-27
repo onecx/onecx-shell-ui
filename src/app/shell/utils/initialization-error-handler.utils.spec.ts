@@ -3,7 +3,7 @@ import { Router } from '@angular/router'
 
 import { initializationErrorHandler } from './initialization-error-handler.utils'
 
-const navigate = jest.fn()
+const navigate = vi.fn()
 const router = { navigate } as unknown as Router
 
 function redirectedParams() {
@@ -12,10 +12,10 @@ function redirectedParams() {
 
 beforeEach(() => {
   navigate.mockReset()
-  jest.spyOn(console, 'error').mockImplementation()
+  vi.spyOn(console, 'error').mockImplementation(() => undefined)
 })
 
-afterEach(() => jest.restoreAllMocks())
+afterEach(() => vi.restoreAllMocks())
 
 it('given an error event, when handled, then it is logged and its message is shown on the error page', () => {
   const errorEvent = new ErrorEvent('Network error', { error: { message: 'A network error has occurred' } })

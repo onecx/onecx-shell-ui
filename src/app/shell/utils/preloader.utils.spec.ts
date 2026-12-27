@@ -12,9 +12,9 @@ import {
   selectRequiredPreloaders
 } from './preloader.utils'
 
-jest.mock('@module-federation/enhanced/runtime', () => ({
-  registerRemotes: jest.fn(),
-  loadRemote: jest.fn().mockResolvedValue('MockModule')
+vi.mock('@module-federation/enhanced/runtime', () => ({
+  registerRemotes: vi.fn(),
+  loadRemote: vi.fn().mockResolvedValue('MockModule')
 }))
 
 const mockPreloader = {
@@ -26,9 +26,9 @@ const mockPreloader = {
 }
 
 beforeEach(() => {
-  jest.clearAllMocks()
+  vi.clearAllMocks()
   window.onecxPreloaders = {}
-  jest.mocked(moduleFederation.loadRemote).mockImplementation(async () => {
+  vi.mocked(moduleFederation.loadRemote).mockImplementation(async () => {
     window.onecxPreloaders['mock-key'] = true
     return 'MockModule'
   })
@@ -113,7 +113,7 @@ describe('loading ready or in-flight preloaders', () => {
     const remoteLoad = new Promise<string>((resolve) => {
       resolveRemote = resolve
     })
-    jest.mocked(moduleFederation.loadRemote).mockReturnValue(remoteLoad)
+    vi.mocked(moduleFederation.loadRemote).mockReturnValue(remoteLoad)
 
     const firstLoad = loadPreloaderModule(mockPreloader)
     window.onecxPreloaders['mock-key'] = true
@@ -161,9 +161,9 @@ it.each([
 describe('preloader failures', () => {
   it('given a failing remote, when loaded, then it rejects and is not marked ready', async () => {
     const failure = new Error('preloader unavailable')
-    const warning = jest.spyOn(console, 'warn').mockImplementation()
-    const error = jest.spyOn(console, 'error').mockImplementation()
-    jest.mocked(moduleFederation.loadRemote).mockRejectedValue(failure)
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    vi.mocked(moduleFederation.loadRemote).mockRejectedValue(failure)
 
     await expect(loadPreloaderModule(mockPreloader)).rejects.toBe(failure)
     expect(window.onecxPreloaders['mock-key']).toBeUndefined()
@@ -174,8 +174,8 @@ describe('preloader failures', () => {
   })
 
   it('given a remote without readiness signal, when loaded, then it rejects', async () => {
-    const error = jest.spyOn(console, 'error').mockImplementation()
-    jest.mocked(moduleFederation.loadRemote).mockResolvedValue('MockModule')
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    vi.mocked(moduleFederation.loadRemote).mockResolvedValue('MockModule')
 
     await expect(loadPreloaderModule({ ...mockPreloader, windowKey: 'not-ready-key' })).rejects.toThrow(
       'Preloader did not report readiness: not-ready-key'

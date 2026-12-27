@@ -8,8 +8,9 @@ description: Use before every commit and before opening or updating a pull reque
 Run commands from the repository root. **Do this, in order:**
 
 1. Find your rows in section 1. Before anything else, list their command numbers (section 2), one todo each.
-2. Run every command on your list, on the final version, **then** commit and report. A one-line fix gets the same
-   commands as a large one. Only commands 5–7 may be left to the commit hook (section 2). Taking an hour is normal: this runs in unattended pipelines, and nobody else runs
+2. If 5, 6 or 7 is on your list: run the check in section 2, step A. It prints `RUN 5 6 7` or `SKIP 5 6 7`.
+3. Run every command on your list (not 5, 6, 7 after `SKIP 5 6 7`), on the final version, **then** commit and report. A one-line fix gets the same
+   commands as a large one. Taking an hour is normal: this runs in unattended pipelines, and nobody else runs
    these for you. None of these is a reason to skip one: "small change", "slow", "CI runs it", "a person should
    look", "I checked that one file with `eslint`, `prettier` or `tsc`".
 
@@ -44,9 +45,20 @@ Stage **every** changed file first, modified ones too (`git add <files>`): the g
 **staged content only**. `npm run prettier` and `npm run sonar` pass when nothing is staged, also when your change is already committed. "In the PR check? **no**" means nothing
 stops that error later, so it is yours to find; it does not make the command optional.
 
-Commands 5, 6 and 7 are also run by the commit hook. Always check first:
-`echo "CI=$CI FORCE_CI_COMMIT_HOOKS=$FORCE_CI_COMMIT_HOOKS"`. If either is true (set, and not `false`; `1` counts), skip them: the hook runs them on
-commit (run command 8 after it, it needs that build). Never set, change or unset these variables.
+### Step A: run or skip 5, 6 and 7
+
+Run exactly this command. Do not guess the answer.
+
+```sh
+r="RUN 5 6 7"; for v in "$CI" "$FORCE_CI_COMMIT_HOOKS"; do case "$v" in ""|false) ;; *) r="SKIP 5 6 7" ;; esac; done; echo "$r"
+```
+
+- It prints `RUN 5 6 7`: run commands 5, 6 and 7.
+- It prints `SKIP 5 6 7`: do **not** run commands 5, 6 and 7. `git commit` runs them for you. If 8 is on your list,
+  run 8 **after** `git commit`.
+- Never set, change or unset `CI` or `FORCE_CI_COMMIT_HOOKS`.
+
+### Step B: the commands
 
 | #   | Command                                                                          | Success                                                            | In the PR check? |
 | --- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ---------------- |

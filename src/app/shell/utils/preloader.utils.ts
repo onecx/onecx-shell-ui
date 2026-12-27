@@ -100,5 +100,3 @@ export function getLocation() {
 
   return location
 }
-
-// temporary: exercises the mutation workflow

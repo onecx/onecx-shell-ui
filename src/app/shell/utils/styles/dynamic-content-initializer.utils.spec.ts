@@ -8,9 +8,10 @@ import { Subject } from 'rxjs'
 import { updateStyleSheets } from 'src/scope-polyfill/polyfill'
 import { dynamicContentInitializer } from './dynamic-content-initializer.utils'
 import { MARKED_FOR_WRAPPING } from './shared-styles-host-overwrites.utils'
+import type { MockInstance } from 'vitest'
 
-jest.mock('src/scope-polyfill/polyfill', () => ({
-  updateStyleSheets: jest.fn(),
+vi.mock('src/scope-polyfill/polyfill', () => ({
+  updateStyleSheets: vi.fn(),
   createNodeList: (nodes: Node[]) => nodes
 }))
 
@@ -34,7 +35,7 @@ const factories = [
 ]
 
 let routerEvents: Subject<RouterEvent>
-let addedListeners: jest.SpyInstance
+let addedListeners: MockInstance
 
 function addStyledApp(styleId: string): HTMLElement {
   const app = document.createElement('ocx-app')
@@ -54,9 +55,9 @@ function setUp(): void {
   document.body.innerHTML = ''
   globalThis.onecxTriggerElement = null
   routerEvents = new Subject<RouterEvent>()
-  addedListeners = jest.spyOn(document, 'addEventListener')
-  jest.spyOn(console, 'warn').mockImplementation(() => undefined)
-  jest.mocked(updateStyleSheets).mockClear()
+  addedListeners = vi.spyOn(document, 'addEventListener')
+  vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+  vi.mocked(updateStyleSheets).mockClear()
 }
 
 function cleanUp(): void {
@@ -64,7 +65,7 @@ function cleanUp(): void {
   factories.forEach((factory) => Reflect.deleteProperty(document, factory))
   Reflect.deleteProperty(document.body, 'appendChild')
   Reflect.deleteProperty(document.body, 'removeChild')
-  jest.restoreAllMocks()
+  vi.restoreAllMocks()
 }
 
 describe('dynamicContentInitializer element factories', () => {

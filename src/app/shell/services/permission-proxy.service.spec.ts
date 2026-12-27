@@ -6,8 +6,9 @@ import { PermissionsRpcTopic } from '@onecx/integration-interface'
 import { PermissionBffService } from 'src/app/shared/generated'
 import { PermissionProxyService } from './permission-proxy.service'
 import { PermissionsCacheService } from './permissions-cache.service'
+import type { Mock } from 'vitest'
 
-jest.mock('@onecx/integration-interface', () => ({ PermissionsRpcTopic: jest.fn() }))
+vi.mock('@onecx/integration-interface', () => ({ PermissionsRpcTopic: vi.fn() }))
 
 type PermissionsMessage = { appId: string; productName: string; permissions?: string[] }
 
@@ -17,16 +18,16 @@ function createTopic() {
   const topic = new Subject<PermissionsMessage>()
   let answered: (message: PermissionsMessage) => void = () => undefined
   const answer = new Promise<PermissionsMessage>((resolve) => (answered = resolve))
-  const publish = jest.fn((message: PermissionsMessage) => {
+  const publish = vi.fn((message: PermissionsMessage) => {
     topic.next(message)
     answered(message)
   })
   return Object.assign(topic, { publish, answer })
 }
 
-function setup(getPermissions: jest.Mock) {
+function setup(getPermissions: Mock) {
   const topic = createTopic()
-  const topicConstructor = PermissionsRpcTopic as jest.Mock
+  const topicConstructor = PermissionsRpcTopic as Mock
   topicConstructor.mockImplementation(function () {
     return topic
   })
@@ -42,10 +43,10 @@ function setup(getPermissions: jest.Mock) {
 }
 
 describe('PermissionProxyService', () => {
-  afterEach(() => jest.restoreAllMocks())
+  afterEach(() => vi.restoreAllMocks())
 
   it('given loadable permissions, when permissions are requested, then they are published as the answer', async () => {
-    const getPermissions = jest.fn(() => of({ permissions: ['read'] }))
+    const getPermissions = vi.fn(() => of({ permissions: ['read'] }))
     const topic = setup(getPermissions)
 
     topic.next(request)
@@ -60,8 +61,8 @@ describe('PermissionProxyService', () => {
       attempts++
       subscriber.error(new Error('network error'))
     })
-    const error = jest.spyOn(console, 'error').mockImplementation(() => undefined)
-    const topic = setup(jest.fn(() => failing))
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const topic = setup(vi.fn(() => failing))
 
     topic.next(request)
 

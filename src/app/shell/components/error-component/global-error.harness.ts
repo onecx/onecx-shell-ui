@@ -24,7 +24,7 @@ export function configureRenderTestBed(queryParams = DEFAULT_QUERY_PARAMS) {
   TestBed.configureTestingModule({
     imports: [GlobalErrorComponent, TranslateModule.forRoot()],
     providers: [
-      { provide: Router, useValue: { navigateByUrl: jest.fn() } },
+      { provide: Router, useValue: { navigateByUrl: vi.fn() } },
       {
         provide: ActivatedRoute,
         useValue: { snapshot: { queryParamMap: { get: (key: string) => queryParams[key] ?? null } } }

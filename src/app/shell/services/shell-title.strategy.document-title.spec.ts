@@ -9,6 +9,7 @@ import { DocumentTitle, DocumentTitleTopic, Workspace } from '@onecx/integration
 import { of } from 'rxjs'
 import { MFE_ROUTE_DATA_KEY } from 'src/app/app.routes'
 import { ShellTitleStrategy } from './shell-title.strategy'
+import type { Mock } from 'vitest'
 
 const MFE_PATH = '/admin/theme/search'
 const OTHER_MFE_PATH = '/admin/theme/detail'
@@ -31,7 +32,7 @@ const routes: Routes = [
 ]
 
 let documentTitleTopic: FakeTopic<DocumentTitle>
-let setTitle: jest.Mock
+let setTitle: Mock
 
 const publish = (documentTitle: DocumentTitle) => documentTitleTopic.publish(documentTitle)
 
@@ -42,11 +43,11 @@ function navigate(url: string): Promise<boolean> {
 }
 
 async function setup(): Promise<void> {
-  setTitle = jest.fn()
+  setTitle = vi.fn()
   documentTitleTopic = new FakeTopic<DocumentTitle>()
-  jest
-    .spyOn(DocumentTitleTopic.prototype, 'subscribe')
-    .mockImplementation((next) => documentTitleTopic.asObservable().subscribe((documentTitle) => next?.(documentTitle)))
+  vi.spyOn(DocumentTitleTopic.prototype, 'subscribe').mockImplementation((next) =>
+    documentTitleTopic.asObservable().subscribe((documentTitle) => next?.(documentTitle))
+  )
   TestBed.configureTestingModule({
     providers: [
       provideRouter(routes),
@@ -64,7 +65,7 @@ async function setup(): Promise<void> {
 
 function tearDown(): void {
   TestBed.inject(ShellTitleStrategy).ngOnDestroy()
-  jest.restoreAllMocks()
+  vi.restoreAllMocks()
 }
 
 describe('ShellTitleStrategy on microfrontend routes', () => {
@@ -169,7 +170,7 @@ describe('ShellTitleStrategy outside microfrontend routes', () => {
   })
 
   it('given the strategy, when it is destroyed, then the document title topic is destroyed', () => {
-    const destroy = jest.spyOn(DocumentTitleTopic.prototype, 'destroy')
+    const destroy = vi.spyOn(DocumentTitleTopic.prototype, 'destroy')
 
     TestBed.inject(ShellTitleStrategy).ngOnDestroy()
 

@@ -23,7 +23,7 @@ function addStyledElement(tagName: string, styleId: string) {
 function resetDocument() {
   document.body.innerHTML = ''
   globalThis.onecxTriggerElement = null
-  jest.restoreAllMocks()
+  vi.restoreAllMocks()
 }
 
 describe('createOnecxElement', () => {
@@ -33,7 +33,7 @@ describe('createOnecxElement', () => {
   })
 
   it('given no style data source, when an element is created, then it is marked as created by OneCX', () => {
-    jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
 
     const element = dynamicDocument.createOnecxElement({ this: {} }, 'span')
 
@@ -77,7 +77,7 @@ describe('createOnecxDynamicContainer', () => {
   })
 
   it('given no app element, when a container is created, then it has no style data and a warning is logged', () => {
-    const warning = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
 
     const container = dynamicDocument.createOnecxDynamicContainer('section', 'missing-app')
 

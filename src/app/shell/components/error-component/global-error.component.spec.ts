@@ -8,7 +8,7 @@ import { configureRenderTestBed, mountRendered, render, unmountRendered } from '
 
 afterEach(() => {
   unmountRendered()
-  jest.restoreAllMocks()
+  vi.restoreAllMocks()
 })
 
 function renderWithQueryParams(queryParams: Record<string, string>) {
@@ -23,15 +23,13 @@ function textOf(fixture: ComponentFixture<GlobalErrorComponent>, selector: strin
 }
 
 function silenceConsoleErrors() {
-  return jest.spyOn(console, 'error').mockImplementation(() => undefined)
+  return vi.spyOn(console, 'error').mockImplementation(() => undefined)
 }
 
 function mockFailingTranslationLookup() {
-  jest
-    .spyOn(TestBed.inject(TranslateService), 'getParsedResult')
-    .mockImplementation((key: string | string[]): Observable<string> =>
-      throwError(() => new Error('i18n asset failed to load: ' + key))
-    )
+  vi.spyOn(TestBed.inject(TranslateService), 'getParsedResult').mockImplementation(
+    (key: string | string[]): Observable<string> => throwError(() => new Error('i18n asset failed to load: ' + key))
+  )
 }
 
 function renderWithFailingTranslations() {

@@ -1,4 +1,5 @@
 import { ensureAngularComponentStylesContainStyleId, MARKED_FOR_WRAPPING } from './shared-styles-host-overwrites.utils'
+import type { MockInstance } from 'vitest'
 
 type DynamicDocument = Document & {
   createElementFromSharedStylesHost: (context: { this: object | undefined }, tagName: string) => HTMLElement
@@ -12,16 +13,16 @@ function createStyle(sharedStylesHost: object | undefined): HTMLElement {
 }
 
 describe('createElementFromSharedStylesHost', () => {
-  let warning: jest.SpyInstance
+  let warning: MockInstance
 
   beforeEach(() => {
     document.body.innerHTML = ''
-    warning = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
   })
 
   afterEach(() => {
     Reflect.deleteProperty(document, 'createElementFromSharedStylesHost')
-    jest.restoreAllMocks()
+    vi.restoreAllMocks()
   })
 
   it.each([undefined, {}])(

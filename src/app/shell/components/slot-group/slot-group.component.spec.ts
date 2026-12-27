@@ -22,7 +22,7 @@ describe('SlotGroupComponent', () => {
 
   afterEach(() => {
     TestBed.resetTestingModule()
-    jest.restoreAllMocks()
+    vi.restoreAllMocks()
   })
 
   it('given a name, when rendered, then the host exposes that name', async () => {

@@ -4,8 +4,8 @@ import { dataOnecxDynamicContainerKey, dataStyleIdKey } from '@onecx/angular-uti
 import { updateStyleSheets } from 'src/scope-polyfill/polyfill'
 import { ensureBodyChangesIncludeStyleData } from './body-overwrites.utils'
 
-jest.mock('src/scope-polyfill/polyfill', () => ({
-  updateStyleSheets: jest.fn(),
+vi.mock('src/scope-polyfill/polyfill', () => ({
+  updateStyleSheets: vi.fn(),
   createNodeList: (nodes: Node[]) => nodes
 }))
 
@@ -25,8 +25,8 @@ function setNativeScopeSupport(supported: boolean) {
 function resetBodyOverwrites() {
   document.body.innerHTML = ''
   globalThis.onecxTriggerElement = null
-  jest.restoreAllMocks()
-  jest.mocked(updateStyleSheets).mockClear()
+  vi.restoreAllMocks()
+  vi.mocked(updateStyleSheets).mockClear()
 }
 
 function cleanupBodyOverwrites() {
@@ -36,7 +36,7 @@ function cleanupBodyOverwrites() {
 }
 
 function silenceWarnings() {
-  return jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+  return vi.spyOn(console, 'warn').mockImplementation(() => undefined)
 }
 
 function appendOverlay() {
@@ -70,7 +70,7 @@ describe('body style wrapper lifecycle', () => {
     const child = document.createElement('main')
     document.body.appendChild(child)
     const wrapper = child.parentElement as HTMLElement
-    const disconnect = jest.spyOn(MutationObserver.prototype, 'disconnect')
+    const disconnect = vi.spyOn(MutationObserver.prototype, 'disconnect')
 
     document.body.removeChild(child)
 

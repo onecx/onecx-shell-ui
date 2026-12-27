@@ -13,8 +13,8 @@ import { SlotGroupComponent } from './slot-group.component'
 export class ResizeObserverMock {
   static readonly instances: ResizeObserverMock[] = []
   readonly observed: Element[] = []
-  readonly disconnect = jest.fn()
-  readonly unobserve = jest.fn()
+  readonly disconnect = vi.fn()
+  readonly unobserve = vi.fn()
 
   constructor(private readonly callback: ResizeObserverCallback) {
     ResizeObserverMock.instances.push(this)
@@ -43,11 +43,9 @@ export function fakeSlotGroupEnvironment(): FakeTopic<TopicResizedEventType> {
   const topic = new FakeTopic<TopicResizedEventType>()
   ResizeObserverMock.instances.length = 0
   globalThis.ResizeObserver = ResizeObserverMock
-  jest
-    .spyOn(ResizedEventsTopic.prototype, 'pipe')
-    .mockImplementation(((...operations: Parameters<typeof topic.pipe>) =>
-      topic.pipe(...operations)) as ResizedEventsTopic['pipe'])
-  jest.spyOn(ResizedEventsTopic.prototype, 'publish').mockImplementation((event) => topic.publish(event))
+  vi.spyOn(ResizedEventsTopic.prototype, 'pipe').mockImplementation(((...operations: Parameters<typeof topic.pipe>) =>
+    topic.pipe(...operations)) as ResizedEventsTopic['pipe'])
+  vi.spyOn(ResizedEventsTopic.prototype, 'publish').mockImplementation((event) => topic.publish(event))
   return topic
 }
 

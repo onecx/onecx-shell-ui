@@ -8,6 +8,7 @@ import { AppStateService } from '@onecx/angular-integration-interface'
 import { Workspace } from '@onecx/integration-interface'
 import { BehaviorSubject, map } from 'rxjs'
 import { ShellTitleStrategy } from './shell-title.strategy'
+import type { Mock } from 'vitest'
 
 @Component({ template: '' })
 class PageStubComponent {}
@@ -28,7 +29,7 @@ const routes: Routes = [
 const MY_WORKSPACE = { displayName: 'My Workspace', workspaceName: 'my-ws' }
 
 describe('ShellTitleStrategy', () => {
-  let setTitle: jest.Mock
+  let setTitle: Mock
   let currentWorkspace$: FakeTopic<Workspace>
   let translations$: BehaviorSubject<Record<string, string>>
 
@@ -42,7 +43,7 @@ describe('ShellTitleStrategy', () => {
     currentWorkspace$.publish(workspace as Workspace)
 
   beforeEach(() => {
-    setTitle = jest.fn()
+    setTitle = vi.fn()
     currentWorkspace$ = new FakeTopic<Workspace>()
     translations$ = new BehaviorSubject<Record<string, string>>({ 'PAGE_TITLES.ABOUT': 'About Shell' })
     TestBed.configureTestingModule({

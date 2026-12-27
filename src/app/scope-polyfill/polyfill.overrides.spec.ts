@@ -20,10 +20,10 @@ describe('scope polyfill DOM overrides', () => {
 
   beforeEach(() => {
     sheet = createSheet(scopedCss('.a {color: red;}'))
-    jest.spyOn(document, 'styleSheets', 'get').mockReturnValue(asStyleSheetList(sheet))
+    vi.spyOn(document, 'styleSheets', 'get').mockReturnValue(asStyleSheetList(sheet))
   })
 
-  afterEach(() => jest.restoreAllMocks())
+  afterEach(() => vi.restoreAllMocks())
 
   it('given an element, when a child is appended, then it is returned and styled at once', () => {
     const app = renderApp('')

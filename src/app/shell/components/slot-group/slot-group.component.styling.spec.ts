@@ -28,7 +28,7 @@ describe('SlotGroupComponent styling', () => {
 
   afterEach(() => {
     TestBed.resetTestingModule()
-    jest.restoreAllMocks()
+    vi.restoreAllMocks()
   })
 
   it.each([

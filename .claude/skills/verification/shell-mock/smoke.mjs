@@ -42,7 +42,9 @@ function isRendered({ elementName, angular, expectText }) {
   const element = document.querySelector(elementName)
   if (!element?.querySelector('*')) return false
   if (angular && !element.getAttribute('ng-version')?.startsWith(`${angular}.`)) return false
-  return !expectText || (element.innerText.includes(expectText) && !element.innerText.includes('UNAUTHORIZED'))
+  const text = element.innerText.trim()
+  if (!text || text.includes('UNAUTHORIZED')) return false
+  return !expectText || text.includes(expectText)
 }
 
 async function openApp(page, app) {

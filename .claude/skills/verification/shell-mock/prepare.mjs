@@ -1,7 +1,7 @@
 // Puts test app builds into appsDir(). Usage: node prepare.mjs <id>... (ids from apps.json)
 // Released apps are taken from their public images (no Docker needed). Other versions are generated.
 import { execFileSync } from 'node:child_process'
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { appsDir, catalogue, isPrepared } from './apps.mjs'
@@ -59,10 +59,19 @@ function findRemoteEntry(dir) {
   return join(dir, dirname(hit))
 }
 
+// A generated Angular app has no start page: give it one, so that a screenshot shows that it runs.
+function greet(project, name) {
+  const template = join(project, 'src', 'app', 'app-entrypoint.component.html')
+  if (!existsSync(template)) throw new Error(`no start template at ${template}`)
+  const page = `<h1 style="padding: 2rem">Hello World from ${name}</h1>\n<router-outlet></router-outlet>\n`
+  writeFileSync(template, page)
+}
+
 function generateApp({ version, flavor, name }, target) {
   const work = mkdtempSync(join(tmpdir(), 'onecx-generate-'))
   const run = (cwd, command, args) => execFileSync(command, args, { cwd, stdio: ['ignore', 'inherit', 'inherit'] })
   run(work, 'npx', ['-y', `@onecx/create-workspace@${version}`, flavor, name])
+  if (flavor === 'ngrx') greet(join(work, name), name)
   run(join(work, name), 'npm', ['run', 'build'])
   cpSync(findRemoteEntry(join(work, name, 'dist')), target, { recursive: true })
   rmSync(work, { recursive: true, force: true })

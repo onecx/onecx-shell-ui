@@ -9,8 +9,9 @@ Run commands from the repository root. **Do this, in order:**
 
 1. Find your rows in section 1. Before anything else, list their command numbers, one todo each.
 2. Run every command on your list, on the final version, **then** commit and report. A one-line fix gets the same
-   commands as a large one. None of these is a reason to skip one: "small change", "slow", "CI runs it", "a person
-   should look", "I checked that one file with `eslint`, `prettier` or `tsc`".
+   commands as a large one. Taking an hour is normal: this runs in unattended pipelines, and nobody else runs
+   these for you. None of these is a reason to skip one: "small change", "slow", "CI runs it", "a person should
+   look", "I checked that one file with `eslint`, `prettier` or `tsc`".
 
 ## Setup
 
@@ -83,8 +84,8 @@ stops that error later, so it is yours to find; it does not make the command opt
   its own file and import it from both.
 - **New behaviour:** a test that fails if the behaviour is missing. Show it the same way.
 - **Refactoring:** existing tests stay unchanged. Otherwise explain every changed test.
-- **Visible change:** run command 8 and look at the screenshots. If you cannot, say so
-  and name the page, state and screen size a person should look at.
+- **Visible change:** run command 8 and look at the page with Playwright MCP or
+  Chrome MCP, in the state and screen size the change is about.
 
 ## 4. When something fails
 

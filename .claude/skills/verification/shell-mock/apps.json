@@ -55,13 +55,14 @@
     "elementName": "verifyngtwentyone-ui-component",
     "shareScope": "angular_21",
     "permissions": [],
-    "angular": "21"
+    "angular": "21",
+    "expectText": "Hello World"
   },
   "ng22": {
     "framework": "Angular 22",
     "generator": {
       "version": "9.1.0",
-      "flavor": "angular",
+      "flavor": "ngrx",
       "name": "verifyngtwentytwo"
     },
     "productName": "verifyngtwentytwo",
@@ -71,7 +72,8 @@
     "elementName": "verifyngtwentytwo-ui-component",
     "shareScope": "angular_22",
     "permissions": [],
-    "angular": "22"
+    "angular": "22",
+    "expectText": "Hello World"
   },
   "react19": {
     "framework": "React 19",

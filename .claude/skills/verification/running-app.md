@@ -71,11 +71,13 @@ git diff --merge-base origin/main --name-only | grep -q '^src/scope-polyfill/' &
   Every line that starts with `PASS` or `FAIL` must start with `PASS`, including `PASS polyfill: …`.
   **Known failure:** the `PRECISION` run fails on `origin/main` with `':lang(yi)))' is not a valid selector`.
   If you see exactly this error, write "PRECISION: not checked, known failure" under "Not checked" and go on.
-  This one failure does not need a person. Any other `FAIL`: see "Reading the result".
+  A marker that is missing because of this failure: do not do item e for it, write it under "Not checked" with the
+  reason "PRECISION known failure". This one failure does not need a person. Any other `FAIL`: see "Reading the result".
 
 d. Each marker must show up as a line `console: VERIFY <file> #<number>`. A missing marker means that line did not run.
 
-e. For a missing marker, change the test setup, then do item c again. Allowed changes, and no others:
+e. For a missing marker, make one of these changes, and no other. Then build and run again: after an app change, the
+commands of that bullet; otherwise the smoke run of item c.
 
 - **A generated app** (`ng21`, `ng22`, `react19`; not `ng18`, `ng19`, `ng20`): put the files to replace into
   `/tmp/verify-overlay`, at their path in the app. For example `/tmp/verify-overlay/src/app/app-entrypoint.component.html`,
@@ -86,7 +88,9 @@ e. For a missing marker, change the test setup, then do item c again. Allowed ch
   VERIFY_APPS_DIR=/tmp/verify-overlay-apps PLAYWRIGHT_DIR=/tmp/pw node .claude/skills/verification/shell-mock/smoke.mjs ng21
   ```
 
-  After `POLYFILL` in item c, put the `VERIFY_NO_SCOPE=1 VERIFY_POLYFILL_MODE=…` settings before the second command.
+  After `POLYFILL` in item c, run that second command twice: once with
+  `VERIFY_NO_SCOPE=1 VERIFY_POLYFILL_MODE=PERFORMANCE` in front, once with
+  `VERIFY_NO_SCOPE=1 VERIFY_POLYFILL_MODE=PRECISION` in front.
 
 - **Backend answers or settings:** edit `.claude/skills/verification/shell-mock/bff.mjs` or `server.mjs`.
 - **A click or a DOM change:** use the browser tool (Steps, step 5). Start `server.mjs` with the same
@@ -104,7 +108,8 @@ git apply /tmp/fix.patch      # then build and run
 ```
 
 The two results must differ: a `FAIL` line, a `console:` line or a screenshot. If they are the same, your setup does
-not test the fix: go back to item b.
+not test the fix: change the test setup with one change of item e, then repeat item g. Still the same after three
+setups: write it under "Not checked".
 
 h. Undo your test changes in `shell-mock/` (only those: keep the changes of your task), run
 `rm -rf /tmp/verify-overlay /tmp/verify-overlay-apps`, build, and do the smoke run of item c once more.

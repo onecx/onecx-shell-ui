@@ -1,96 +1,81 @@
 import { HttpErrorResponse } from '@angular/common/http'
-import { TestBed } from '@angular/core/testing'
 import { Router } from '@angular/router'
 
 import { initializationErrorHandler } from './initialization-error-handler.utils'
 
-describe('initializationErrorHandler', () => {
-  let router: Router
+const navigate = jest.fn()
+const router = { navigate } as unknown as Router
 
-  beforeEach(() => {
-    TestBed.configureTestingModule({
-      providers: [{ provide: Router, useValue: { navigate: jest.fn() } }]
-    })
+function redirectedParams() {
+  return new URLSearchParams(navigate.mock.calls[0][1].fragment)
+}
 
-    router = TestBed.inject(Router)
-    //jest.spyOn(console, 'error').mockImplementation(jest.fn()) // disable console output
+beforeEach(() => {
+  navigate.mockReset()
+  jest.spyOn(console, 'error').mockImplementation()
+})
+
+afterEach(() => jest.restoreAllMocks())
+
+it('given an error event, when handled, then it is logged and its message is shown on the error page', () => {
+  const errorEvent = new ErrorEvent('Network error', { error: { message: 'A network error has occurred' } })
+
+  initializationErrorHandler(errorEvent, router)
+
+  expect(console.error).toHaveBeenCalledWith(errorEvent)
+  expect(navigate).toHaveBeenCalledWith(['portal-initialization-error-page'], expect.anything())
+  expect(redirectedParams().get('message')).toBe('A network error has occurred')
+})
+
+it('given an http error with problem details, when handled, then the details are passed to the error page', () => {
+  const error = {
+    detail: 'Detail message',
+    errorCode: '404',
+    invalidParams: [{ name: 'param1', message: 'Invalid' }],
+    params: [
+      { key: 'key1', value: 'value1' },
+      { key: 'key2', value: 'value2' }
+    ]
+  }
+  const response = new HttpErrorResponse({ error, status: 404, statusText: 'Not Found', url: 'http://example.com' })
+
+  initializationErrorHandler(response, router)
+
+  expect(Object.fromEntries(redirectedParams())).toEqual({
+    message: response.message,
+    requestedUrl: window.location.href,
+    detail: 'Detail message',
+    errorCode: '404',
+    invalidParams: '[param1: Invalid]',
+    params: '[key1: value1,key2: value2]'
   })
+})
 
-  it('should log the error and navigate to the error page with fragment parameters for ErrorEvent', () => {
-    const errorEvent = new ErrorEvent('Network error', { error: { message: 'A Network error has occurred' } })
-    const consoleSpy = jest.spyOn(console, 'error')
+it('given an error, when handled, then its message is passed to the error page', () => {
+  initializationErrorHandler(new Error('Broken'), router)
 
-    initializationErrorHandler(errorEvent, router)
+  expect(redirectedParams().get('message')).toBe('Broken')
+})
 
-    expect(consoleSpy).toHaveBeenCalledWith(errorEvent)
-    expect(router.navigate).toHaveBeenCalledWith(['portal-initialization-error-page'], {
-      fragment: expect.stringContaining('Network+error')
-    })
+it('given an unknown error value, when handled, then the error page is opened with empty details', () => {
+  initializationErrorHandler({ anything: 'Unknown error' }, router)
 
-    consoleSpy.mockRestore()
+  expect(Object.fromEntries(redirectedParams())).toEqual({
+    message: '',
+    requestedUrl: window.location.href,
+    detail: '',
+    errorCode: '',
+    invalidParams: '',
+    params: ''
   })
+})
 
-  it('should log the error and navigate to the error page with fragment parameters for HttpErrorResponse', () => {
-    const httpErrorResponse = new HttpErrorResponse({
-      error: {
-        detail: 'Detail message',
-        errorCode: '404',
-        invalidParams: [{ name: 'param1', message: 'Invalid' }],
-        params: [{ key: 'key1', value: 'value1' }]
-      },
-      status: 404,
-      statusText: 'Not Found',
-      url: 'http://example.com'
-    })
-    ;(httpErrorResponse as any)['message'] = 'HTTP error occurred'
-    const consoleSpy = jest.spyOn(console, 'error')
+it('given the error page is already open, when handled, then it does not redirect again', () => {
+  const originalUrl = window.location.href
+  window.history.replaceState(null, '', '/portal-initialization-error-page')
 
-    initializationErrorHandler(httpErrorResponse, router)
+  initializationErrorHandler(new Error('already redirected'), router)
+  window.history.replaceState(null, '', originalUrl)
 
-    expect(consoleSpy).toHaveBeenCalledWith(httpErrorResponse)
-    expect(router.navigate).toHaveBeenCalledWith(['portal-initialization-error-page'], {
-      fragment: expect.stringContaining('message=HTTP+error+occurred')
-    })
-    expect(router.navigate).toHaveBeenCalledWith(['portal-initialization-error-page'], {
-      fragment: expect.stringContaining('detail=Detail+message')
-    })
-    expect(router.navigate).toHaveBeenCalledWith(['portal-initialization-error-page'], {
-      fragment: expect.stringContaining('errorCode=404')
-    })
-    expect(router.navigate).toHaveBeenCalledWith(['portal-initialization-error-page'], {
-      fragment: expect.stringContaining('invalidParams=%5Bparam1%3A+Invalid%5D')
-    })
-    expect(router.navigate).toHaveBeenCalledWith(['portal-initialization-error-page'], {
-      fragment: expect.stringContaining('params=%5Bkey1%3A+value1%5D')
-    })
-
-    consoleSpy.mockRestore()
-  })
-
-  it('should handle unknown error types gracefully', () => {
-    const unknownError = { anything: 'Unknown error' }
-    const consoleSpy = jest.spyOn(console, 'error')
-
-    initializationErrorHandler(unknownError, router)
-
-    expect(consoleSpy).toHaveBeenCalledWith(unknownError)
-    expect(router.navigate).toHaveBeenCalledWith(['portal-initialization-error-page'], {
-      fragment: expect.stringContaining('message=')
-    })
-
-    consoleSpy.mockRestore()
-  })
-
-  it('does not navigate when the error-page route is already active', () => {
-    const originalUrl = window.location.href
-    const consoleSpy = jest.spyOn(console, 'error').mockImplementation()
-    window.history.replaceState(null, '', '/portal-initialization-error-page')
-
-    initializationErrorHandler(new Error('already redirected'), router)
-
-    expect(router.navigate).not.toHaveBeenCalled()
-
-    window.history.replaceState(null, '', originalUrl)
-    consoleSpy.mockRestore()
-  })
+  expect(navigate).not.toHaveBeenCalled()
 })

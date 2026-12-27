@@ -58,12 +58,16 @@ describe('ShellTitleStrategy', () => {
 
   afterEach(() => TestBed.inject(ShellTitleStrategy).ngOnDestroy())
 
-  it('given a shell page, when navigating to it, then the translated title and the workspace are shown', async () => {
+  it.each([
+    ['a shell page', '/about', 'About Shell - My Workspace'],
+    ['nested route titles', '/themes/search', 'Theme Search - My Workspace'],
+    ['a leaf route without title', '/themes/detail', 'Theme App - My Workspace']
+  ])('given %s, when navigating to it, then the deepest title and the workspace are shown', async (_, url, title) => {
     await publishWorkspace(MY_WORKSPACE)
 
-    await navigate('/about')
+    await navigate(url)
 
-    expect(setTitle).toHaveBeenLastCalledWith('About Shell - My Workspace')
+    expect(setTitle).toHaveBeenLastCalledWith(title)
   })
 
   it('given a shell page is open, when the language changes, then the title is translated again', async () => {
@@ -92,22 +96,6 @@ describe('ShellTitleStrategy', () => {
     translations$.next({ 'PAGE_TITLES.ABOUT': 'About Shell' })
 
     expect(setTitle).toHaveBeenLastCalledWith('About Shell - My Workspace')
-  })
-
-  it('given nested route titles, when navigating, then the deepest title is used as is', async () => {
-    await publishWorkspace(MY_WORKSPACE)
-
-    await navigate('/themes/search')
-
-    expect(setTitle).toHaveBeenLastCalledWith('Theme Search - My Workspace')
-  })
-
-  it('given a leaf route without title, when navigating, then the title of its parent app is used', async () => {
-    await publishWorkspace(MY_WORKSPACE)
-
-    await navigate('/themes/detail')
-
-    expect(setTitle).toHaveBeenLastCalledWith('Theme App - My Workspace')
   })
 
   it('given an empty workspace, when navigating, then only the page title is shown', async () => {

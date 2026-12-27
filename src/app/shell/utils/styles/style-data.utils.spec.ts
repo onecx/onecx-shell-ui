@@ -12,6 +12,7 @@ import {
   appendIntermediateStyleData,
   appendStyleData,
   createWrapper,
+  dataWrapperElementAttribute,
   dataWrapperElementKey,
   findStyleDataWrapper,
   markElement,
@@ -21,133 +22,220 @@ import {
   wrapWithDiv
 } from './style-data.utils'
 
-describe('style data utilities', () => {
-  it('marks elements and reuses existing marker collections', () => {
+const fullStyleData = { styleId: 'app', noPortalLayoutStyles: '', mfeElement: '' }
+const emptyStyleData = { styleId: '', noPortalLayoutStyles: undefined, mfeElement: undefined }
+
+const elementWithStyleData = () => {
+  const element = document.createElement('span')
+  appendStyleData(element, fullStyleData)
+  appendIntermediateStyleData(element, fullStyleData)
+  return element
+}
+
+/** MutationObserver callbacks run asynchronously. */
+const mutationsDelivered = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+const attachedWrapperWith = (...children: Node[]) => {
+  const wrapper = createWrapper(fullStyleData)
+  wrapper.append(...children)
+  document.body.appendChild(wrapper)
+  return wrapper
+}
+
+afterEach(() => {
+  document.body.innerHTML = ''
+})
+
+describe('markElement', () => {
+  it('given an unmarked element, when marked, then it carries the marker', () => {
     const element: { onecx?: { markers?: string[] } } = {}
+
     markElement(element, 'first')
+
+    expect(element.onecx?.markers).toEqual(['first'])
+  })
+
+  it('given a marked element, when marked again, then it carries both markers in order', () => {
+    const element = { onecx: { markers: ['first'] } }
+
     markElement(element, 'second')
 
-    expect(element.onecx?.markers).toEqual(['first', 'second'])
+    expect(element.onecx.markers).toEqual(['first', 'second'])
+  })
+})
+
+describe('createWrapper', () => {
+  it('given no style data, when a wrapper is created, then it is marked as wrapper without style isolation', () => {
+    const wrapper = createWrapper()
+
+    expect(wrapper.dataset[dataWrapperElementKey]).toBe('')
+    expect(wrapper.dataset[dataStyleIsolationKey]).toBeUndefined()
   })
 
-  it('creates wrappers with optional style data', () => {
-    const emptyWrapper = createWrapper()
-    const dataWrapper = createWrapper({ styleId: 'app', noPortalLayoutStyles: '', mfeElement: '' })
+  it('given style data, when a wrapper is created, then it carries the style data', () => {
+    const wrapper = createWrapper(fullStyleData)
 
-    expect(emptyWrapper.dataset[dataWrapperElementKey]).toBe('')
-    expect(emptyWrapper.dataset[dataStyleIsolationKey]).toBeUndefined()
-    expect(dataWrapper.dataset[dataStyleIdKey]).toBe('app')
-    expect(dataWrapper.dataset[dataNoPortalLayoutStylesKey]).toBe('')
-    expect(dataWrapper.dataset[dataMfeElementKey]).toBe('')
+    expect(wrapper.dataset).toMatchObject({
+      [dataStyleIdKey]: 'app',
+      [dataNoPortalLayoutStylesKey]: '',
+      [dataMfeElementKey]: ''
+    })
   })
+})
 
-  it('given an unobserved wrapper, when stopping observation, then no error is thrown', () => {
-    expect(() => stopObservingStyleDataWrapper(createWrapper())).not.toThrow()
-  })
-
-  it('wraps elements and finds the nearest style wrapper', () => {
+describe('wrapWithDiv and findStyleDataWrapper', () => {
+  it('given an element, when wrapped, then the wrapper contains it', () => {
     const element = document.createElement('button')
-    const wrapper = wrapWithDiv(element, { styleId: 'app', noPortalLayoutStyles: undefined, mfeElement: undefined })
-    const nested = document.createElement('span')
-    element.appendChild(nested)
+
+    const wrapper = wrapWithDiv(element, fullStyleData)
 
     expect(wrapper.firstElementChild).toBe(element)
-    expect(findStyleDataWrapper(nested)).toBe(wrapper)
-    expect(findStyleDataWrapper(document.createElement('div'))).toBeNull()
   })
 
-  it('appends normal and intermediate style attributes for populated and empty values', () => {
-    const full = document.createElement('div')
-    const empty = document.createElement('div')
-    appendStyleData(full, { styleId: 'app', noPortalLayoutStyles: 'false', mfeElement: 'remote' })
-    appendStyleData(empty, { styleId: '', noPortalLayoutStyles: undefined, mfeElement: undefined })
+  it('given an element inside a wrapper, when the wrapper is looked up, then the nearest wrapper is found', () => {
+    const nested = document.createElement('span')
+    const wrapper = wrapWithDiv(nested)
+    createWrapper().appendChild(wrapper)
 
-    expect(full.dataset).toMatchObject({
+    expect(findStyleDataWrapper(nested)).toBe(wrapper)
+  })
+
+  it('given an element outside of any wrapper, when the wrapper is looked up, then nothing is found', () => {
+    expect(findStyleDataWrapper(document.createElement('div'))).toBeNull()
+  })
+})
+
+describe('appendStyleData', () => {
+  it('given complete style data, when appended, then the element is isolated and carries the data', () => {
+    const element = document.createElement('div')
+
+    appendStyleData(element, { styleId: 'app', noPortalLayoutStyles: 'false', mfeElement: 'remote' })
+
+    expect(element.dataset).toMatchObject({
       [dataStyleIsolationKey]: '',
       [dataStyleIdKey]: 'app',
       [dataNoPortalLayoutStylesKey]: 'false',
       [dataMfeElementKey]: 'remote'
     })
-    expect(empty.dataset[dataStyleIsolationKey]).toBe('')
-    expect(empty.dataset[dataStyleIdKey]).toBeUndefined()
-    expect(empty.dataset[dataNoPortalLayoutStylesKey]).toBeUndefined()
-    expect(empty.dataset[dataMfeElementKey]).toBeUndefined()
+  })
 
-    const intermediate = document.createElement('div')
-    appendIntermediateStyleData(intermediate, { styleId: 'app', noPortalLayoutStyles: '', mfeElement: '' })
-    expect(intermediate.dataset).toMatchObject({
+  it('given empty style data, when appended, then the element is only isolated', () => {
+    const element = document.createElement('div')
+
+    appendStyleData(element, emptyStyleData)
+
+    expect(element.getAttributeNames()).toEqual(['data-style-isolation'])
+    expect(element.dataset[dataStyleIsolationKey]).toBe('')
+  })
+})
+
+describe('appendIntermediateStyleData', () => {
+  it('given complete style data, when appended, then the element carries the intermediate data', () => {
+    const element = document.createElement('div')
+
+    appendIntermediateStyleData(element, fullStyleData)
+
+    expect(element.dataset).toMatchObject({
       [dataIntermediateStyleIdKey]: 'app',
       [dataIntermediateNoPortalLayoutStylesKey]: '',
       [dataIntermediateMfeElementKey]: ''
     })
+  })
 
-    const emptyIntermediate = document.createElement('div')
-    appendIntermediateStyleData(emptyIntermediate, {
-      styleId: '',
-      noPortalLayoutStyles: undefined,
-      mfeElement: undefined
-    })
-    expect(emptyIntermediate.dataset[dataIntermediateStyleIdKey]).toBe('')
-    expect(emptyIntermediate.dataset[dataIntermediateNoPortalLayoutStylesKey]).toBeUndefined()
-    expect(emptyIntermediate.dataset[dataIntermediateMfeElementKey]).toBeUndefined()
+  it('given empty style data, when appended, then only an empty intermediate style id is set', () => {
+    const element = document.createElement('div')
+
+    appendIntermediateStyleData(element, emptyStyleData)
+
+    expect(element.dataset[dataIntermediateStyleIdKey]).toBe('')
+    expect(element.dataset[dataIntermediateNoPortalLayoutStylesKey]).toBeUndefined()
+    expect(element.dataset[dataIntermediateMfeElementKey]).toBeUndefined()
   })
 })
 
 describe('removeStyleDataRecursive', () => {
-  it('given nested elements with style data, when removing style data recursively, then style attributes are cleared', () => {
-    const wrapper = createWrapper({ styleId: 'app', noPortalLayoutStyles: '', mfeElement: '' })
-    const child = document.createElement('span')
-    appendIntermediateStyleData(child, { styleId: 'app', noPortalLayoutStyles: '', mfeElement: '' })
-    child.dataset[dataStyleIsolationKey] = ''
-    child.dataset[dataStyleIdKey] = 'app'
-    child.dataset[dataNoPortalLayoutStylesKey] = ''
-    child.dataset[dataMfeElementKey] = ''
+  it('given nested elements with style data, when removed recursively, then only the wrapper marker is left', () => {
+    const child = elementWithStyleData()
+    const wrapper = createWrapper(fullStyleData)
     wrapper.append(child, document.createTextNode('text'))
 
     removeStyleDataRecursive(wrapper)
 
-    expect(child.dataset[dataStyleIsolationKey]).toBeUndefined()
-    expect(child.dataset[dataIntermediateStyleIdKey]).toBeUndefined()
+    expect(wrapper.getAttributeNames()).toEqual([dataWrapperElementAttribute])
+    expect(child.getAttributeNames()).toEqual([])
   })
 
-  it('skips data cleanup when given an element without a dataset', () => {
-    const element = { dataset: undefined, children: [] } as unknown as HTMLElement
+  it('given a container without a dataset, when removed recursively, then its HTML children are cleared', () => {
+    const container = document.createElementNS('urn:test', 'container')
+    const child = elementWithStyleData()
+    container.appendChild(child)
 
-    expect(() => removeStyleDataRecursive(element)).not.toThrow()
+    removeStyleDataRecursive(container as HTMLElement)
+
+    expect(child.getAttributeNames()).toEqual([])
   })
 })
 
 describe('observeStyleDataWrapper', () => {
-  afterEach(() => {
-    document.body.innerHTML = ''
-    jest.restoreAllMocks()
-  })
-
-  it('given an observed wrapper with multiple nodes, when one child is removed, then the wrapper stays connected', async () => {
-    const wrapper = createWrapper({ styleId: 'app', noPortalLayoutStyles: '', mfeElement: '' })
+  it('given an observed wrapper with two nodes, when one is removed, then the wrapper stays', async () => {
     const child = document.createElement('span')
-    wrapper.append(child, document.createTextNode('text'))
-    document.body.appendChild(wrapper)
+    const wrapper = attachedWrapperWith(child, document.createTextNode('text'))
     observeStyleDataWrapper(wrapper)
 
-    wrapper.removeChild(child)
-    await new Promise((resolve) => setTimeout(resolve, 0))
+    child.remove()
+    await mutationsDelivered()
 
     expect(wrapper.isConnected).toBe(true)
   })
 
-  it('given an observed wrapper with one node, when the last node is removed, then the wrapper is removed and its observer is disconnected', async () => {
-    const wrapper = createWrapper({ styleId: 'app', noPortalLayoutStyles: '', mfeElement: '' })
+  it('given an observed wrapper with one node, when that node is removed, then the wrapper is removed', async () => {
     const text = document.createTextNode('text')
-    wrapper.appendChild(text)
-    document.body.appendChild(wrapper)
-    const disconnect = jest.spyOn(MutationObserver.prototype, 'disconnect')
+    const wrapper = attachedWrapperWith(text)
     observeStyleDataWrapper(wrapper)
 
-    wrapper.removeChild(text)
-    await new Promise((resolve) => setTimeout(resolve, 0))
+    text.remove()
+    await mutationsDelivered()
 
     expect(wrapper.isConnected).toBe(false)
-    expect(disconnect).toHaveBeenCalledTimes(1)
+  })
+
+  it('given a wrapper removed once it was empty, when reused and emptied again, then it stays', async () => {
+    const text = document.createTextNode('text')
+    const wrapper = attachedWrapperWith(text)
+    observeStyleDataWrapper(wrapper)
+    text.remove()
+    await mutationsDelivered()
+    wrapper.appendChild(text)
+    document.body.appendChild(wrapper)
+
+    text.remove()
+    await mutationsDelivered()
+
+    expect(wrapper.isConnected).toBe(true)
+  })
+})
+
+describe('stopObservingStyleDataWrapper', () => {
+  it('given an observed wrapper, when observation stops and it is emptied, then it stays', async () => {
+    const text = document.createTextNode('text')
+    const wrapper = attachedWrapperWith(text)
+    observeStyleDataWrapper(wrapper)
+
+    stopObservingStyleDataWrapper(wrapper)
+    text.remove()
+    await mutationsDelivered()
+
+    expect(wrapper.isConnected).toBe(true)
+  })
+
+  it('given a wrapper that was never observed, when observation stops and it is emptied, then it stays', async () => {
+    const text = document.createTextNode('text')
+    const wrapper = attachedWrapperWith(text)
+
+    stopObservingStyleDataWrapper(wrapper)
+    text.remove()
+    await mutationsDelivered()
+
+    expect(wrapper.isConnected).toBe(true)
   })
 })

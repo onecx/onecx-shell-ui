@@ -1,0 +1,62 @@
+name: Mutation Testing (pull request)
+
+# Mutates the sources a pull request changes, or whose specs it changes. It reports the mutants that no test
+# notices and does not fail on them. See docs/testing/mutation.md.
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutation-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  mutation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: '**/package-lock.json'
+
+      - name: List the files to mutate
+        id: files
+        env:
+          BASE: ${{ github.base_ref }}
+        run: |
+          files="$(node tools/mutation-files.js "origin/$BASE")"
+          echo "list=$files" >> "$GITHUB_OUTPUT"
+          echo "Files to mutate: ${files:-none}"
+
+      # --ignore-scripts skips the root postinstall: the specs need no pre-loader dependencies.
+      - name: Install
+        if: steps.files.outputs.list != ''
+        run: npm ci --ignore-scripts
+
+      # Static mutants (module level code) need the whole suite each; the nightly run covers them.
+      - name: Run Stryker
+        if: steps.files.outputs.list != ''
+        env:
+          FILES: ${{ steps.files.outputs.list }}
+        run: npx stryker run --mutate "$FILES" --ignoreStatic
+
+      - name: Summarise
+        if: steps.files.outputs.list != ''
+        run: node tools/mutation-summary.js >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the report
+        if: steps.files.outputs.list != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: mutation-report
+          path: reports/mutation

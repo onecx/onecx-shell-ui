@@ -1,0 +1,41 @@
+name: Mutation Testing (nightly)
+
+# Mutates every source. See docs/testing/mutation.md.
+on:
+  schedule:
+    - cron: '37 1 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutation-nightly
+  cancel-in-progress: false
+
+jobs:
+  mutation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: '**/package-lock.json'
+
+      # --ignore-scripts skips the root postinstall: the specs need no pre-loader dependencies.
+      - run: npm ci --ignore-scripts
+
+      - run: npm run test:mutation
+
+      - name: Summarise
+        run: node tools/mutation-summary.js >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the report
+        uses: actions/upload-artifact@v7
+        with:
+          name: mutation-report
+          path: reports/mutation

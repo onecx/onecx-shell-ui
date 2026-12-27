@@ -45,7 +45,7 @@ Stage **every** changed file first, modified ones too (`git add <files>`): the g
 stops that error later, so it is yours to find; it does not make the command optional.
 
 Commands 5, 6 and 7 are also run by the commit hook. Always check first:
-`echo "CI=$CI FORCE_CI_COMMIT_HOOKS=$FORCE_CI_COMMIT_HOOKS"`. If either is `true`, skip them: the hook runs them on
+`echo "CI=$CI FORCE_CI_COMMIT_HOOKS=$FORCE_CI_COMMIT_HOOKS"`. If either is true (set, and not `false`; `1` counts), skip them: the hook runs them on
 commit (run command 8 after it, it needs that build). Never set, change or unset these variables.
 
 | #   | Command                                                                          | Success                                                            | In the PR check? |

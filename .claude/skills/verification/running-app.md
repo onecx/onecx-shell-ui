@@ -43,37 +43,75 @@ On a busy machine a timeout is not a failed app: repeat with `VERIFY_TIMEOUT_MS=
 
 ## Run your changed lines
 
-A `PASS` does **not** show that your changed lines ran. Do all of these for changed code under `src/` or
-`pre_loaders/`, with the build from step 1:
+A `PASS` does **not** show that your changed lines ran. For changed code under `src/` or `pre_loaders/`, do items a to h
+in this order. Item letters are in this section; "Steps, step 4" is in the list above.
 
-1. In every function or block you changed, add this as its first line, with the real file and line:
-   `console.error('VERIFY <file>:<line>')`
-2. Build again. Change in `src/`: `npm run build-shell-only && bash copy-preloaders.sh`. In `pre_loaders/`:
-   `npm run build`.
-3. Run step 4. **If `git diff --merge-base origin/main --name-only` lists a file under `src/scope-polyfill/`**, run
-   both of these instead, all six apps each:
+a. Run `git status --short` and keep the output.
 
-   ```sh
-   VERIFY_NO_SCOPE=1 VERIFY_POLYFILL_MODE=PERFORMANCE PLAYWRIGHT_DIR=/tmp/pw node .claude/skills/verification/shell-mock/smoke.mjs
-   VERIFY_NO_SCOPE=1 VERIFY_POLYFILL_MODE=PRECISION PLAYWRIGHT_DIR=/tmp/pw node .claude/skills/verification/shell-mock/smoke.mjs
-   ```
+b. Add a marker directly above each statement you changed, inside the same `{ }`:
+`console.error('VERIFY <file> #1')`, with the real file and a new number for each marker.
+An import, a type, a template or a style takes no marker: write it under "Not checked".
 
-   Both must end with `PASS polyfill: 0 @scope rules left`.
+c. Build. Change in `src/`: `npm run build-shell-only && bash copy-preloaders.sh`. Change in `pre_loaders/`:
+`npm run build`. Then do the **smoke run**. Which one depends on this command:
 
-4. Every marker must show up as a `console: VERIFY <file>:<line>` line. A missing marker means that line did not run.
-5. For a missing marker, change the test setup until it runs. You are allowed to change the test apps and the mock:
-   - **An app:** make a folder with the files to replace, at their path in the app (for example
-     `src/app/app-entrypoint.component.html`). Then run
-     `VERIFY_APP_OVERLAY=<folder> node .claude/skills/verification/shell-mock/prepare.mjs ng21` and run the smoke test
-     with `ng21`. This works for `ng21`, `ng22` and `react19`. `ng18`, `ng19` and `ng20` cannot be changed.
-   - **Backend answers or settings:** edit `shell-mock/bff.mjs`, `shell-mock/server.mjs` or `shell-mock/apps.json`.
-   - **A click or a DOM change:** do it in the browser of step 5.
-6. Bug fix: take the fix out, build and run the same setup again. The result must be different (a `FAIL`, another
-   `console:` line or another page). If it is the same, the setup does not test the fix: go back to 5.
-7. Remove every marker and every change you made for testing, then build again. `git status` must list only your
-   change. **Never commit** a marker, an overlay or a test change to `shell-mock/`.
-8. A line you still cannot run: write file, line and reason under "Not checked" in the pull request. Never write that
-   it was tested.
+```sh
+git diff --merge-base origin/main --name-only | grep -q '^src/scope-polyfill/' && echo POLYFILL || echo NORMAL
+```
+
+- `NORMAL`: Steps, step 4, with the ids from "Which apps".
+- `POLYFILL`: run these three commands:
+
+  ```sh
+  node .claude/skills/verification/shell-mock/prepare.mjs ng18 ng19 ng20 ng21 ng22 react19
+  VERIFY_NO_SCOPE=1 VERIFY_POLYFILL_MODE=PERFORMANCE VERIFY_SHOTS_DIR=/tmp/shots-performance PLAYWRIGHT_DIR=/tmp/pw node .claude/skills/verification/shell-mock/smoke.mjs
+  VERIFY_NO_SCOPE=1 VERIFY_POLYFILL_MODE=PRECISION VERIFY_SHOTS_DIR=/tmp/shots-precision PLAYWRIGHT_DIR=/tmp/pw node .claude/skills/verification/shell-mock/smoke.mjs
+  ```
+
+  Every line that starts with `PASS` or `FAIL` must start with `PASS`, including `PASS polyfill: …`.
+  **Known failure:** the `PRECISION` run fails on `origin/main` with `':lang(yi)))' is not a valid selector`.
+  If you see exactly this error, write "PRECISION: not checked, known failure" under "Not checked" and go on.
+  This one failure does not need a person. Any other `FAIL`: see "Reading the result".
+
+d. Each marker must show up as a line `console: VERIFY <file> #<number>`. A missing marker means that line did not run.
+
+e. For a missing marker, change the test setup, then do item c again. Allowed changes, and no others:
+
+- **A generated app** (`ng21`, `ng22`, `react19`; not `ng18`, `ng19`, `ng20`): put the files to replace into
+  `/tmp/verify-overlay`, at their path in the app. For example `/tmp/verify-overlay/src/app/app-entrypoint.component.html`,
+  which must still contain `Hello World`. Then run:
+
+  ```sh
+  VERIFY_APPS_DIR=/tmp/verify-overlay-apps VERIFY_APP_OVERLAY=/tmp/verify-overlay node .claude/skills/verification/shell-mock/prepare.mjs ng21
+  VERIFY_APPS_DIR=/tmp/verify-overlay-apps PLAYWRIGHT_DIR=/tmp/pw node .claude/skills/verification/shell-mock/smoke.mjs ng21
+  ```
+
+  After `POLYFILL` in item c, put the `VERIFY_NO_SCOPE=1 VERIFY_POLYFILL_MODE=…` settings before the second command.
+
+- **Backend answers or settings:** edit `.claude/skills/verification/shell-mock/bff.mjs` or `server.mjs`.
+- **A click or a DOM change:** use the browser tool (Steps, step 5). Start `server.mjs` with the same
+  `VERIFY_NO_SCOPE` and `VERIFY_POLYFILL_MODE` settings as your smoke run. Here the marker shows up in the console
+  of the browser tool as `VERIFY <file> #<number>`; that counts for item d.
+
+f. Remove every marker. `git grep -n "VERIFY " -- src pre_loaders` must print nothing.
+
+g. **Bug fix only:** take the fix out, build, and repeat the run that reached your lines (item c or e). Then put the fix back:
+
+```sh
+git diff --merge-base origin/main -- <fixed source files> > /tmp/fix.patch
+git apply -R /tmp/fix.patch   # then build and run
+git apply /tmp/fix.patch      # then build and run
+```
+
+The two results must differ: a `FAIL` line, a `console:` line or a screenshot. If they are the same, your setup does
+not test the fix: go back to item b.
+
+h. Undo your test changes in `shell-mock/` (only those: keep the changes of your task), run
+`rm -rf /tmp/verify-overlay /tmp/verify-overlay-apps`, build, and do the smoke run of item c once more.
+`git status --short` must show the same output as in item a.
+
+**Never commit** a marker or a test change. A line you could not run: write file, line and reason under "Not checked" in
+the pull request. Never write that it was tested.
 
 ## Which apps
 
@@ -82,6 +120,7 @@ A `PASS` does **not** show that your changed lines ran. Do all of these for chan
 | one preloader                                       | that version and one other |
 | styles, templates, page layout                      | `ng18 ng20`, and look      |
 | sharing, loading, routing, preloaders, dependencies | all six                    |
+| scope polyfill (`src/scope-polyfill/`)              | all six                    |
 
 ## Reading the result
 

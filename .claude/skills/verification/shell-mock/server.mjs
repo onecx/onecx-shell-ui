@@ -8,6 +8,10 @@ import { appsDir, preparedApps } from './apps.mjs'
 const PORT = Number(process.env.VERIFY_PORT || 5055)
 const ORIGIN = `http://localhost:${PORT}`
 const DIST = join(process.cwd(), 'dist', 'onecx-shell-ui')
+const MODE = process.env.VERIFY_POLYFILL_MODE || 'PERFORMANCE'
+if (!['PERFORMANCE', 'PRECISION'].includes(MODE)) throw new Error(`VERIFY_POLYFILL_MODE: unknown value ${MODE}`)
+// VERIFY_NO_SCOPE=1: the page looks like a browser without `@scope`, so the shell's scope polyfill runs.
+const HIDE_SCOPE = process.env.VERIFY_NO_SCOPE === '1' ? '<script>delete window.CSSScopeRule</script>' : ''
 const TYPES = {
   '.css': 'text/css',
   '.html': 'text/html',
@@ -21,7 +25,7 @@ const ENV = {
   APP_BASE_HREF: '/',
   IS_SHELL: true,
   AUTH_SERVICE: 'disabled',
-  POLYFILL_SCOPE_MODE: process.env.VERIFY_POLYFILL_MODE || 'PERFORMANCE',
+  POLYFILL_SCOPE_MODE: MODE,
   MF_PLUGIN_ALLOWED_PACKAGE_GROUPS: '@onecx,@ngrx'
 }
 
@@ -37,7 +41,7 @@ async function readBody(request) {
 }
 
 function sendShellPage(response) {
-  const config = `<script>window.APP_CONFIG = ${JSON.stringify(ENV)}</script>`
+  const config = `${HIDE_SCOPE}<script>window.APP_CONFIG = ${JSON.stringify(ENV)}</script>`
   const page = readFileSync(join(DIST, 'index.html'), 'utf8').replace('<head>', `<head>${config}`)
   response.writeHead(200, { 'Content-Type': 'text/html' })
   response.end(page)

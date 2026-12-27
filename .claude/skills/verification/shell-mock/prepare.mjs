@@ -1,6 +1,7 @@
 // Puts test app builds into appsDir(). Usage: node prepare.mjs <id>... (ids from apps.json)
 // Released apps are taken from their public images (no Docker needed). Other versions are generated.
 // VERIFY_APP_OVERLAY=<dir>: its files are copied over each generated project before the build, and it is built again.
+// It needs its own VERIFY_APPS_DIR, so that the changed app never replaces the shared one.
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -105,6 +106,17 @@ const ids = process.argv.slice(2)
 const wanted = catalogue().filter((app) => ids.includes(app.id))
 if (ids.length === 0 || wanted.length !== ids.length) {
   console.error(`usage: node prepare.mjs <id>...   ids: ${catalogue().map((app) => app.id)}`)
+  process.exit(2)
+}
+function refuseOverlay() {
+  if (!process.env.VERIFY_APPS_DIR) return 'set VERIFY_APPS_DIR to a new folder'
+  if (!existsSync(OVERLAY)) return `no such folder: ${OVERLAY}`
+  const fixed = wanted.filter((app) => !app.generator).map((app) => app.id)
+  return fixed.length > 0 ? `cannot be changed: ${fixed}` : undefined
+}
+const refused = OVERLAY && refuseOverlay()
+if (refused) {
+  console.error(`VERIFY_APP_OVERLAY: ${refused}`)
   process.exit(2)
 }
 for (const app of wanted) await prepare(app)

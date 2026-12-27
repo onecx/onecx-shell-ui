@@ -135,7 +135,7 @@ To show a failure is not yours, run the same command on a clean `origin/main` in
 (`git worktree add --detach <dir> origin/main`, then `npm ci`). Report it with both outputs.
 
 A guardrail number over its limit may stay but not grow: move code into a new file, keep the test, or ask.
-**Stop and ask a person** when: the same check still fails after three different fixes; it also fails on main;
+**Stop and ask a person** (except for the "Known failure" in [running-app.md](running-app.md#run-your-changed-lines)) when: the same check still fails after three different fixes; it also fails on main;
 passing would need a configuration, baseline, suppression or weaker test; or the intended behaviour is unclear.
 
 ## 5. Evidence for the pull request
@@ -158,6 +158,7 @@ Commit: <sha> · Node <version>
 | <name> | `<cmd>` | not run: <the error that stopped it> |
 
 **Behaviour:** <test name; its result without the change and with it; or screenshots>
+**Changed lines run:** <after command 8: the `VERIFY` lines it printed, per run>
 **Not checked:** <what and why>
 **Please look at:** <what a person should check>
 ```

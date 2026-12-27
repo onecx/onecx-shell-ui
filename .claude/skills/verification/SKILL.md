@@ -37,7 +37,7 @@ Run commands from the repository root. **Do this, in order:**
 | **Anything else, or in doubt**                                  | all                  | section 3                             |
 
 **8 is also required** for changes to loading, routing or sharing: `src/app/shell/`, `src/main.ts`,
-`src/bootstrap.ts`, `src/app/app.module.ts`, `module-federation.config.ts`. Several rows apply: take all. Added, moved or deleted a source file: follow the Atlas instructions in [AGENTS.md](../../../AGENTS.md).
+`src/bootstrap.ts`, `src/app/app.module.ts`, `module-federation.config.ts`, `src/scope-polyfill/`. Several rows apply: take all. Added, moved or deleted a source file: follow the Atlas instructions in [AGENTS.md](../../../AGENTS.md).
 
 ## 2. Commands, fast to slow
 
@@ -121,6 +121,8 @@ r="RUN 5 6 7"; for v in "$CI" "$FORCE_CI_COMMIT_HOOKS"; do case "$v" in ""|false
   the pull request. See [mutation.md](../../../docs/testing/mutation.md).
 - **New behaviour:** a test that fails if the behaviour is missing. Show it the same way.
 - **Refactoring:** existing tests stay unchanged. Otherwise explain every changed test.
+- **Command 8 on your list:** your changed lines must run in the browser. Follow
+  [running-app.md, "Run your changed lines"](running-app.md#run-your-changed-lines).
 - **Visible change:** run command 8 and look at the page with Playwright MCP or
   Chrome MCP, in the state and screen size the change is about.
 
@@ -133,7 +135,7 @@ To show a failure is not yours, run the same command on a clean `origin/main` in
 (`git worktree add --detach <dir> origin/main`, then `npm ci`). Report it with both outputs.
 
 A guardrail number over its limit may stay but not grow: move code into a new file, keep the test, or ask.
-**Stop and ask a person** when: the same check still fails after three different fixes; it also fails on main;
+**Stop and ask a person** (except for the "Known failure" in [running-app.md](running-app.md#run-your-changed-lines)) when: the same check still fails after three different fixes; it also fails on main;
 passing would need a configuration, baseline, suppression or weaker test; or the intended behaviour is unclear.
 
 ## 5. Evidence for the pull request
@@ -156,6 +158,7 @@ Commit: <sha> · Node <version>
 | <name> | `<cmd>` | not run: <the error that stopped it> |
 
 **Behaviour:** <test name; its result without the change and with it; or screenshots>
+**Changed lines run:** <after command 8: the `VERIFY` lines it printed, per run>
 **Not checked:** <what and why>
 **Please look at:** <what a person should check>
 ```

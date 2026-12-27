@@ -26,3 +26,10 @@ FORCE_CI_COMMIT_HOOKS=1 git commit
 
 - The commit message is linted with [commitlint](https://commitlint.js.org/) against `.commitlintrc.json` (Conventional Commits). Allowed types: `chore`, `ci`, `docs`, `feat`, `fix`, `refactor`. The subject must be at least 5 characters long. Example: `fix: correct menu item ordering`.
 - If `WORKFLOW_FORBIDDEN_TERMS` is set (comma- or newline-separated, case-insensitive), a commit whose message, author or committer contains one of those terms is rejected. If it is not set, the hook prints a note and skips this check.
+
+## Protected files
+
+[.github/CODEOWNERS](.github/CODEOWNERS) lists the files that decide whether a pull request check passes: workflows, `tools/`, commit hooks, agent instructions, the configuration of the check tools, and all `package.json` and lock files. A pull request that changes one of them needs the approval of a member of `@onecx/onecx-shell` other than its author, once "Require review from Code Owners" is turned on for `main`. GitHub reads the list from the base branch, so a pull request cannot remove its own protection.
+
+- Ordinary code in `src/` has no owner on purpose. Keep changes to protected files in a separate pull request if you can.
+- When you add a file that a check reads outside the listed directories, add it to `CODEOWNERS` and to `GATE_FILES` in `tools/codeowners.test.cjs`. That test (`npm run test:tools`) also fails if a source file gets an owner.

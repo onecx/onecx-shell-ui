@@ -142,11 +142,12 @@ describe('appendIntermediateStyleData', () => {
     })
   })
 
-  it('given empty style data, when appended, then no optional intermediate data is set', () => {
+  it('given empty style data, when appended, then only an empty intermediate style id is set', () => {
     const element = document.createElement('div')
 
     appendIntermediateStyleData(element, emptyStyleData)
 
+    expect(element.dataset[dataIntermediateStyleIdKey]).toBe('')
     expect(element.dataset[dataIntermediateNoPortalLayoutStylesKey]).toBeUndefined()
     expect(element.dataset[dataIntermediateMfeElementKey]).toBeUndefined()
   })

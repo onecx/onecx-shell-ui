@@ -38,6 +38,7 @@ it('given an available user profile, when initialized, then it is published', as
 
   expect(userService.profile$.publish).toHaveBeenCalledWith(response.userProfile)
   expect(router.navigate).not.toHaveBeenCalled()
+  expect(console.log).toHaveBeenCalledWith('ORGANIZATION : ', 'onecx')
 })
 
 it('given a temporarily failing backend, when initialized, then the profile is published after retrying', async () => {

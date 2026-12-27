@@ -1,6 +1,7 @@
 import { LIVE_ANNOUNCER_ELEMENT_TOKEN } from '@angular/cdk/a11y'
 import { HttpClient } from '@angular/common/http'
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing'
+import { NgZone } from '@angular/core'
 import { TestBed } from '@angular/core/testing'
 import { firstValueFrom } from 'rxjs'
 
@@ -8,6 +9,10 @@ import { provideShellFoundation } from './foundation.providers'
 
 beforeEach(() => {
   TestBed.configureTestingModule({ providers: [provideShellFoundation(), provideHttpClientTesting()] })
+})
+
+it('given the shell, when started, then change detection coalesces events', () => {
+  expect(TestBed.inject(NgZone)).toHaveProperty('shouldCoalesceEventChangeDetection', true)
 })
 
 it('given the shell, when the live announcer element is requested, then a polite live region is attached', () => {

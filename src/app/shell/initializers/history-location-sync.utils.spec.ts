@@ -44,7 +44,9 @@ describe.each(['pushState', 'replaceState'] as const)('history.%s', (method) => 
 
     expect(location.pathname).toBe('/start')
     expect(publish).not.toHaveBeenCalled()
-    expect(console.warn).toHaveBeenCalled()
+    expect(console.warn).toHaveBeenCalledWith(
+      'Navigation ID is -1, indicating a potential invalid microfrontend initialization.'
+    )
   })
 })
 
@@ -54,6 +56,24 @@ it('given a react router initialization, when the state is replaced, then the cu
   expect(location.pathname).toBe('/start')
   expect(history.state).toEqual({ idx: 0 })
   expect(publish).not.toHaveBeenCalled()
+})
+
+it.each([
+  { data: { idx: 0 }, url: '/given', path: '/given' },
+  { data: { idx: 1 }, url: undefined, path: '/start' },
+  { data: { page: 1 }, url: undefined, path: '/start' }
+])(
+  'given the state $data and the url $url, when the state is replaced, then it is published',
+  ({ data, url, path }) => {
+    history.replaceState(data, '', url)
+
+    expect(location.pathname).toBe(path)
+    expect(publish).toHaveBeenCalledWith({ url, isFirst: false })
+  }
+)
+
+it('given no state, when a state is pushed, then it throws', () => {
+  expect(() => history.pushState(null, '', '/stateless')).toThrow(TypeError)
 })
 
 it('given no state, when the state is replaced, then the location is published', () => {

@@ -27,7 +27,10 @@ const response: LoadWorkspaceConfigResponse = {
   slots: [{ name: 'header', components: ['header'] }]
 }
 
-function configureWorkspace(response$: Observable<LoadWorkspaceConfigResponse> = of(response)) {
+function configureWorkspace(
+  response$: Observable<LoadWorkspaceConfigResponse> = of(response),
+  isInitialized = Promise.resolve()
+) {
   const loadWorkspaceConfig = vi.fn(() => response$)
   const navigate = vi.fn()
   const publishWorkspace = vi.fn().mockResolvedValue(undefined)
@@ -40,7 +43,7 @@ function configureWorkspace(response$: Observable<LoadWorkspaceConfigResponse> =
       {
         provide: AppStateService,
         useValue: {
-          isAuthenticated$: { isInitialized: Promise.resolve() },
+          isAuthenticated$: { isInitialized },
           currentWorkspace$: { publish: publishWorkspace }
         }
       },
@@ -119,6 +122,21 @@ it('given a temporarily failing backend, when initialized, then the workspace is
   expect(workspace.navigate).not.toHaveBeenCalled()
 })
 
+it('given a URL cleaned up during authentication, when initialized, then the cleaned path is requested', async () => {
+  let authenticate!: () => void
+  const workspace = configureWorkspace(of(response), new Promise<void>((resolve) => (authenticate = resolve)))
+  const originalUrl = location.href
+  history.replaceState(null, '', '/admin?code=secret')
+  const initialization = initialize(workspace)
+
+  history.replaceState(null, '', '/admin')
+  authenticate()
+  await initialization
+  history.replaceState(null, '', originalUrl)
+
+  expect(workspace.loadWorkspaceConfig).toHaveBeenCalledWith({ path: '/admin' })
+})
+
 it('given an internal shell route, when initialized, then no workspace is requested', async () => {
   const workspace = configureWorkspace()
   const originalUrl = location.href
@@ -131,9 +149,17 @@ it('given an internal shell route, when initialized, then no workspace is reques
 })
 
 it('given an unavailable workspace, when initialized, then the error page is opened without publishing', async () => {
-  const workspace = configureWorkspace(throwError(() => new Error('Workspace unavailable')))
+  let attempts = 0
+  const workspace = configureWorkspace(
+    throwError(() => {
+      attempts++
+      return new Error('Workspace unavailable')
+    })
+  )
 
   await initialize(workspace)
+
+  expect(attempts).toBe(4)
 
   expect(workspace.navigate).toHaveBeenCalledWith(['portal-initialization-error-page'], expect.anything())
   expect(workspace.initRoutes).not.toHaveBeenCalled()

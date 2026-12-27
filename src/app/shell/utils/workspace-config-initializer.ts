@@ -30,8 +30,10 @@ interface LoadDependencies {
   router: Router
 }
 
-async function loadWorkspaceConfig(path: string, { bff, appState, router }: LoadDependencies) {
+async function loadWorkspaceConfig({ bff, appState, router }: LoadDependencies) {
   await appState.isAuthenticated$.isInitialized
+  // Read after authentication, which removes its parameters from the URL
+  const path = getLocation().applicationPath
   return firstValueFrom(
     bff.loadWorkspaceConfig({ path }).pipe(
       retry({ delay: 500, count: 3 }),
@@ -52,10 +54,9 @@ export async function workspaceConfigInitializer(
   const parameters = inject(ParametersService)
   const router = inject(Router)
 
-  const { applicationPath } = getLocation()
-  if (applicationPath.startsWith(`/${internalShellRoute}/`)) return
+  if (getLocation().applicationPath.startsWith(`/${internalShellRoute}/`)) return
 
-  const config = await loadWorkspaceConfig(applicationPath, { bff, appState, router })
+  const config = await loadWorkspaceConfig({ bff, appState, router })
   if (!config) return
 
   const { routes, components, slots, theme } = config

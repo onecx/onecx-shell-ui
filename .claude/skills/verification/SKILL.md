@@ -56,9 +56,12 @@ stops that error later, so it is yours to find; it does not make the command opt
 | 8   | browser check: the built shell with a mock BFF, [running-app.md](running-app.md) | every line `PASS`                                                  | **no**           |
 
 - Guardrail (no code files: "not run"): rules and testing rules are in [copilot-instructions.md](../../../.github/copilot-instructions.md).
-  In a checkout with `node_modules` it runs out of memory (exit 134). Run it on the staged changes in a
-  temporary worktree instead. This covers committed and staged changes and leaves your checkout untouched, so it
-  is also right when you were asked to change nothing:
+  It needs a 6 GB heap, or it runs out of memory (exit 134). Allow 15 minutes. Not 0: do not commit.
+  ```sh
+  NODE_OPTIONS=--max-old-space-size=6144 npx --prefer-offline -y @onecx/guardrail@latest --staged
+  ```
+  Changes that are already committed are not staged any more. Check them in a temporary worktree (under a minute,
+  your checkout stays untouched):
   ```sh
   base=$(git merge-base HEAD origin/main); d=$(mktemp -d)/check && git worktree add -q --detach "$d" "$base"
   git diff --cached --binary "$base" | git -C "$d" apply --index

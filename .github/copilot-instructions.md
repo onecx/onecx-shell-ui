@@ -5,7 +5,7 @@ Before every commit and before opening or updating a pull request, follow
 
 ## Clean Code Guardrail
 
-After the work is done and **before every commit**, stage your changes (`git add <files>`) and run the OneCX guardrail on them. It is a deterministic Clean Code and architecture check (function and file size, complexity, nesting, parameters, boolean flags, fan-out, cycles, duplicates, suppressions). Any non-zero exit code means: do not commit (`1` = violations, `2` = tool error; fix the setup, do not skip the check). There is no workspace task for it; run the snippet directly from the repository root. It needs Node 20+ and, for the fallback, an authenticated `gh` CLI. If it runs out of memory in a checkout with `node_modules`, use the temporary-worktree command in the verification skill.
+After the work is done and **before every commit**, stage your changes (`git add <files>`) and run the OneCX guardrail on them. It is a deterministic Clean Code and architecture check (function and file size, complexity, nesting, parameters, boolean flags, fan-out, cycles, duplicates, suppressions). Any non-zero exit code means: do not commit (`1` = violations, `2` = tool error; fix the setup, do not skip the check). There is no workspace task for it; run the snippet directly from the repository root. It needs Node 20+ and, for the fallback, an authenticated `gh` CLI. In a checkout with `node_modules`, set `NODE_OPTIONS=--max-old-space-size=6144`, or it runs out of memory.
 
 ```sh
 G="${TMPDIR:-/tmp}/onecx-guardrail"

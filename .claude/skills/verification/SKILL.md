@@ -9,7 +9,7 @@ Run commands from the repository root. **Do this, in order:**
 
 1. Find your rows in section 1. Before anything else, list their command numbers (section 2), one todo each.
 2. Run every command on your list, on the final version, **then** commit and report. A one-line fix gets the same
-   commands as a large one. Taking an hour is normal: this runs in unattended pipelines, and nobody else runs
+   commands as a large one. Where the commit hook runs commands 5–7 (section 2), the commit is that run. Taking an hour is normal: this runs in unattended pipelines, and nobody else runs
    these for you. None of these is a reason to skip one: "small change", "slow", "CI runs it", "a person should
    look", "I checked that one file with `eslint`, `prettier` or `tsc`".
 
@@ -44,11 +44,16 @@ Stage **every** changed file first, modified ones too (`git add <files>`): the g
 **staged content only**. `npm run prettier` and `npm run sonar` pass when nothing is staged, also when your change is already committed. "In the PR check? **no**" means nothing
 stops that error later, so it is yours to find; it does not make the command optional.
 
-Commands 5, 6 and 7 are also in the pre-commit hook (`.husky/pre-commit`), which runs them only when `CI` or
-`FORCE_CI_COMMIT_HOOKS` is on. Check first: `echo "CI=$CI FORCE_CI_COMMIT_HOOKS=$FORCE_CI_COMMIT_HOOKS"`.
+Commands 5, 6 and 7 are also in the pre-commit hook (`.husky/pre-commit`). Check which of you runs them:
+`echo "CI=$CI FORCE_CI_COMMIT_HOOKS=$FORCE_CI_COMMIT_HOOKS"`.
 
-- **Both unset, empty or `false`:** run them yourself.
-- **Either one on:** do not run them yourself. Commit, the hook runs them; report what it printed.
+- **Both unset, empty or `false`:** run them yourself. The hook counts `false` as on, so commit with
+  `env -u CI -u FORCE_CI_COMMIT_HOOKS git commit` to not run them twice.
+- **Either one has another value (also `0`):** do not run them yourself. Commit: the hook runs all three, for any
+  change, and you report what it printed. Run command 8 after the commit, it needs that build. If the commit does not
+  print `CI/FORCE_CI_COMMIT_HOOKS detected`, the hook did not run them (not installed): run them yourself.
+- The hook cannot pass without `SONAR_TOKEN` when `src/` files are staged. Then `unset CI FORCE_CI_COMMIT_HOOKS` and
+  follow the first case.
 
 | #   | Command                                                                          | Success                                                            | In the PR check? |
 | --- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ---------------- |

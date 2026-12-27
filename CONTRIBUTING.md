@@ -9,7 +9,7 @@ Commits are validated locally by [Husky](https://typicode.github.io/husky/) hook
 ### pre-commit
 
 - `npm run lint` and `npm run prettier` run on every commit. `prettier` checks the staged files only; `npm run prettier:all` checks the whole repository.
-- `build`, `test:ci` and `sonar` (plus `test:arch` and `test:a11y` if defined) only run when the `CI` or `FORCE_CI_COMMIT_HOOKS` environment variable is set to something other than `false`.
+- `build`, `test:ci` and `sonar` (plus `test:arch` and `test:a11y` if defined) only run when the `CI` or `FORCE_CI_COMMIT_HOOKS` environment variable is set.
 - `test:ci` type-checks the specs, runs the Vitest unit tests with coverage (`nx test`, see [docs/testing/vitest.md](docs/testing/vitest.md)) and the tool tests (`npm run test:tools`); no browser is needed.
 - Changed code is also mutation tested (`npm run test:mutation`, see [docs/testing/mutation.md](docs/testing/mutation.md)).
 - `sonar` analyses the staged source files under `src/` and needs `SONAR_TOKEN` (optionally `SONAR_HOST_URL`).

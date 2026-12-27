@@ -22,30 +22,24 @@ export function loadPortalLayoutStyles(css: string) {
 
 function loadPortalLayoutStylesStyles(css: string) {
   if (isCssScopeRuleSupported()) {
-    const styleElement = addStyleToHead(
+    addMarkedStyleToHead(
       `
       @scope([${dataStyleIdAttribute}]:not([${dataNoPortalLayoutStylesAttribute}])) to ([${dataStyleIsolationAttribute}]) {
       ${replaceRootWithScope(css)}
     }
     `,
-      {
-        [dataPortalLayoutStylesKey]: ''
-      }
+      dataPortalLayoutStylesKey
     )
-    markElement(styleElement, dataPortalLayoutStylesKey)
   } else {
-    const styleElement = addStyleToHead(
+    const styleElement = addMarkedStyleToHead(
       `
       @supports(@scope([${dataStyleIdAttribute}]:not([${dataNoPortalLayoutStylesAttribute}])) to ([${dataStyleIsolationAttribute}])) {
           ${replaceRootWithScope(css)}
         }
         `,
-      {
-        [dataPortalLayoutStylesKey]: ''
-      }
+      dataPortalLayoutStylesKey
     )
     ;(styleElement as any).onecxOriginalCss = css
-    markElement(styleElement, dataPortalLayoutStylesKey)
   }
 }
 
@@ -53,29 +47,29 @@ function loadPortalLayoutStylesStyles(css: string) {
 // which most likely relies on the fact that the dynamic styles are in a separate style element
 function loadDynamicPortalLayoutStylesStyles(css: string) {
   if (isCssScopeRuleSupported()) {
-    const styleElement = addStyleToHead(
+    addMarkedStyleToHead(
       `
       @scope(body > :not([${dataNoPortalLayoutStylesAttribute}])) to ([${dataStyleIsolationAttribute}]) {
       ${replaceRootWithScope(css)}
     }
       `,
-      {
-        [dataDynamicPortalLayoutStylesKey]: ''
-      }
+      dataDynamicPortalLayoutStylesKey
     )
-    markElement(styleElement, dataDynamicPortalLayoutStylesKey)
   } else {
-    const styleElement = addStyleToHead(
+    const styleElement = addMarkedStyleToHead(
       `
       @supports(@scope(body > :not([${dataNoPortalLayoutStylesAttribute}])) to ([${dataStyleIsolationAttribute}])) {
       ${replaceRootWithScope(css)}
     }
     `,
-      {
-        [dataDynamicPortalLayoutStylesKey]: ''
-      }
+      dataDynamicPortalLayoutStylesKey
     )
     ;(styleElement as any).onecxOriginalCss = css
-    markElement(styleElement, dataDynamicPortalLayoutStylesKey)
   }
+}
+
+function addMarkedStyleToHead(content: string, key: string) {
+  const styleElement = addStyleToHead(content, { [key]: '' })
+  markElement(styleElement, key)
+  return styleElement
 }

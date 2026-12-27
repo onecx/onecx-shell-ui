@@ -16,7 +16,7 @@ describe('HomeComponent', () => {
     })
 
     const component = TestBed.runInInjectionContext(() => new HomeComponent())
-    const next = jest.fn()
+    const next = vi.fn()
     component.workspace$.subscribe(next)
     const workspace: Workspace = {
       baseUrl: '/workspace',

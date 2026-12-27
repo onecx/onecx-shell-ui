@@ -14,7 +14,7 @@ describe('PortalViewportComponent skip link and main landmark', () => {
   const originalUrl = `${globalThis.location.pathname}${globalThis.location.search}`
 
   afterEach(() => {
-    jest.restoreAllMocks()
+    vi.restoreAllMocks()
     globalThis.history.pushState({}, '', originalUrl)
   })
 
@@ -27,7 +27,7 @@ describe('PortalViewportComponent skip link and main landmark', () => {
   })
 
   it('given a global error, when rendered, then exactly one main landmark holds the error page', () => {
-    jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
     const { fixture, globalError$, root } = renderViewport()
 
     globalError$.next('failed')
@@ -61,8 +61,8 @@ describe('PortalViewportComponent skip link and main landmark', () => {
 
 describe('PortalViewportComponent loading state', () => {
   afterEach(() => {
-    jest.restoreAllMocks()
-    jest.useRealTimers()
+    vi.restoreAllMocks()
+    vi.useRealTimers()
   })
 
   it('given content still loading, when rendered, then the main region is busy with a hidden spinner', () => {
@@ -97,14 +97,14 @@ describe('PortalViewportComponent loading state', () => {
   })
 
   it('given loading is signalled repeatedly, when time passes, then "Loading" is announced once', async () => {
-    jest.useFakeTimers()
+    vi.useFakeTimers()
     const showContent$ = new BehaviorSubject(false)
     const { fixture } = renderThemed({ showContent$ })
-    const announce = jest.spyOn(TestBed.inject(LiveAnnouncer), 'announce').mockResolvedValue()
+    const announce = vi.spyOn(TestBed.inject(LiveAnnouncer), 'announce').mockResolvedValue()
 
     showContent$.next(false)
     fixture.detectChanges()
-    await jest.advanceTimersByTimeAsync(5 * LOADING_ANNOUNCE_DELAY_MS)
+    await vi.advanceTimersByTimeAsync(5 * LOADING_ANNOUNCE_DELAY_MS)
 
     expect(announce).toHaveBeenCalledTimes(1)
     expect(announce).toHaveBeenCalledWith('LOADING', 'polite')

@@ -146,7 +146,9 @@
                   "src/app/a11y/axe-helper.ts",
                   "src/app/scope-polyfill/cssom.fake.ts",
                   "src/app/scope-polyfill/polyfill.fixtures.ts",
-                  "src/app/scope-polyfill/scoped-sheet.fixtures.ts"
+                  "src/app/scope-polyfill/scoped-sheet.fixtures.ts",
+                  "src/app/shell/services/routes.service.harness.ts",
+                  "src/test-setup.ts"
                 ]
               },
               {
@@ -211,15 +213,8 @@
               {
                 "id": "local-dev",
                 "name": "Local dev & tests",
-                "summary": "Dev server proxies, lint and Jest setup",
-                "paths": [
-                  "proxy.conf.js",
-                  "proxy.local-env.conf.js",
-                  "eslint.config.mjs",
-                  "jest.config.ts",
-                  "jest.preset.js",
-                  "setup-jest.ts"
-                ]
+                "summary": "Dev server proxies, lint and Vitest setup",
+                "paths": ["proxy.conf.js", "proxy.local-env.conf.js", "eslint.config.mjs", "vitest.config.mts"]
               },
               {
                 "id": "commit-checks",
@@ -302,6 +297,7 @@
     "src/app/app.component.ts": "Root component: sets page language and UI translations.",
     "src/app/shell/utils/initialization-error-handler.utils.ts": "Sends failed startup calls to the initialization error page.",
     "src/app/app.routes.ts": "Shell's own routes: error pages and about page.",
+    "src/app/shell/services/routes.service.harness.ts": "Test setup of the routes service specs.",
     "src/app/shell/services/routes.service.ts": "Turns workspace routes into lazy routes loading remote apps.",
     "src/app/shell/services/shell-title.strategy.ts": "Document title as page name plus workspace name.",
     "src/app/shell/services/navigation-focus.service.ts": "Moves focus and announces the page after navigation.",
@@ -367,9 +363,8 @@
     "module-federation.config.ts": "Shell's federation config: exposes the toast component.",
     "scripts/tailwind-shell-postcss.js": "Runs Tailwind only on the shell-styles entry.",
     "eslint.config.mjs": "ESLint rules for TypeScript, JavaScript and templates.",
-    "jest.config.ts": "Jest config for the shell's unit tests.",
-    "jest.preset.js": "Nx Jest preset without transforms.",
-    "setup-jest.ts": "Angular test environment setup for Jest.",
+    "vitest.config.mts": "Vitest config for the shell's unit tests.",
+    "src/test-setup.ts": "Angular test environment setup for Vitest.",
     "tools/prettier-staged.js": "Checks formatting of staged files with Prettier.",
     "tools/sonar-staged.js": "Runs SonarCloud analysis on staged source files.",
     "tools/staged-files.js": "Lists staged files for the commit checks.",

@@ -11,11 +11,11 @@ import {
 describe('mfRuntimePlugin candidate selection', () => {
   beforeEach(async () => {
     await givenAllowedPackageGroups('@onecx primeng rxjs')
-    jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
   })
 
   afterEach(() => {
-    jest.restoreAllMocks()
+    vi.restoreAllMocks()
     resetShareStore()
   })
 

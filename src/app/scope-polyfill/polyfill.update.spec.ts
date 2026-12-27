@@ -36,12 +36,12 @@ describe('scope polyfill updateStyleSheets', () => {
   beforeEach(() => (disconnectObservers = trackObservers()))
   afterEach(() => {
     disconnectObservers()
-    jest.restoreAllMocks()
+    vi.restoreAllMocks()
   })
 
   it('given no changed elements, when updated, then scoped css is left untouched', () => {
     const sheet = createSheet(scopedCss('.a {color: red;}'))
-    jest.spyOn(document, 'styleSheets', 'get').mockReturnValue(asStyleSheetList(sheet))
+    vi.spyOn(document, 'styleSheets', 'get').mockReturnValue(asStyleSheetList(sheet))
 
     updateStyleSheets([])
 
@@ -51,7 +51,7 @@ describe('scope polyfill updateStyleSheets', () => {
   it('given a change inside the scope, when updated, then the rule points to the matching element', () => {
     const app = renderApp('<p class="a"></p>')
     const sheet = createSheet(scopedCss('.a {color: red;}'))
-    jest.spyOn(document, 'styleSheets', 'get').mockReturnValue(asStyleSheetList(sheet))
+    vi.spyOn(document, 'styleSheets', 'get').mockReturnValue(asStyleSheetList(sheet))
 
     updateStyleSheets([classMutation(app.children[0])])
 
@@ -62,7 +62,7 @@ describe('scope polyfill updateStyleSheets', () => {
     document.body.innerHTML =
       '<div data-style-id="app" data-mfe-element><p class="a"></p></div><div data-style-id="other"><p></p></div>'
     const sheet = createSheet(scopedCss('.a {color: red;}'))
-    jest.spyOn(document, 'styleSheets', 'get').mockReturnValue(asStyleSheetList(sheet))
+    vi.spyOn(document, 'styleSheets', 'get').mockReturnValue(asStyleSheetList(sheet))
 
     updateStyleSheets([classMutation(document.body.children[1].children[0])])
 
@@ -72,7 +72,7 @@ describe('scope polyfill updateStyleSheets', () => {
   it('given a change in a part of the scope without matches, when updated, then the rule is not touched', () => {
     const app = renderApp('<p class="a"></p><div><span></span></div>')
     const sheet = createSheet(scopedCss('.a {color: red;}'))
-    jest.spyOn(document, 'styleSheets', 'get').mockReturnValue(asStyleSheetList(sheet))
+    vi.spyOn(document, 'styleSheets', 'get').mockReturnValue(asStyleSheetList(sheet))
 
     updateStyleSheets([classMutation(app.children[1].children[0])])
 
@@ -82,7 +82,7 @@ describe('scope polyfill updateStyleSheets', () => {
   it('given a wrapper added to the body, when updated, then the rule of its scope is applied', () => {
     const app = renderApp('<p class="a"></p>')
     const sheet = createSheet(scopedCss('.a {color: red;}'))
-    jest.spyOn(document, 'styleSheets', 'get').mockReturnValue(asStyleSheetList(sheet))
+    vi.spyOn(document, 'styleSheets', 'get').mockReturnValue(asStyleSheetList(sheet))
 
     updateStyleSheets([childListMutation(document.body, [app])])
 
@@ -92,7 +92,7 @@ describe('scope polyfill updateStyleSheets', () => {
   it('given a change on the root element outside any scope, when updated, then the rule selects nothing', () => {
     renderApp('<p class="a"></p>')
     const sheet = createSheet(scopedCss('.a {color: red;}'))
-    jest.spyOn(document, 'styleSheets', 'get').mockReturnValue(asStyleSheetList(sheet))
+    vi.spyOn(document, 'styleSheets', 'get').mockReturnValue(asStyleSheetList(sheet))
 
     updateStyleSheets([classMutation(document.documentElement)])
 
@@ -101,7 +101,7 @@ describe('scope polyfill updateStyleSheets', () => {
 
   it('given a transformed sheet, when its style node changes, then all its rules are updated', async () => {
     const sheet = createSheet(scopedCss('.a {color: red;}'))
-    jest.spyOn(document, 'styleSheets', 'get').mockReturnValue(asStyleSheetList(sheet))
+    vi.spyOn(document, 'styleSheets', 'get').mockReturnValue(asStyleSheetList(sheet))
     updateStyleSheets([classMutation(renderApp(''))])
     renderApp('<p class="a"></p>')
 
@@ -113,7 +113,7 @@ describe('scope polyfill updateStyleSheets', () => {
 
   it('given new scoped css in a transformed sheet, when its style node changes, then it is transformed', async () => {
     const sheet = createSheet(scopedCss('.a {color: red;}'))
-    jest.spyOn(document, 'styleSheets', 'get').mockReturnValue(asStyleSheetList(sheet))
+    vi.spyOn(document, 'styleSheets', 'get').mockReturnValue(asStyleSheetList(sheet))
     updateStyleSheets([classMutation(renderApp(''))])
     sheet.insertRule(scopedCss('.b {color: blue;}'), 0)
     renderApp('<p class="b"></p>')
@@ -126,11 +126,11 @@ describe('scope polyfill updateStyleSheets', () => {
 
   it('given a sheet transformed twice, when its style node changes, then it is updated once', async () => {
     const sheet = createSheet(scopedCss('.a {color: red;}'))
-    jest.spyOn(document, 'styleSheets', 'get').mockReturnValue(asStyleSheetList(sheet))
+    vi.spyOn(document, 'styleSheets', 'get').mockReturnValue(asStyleSheetList(sheet))
     updateStyleSheets([classMutation(renderApp(''))])
     sheet.insertRule(scopedCss('.b {color: blue;}'), 0)
     updateStyleSheets([classMutation(renderApp(''))])
-    const update = jest.spyOn(CssStyleSheetHandler, 'updateScopedSheet')
+    const update = vi.spyOn(CssStyleSheetHandler, 'updateScopedSheet')
 
     sheet.ownerNode.append('changed')
     await flushObservers()
@@ -153,7 +153,7 @@ describe('scope polyfill createNodeList', () => {
   })
 
   it('given nodes, when forEach is used, then each node is passed', () => {
-    const visit = jest.fn()
+    const visit = vi.fn()
 
     createNodeList(nodes).forEach(visit)
 

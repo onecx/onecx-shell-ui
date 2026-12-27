@@ -2,5 +2,11 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {},
   "include": ["src/**/*.ts"],
-  "exclude": ["src/**/*.spec.ts", "src/**/*.harness.ts", "src/app/shared/mocks/**", "src/app/a11y/**"]
+  "exclude": [
+    "src/test-setup.ts",
+    "src/**/*.spec.ts",
+    "src/**/*.harness.ts",
+    "src/app/shared/mocks/**",
+    "src/app/a11y/**"
+  ]
 }

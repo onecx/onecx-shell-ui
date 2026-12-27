@@ -38,7 +38,7 @@ const logoutButton = (fixture: ComponentFixture<unknown>) =>
 
 describe('InitializationErrorPageComponent', () => {
   afterEach(() => {
-    jest.restoreAllMocks()
+    vi.restoreAllMocks()
   })
 
   it('given error details in the URL fragment, when rendered, then displays each of them', async () => {
@@ -87,7 +87,7 @@ describe('InitializationErrorPageComponent', () => {
 
   it('given the error page, when the logout button is clicked, then publishes a logout event', async () => {
     const fixture = await renderPage(null)
-    const publish = jest
+    const publish = vi
       .spyOn(fixture.componentInstance.eventsTopic, 'publish')
       .mockImplementation(() => Promise.resolve())
 
@@ -98,7 +98,7 @@ describe('InitializationErrorPageComponent', () => {
 
   it('given the error page, when destroyed, then releases the events topic', async () => {
     const fixture = await renderPage(null)
-    const destroy = jest.spyOn(fixture.componentInstance.eventsTopic, 'destroy')
+    const destroy = vi.spyOn(fixture.componentInstance.eventsTopic, 'destroy')
 
     fixture.destroy()
 

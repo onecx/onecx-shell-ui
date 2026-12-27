@@ -17,11 +17,11 @@ function alignedVersionFor(requiredVersions: string[]) {
 describe('mfRuntimePlugin required version of a section', () => {
   beforeEach(async () => {
     await givenAllowedPackageGroups('@onecx')
-    jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
   })
 
   afterEach(() => {
-    jest.restoreAllMocks()
+    vi.restoreAllMocks()
     resetShareStore()
   })
 

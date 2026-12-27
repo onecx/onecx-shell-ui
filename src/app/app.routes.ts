@@ -4,6 +4,9 @@ import { loadAvailablePreloaders } from './shell/utils/preloader.utils'
 // Initialization error page is lazy-loaded via InitErrorModule
 export const internalShellRoute = 'onecx-shell'
 
+/** Route data key marking a shell route generated for a workspace microfrontend. */
+export const MFE_ROUTE_DATA_KEY = 'isMfeRoute'
+
 export const appRoutes: Route[] = [
   {
     path: 'portal-initialization-error-page',

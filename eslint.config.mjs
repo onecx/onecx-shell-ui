@@ -29,7 +29,11 @@ export default [
         projectService: {
           // Component .harness.ts files are excluded from tsconfig.app.json
           // and not matched by tsconfig.spec.json's include globs
-          allowDefaultProject: ['src/app/shell/components/*/*.harness.ts']
+          allowDefaultProject: [
+            'src/app/shell/components/*/*.harness.ts',
+            'src/app/remotes/*/*.harness.ts',
+            'src/app/shell/services/*.harness.ts'
+          ]
         }
       }
     },

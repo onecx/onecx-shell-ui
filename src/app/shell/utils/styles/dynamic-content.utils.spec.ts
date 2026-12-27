@@ -1,12 +1,8 @@
+import { APP_ID, Injector } from '@angular/core'
+
 import { dataIntermediateStyleIdKey, dataStyleIdKey } from '@onecx/angular-utils'
-import { getStyleDataFromInjector } from '@onecx/angular-utils/style'
 
 import { ensureCreateOnecxDynamicContainer, ensureCreateOnecxElement } from './dynamic-content.utils'
-
-jest.mock('@onecx/angular-utils/style', () => {
-  const actual = jest.requireActual('@onecx/angular-utils/style')
-  return { ...actual, getStyleDataFromInjector: jest.fn() }
-})
 
 type MarkedElement = HTMLElement & { onecx?: { markers: string[] } }
 
@@ -17,48 +13,75 @@ type DynamicDocument = Document & {
 
 const dynamicDocument = document as DynamicDocument
 
-describe('dynamic content utils', () => {
+function addStyledElement(tagName: string, styleId: string) {
+  const element = document.createElement(tagName)
+  element.dataset[dataStyleIdKey] = styleId
+  document.body.appendChild(element)
+  return element
+}
+
+function resetDocument() {
+  document.body.innerHTML = ''
+  globalThis.onecxTriggerElement = null
+  jest.restoreAllMocks()
+}
+
+describe('createOnecxElement', () => {
   beforeEach(() => {
-    document.body.innerHTML = ''
-    globalThis.onecxTriggerElement = null
-    jest.restoreAllMocks()
-    jest.mocked(getStyleDataFromInjector).mockReset().mockReturnValue(null)
-  })
-
-  it('creates elements with style data from the injector or trigger element', () => {
+    resetDocument()
     ensureCreateOnecxElement()
-    const plain = dynamicDocument.createOnecxElement({ this: {} }, 'span')
-    expect(plain.onecx?.markers).toContain('createOnecxElement')
-
-    const triggerElement = document.createElement('button')
-    triggerElement.dataset[dataStyleIdKey] = 'product|app'
-    document.body.appendChild(triggerElement)
-    globalThis.onecxTriggerElement = triggerElement
-    const fromTrigger = dynamicDocument.createOnecxElement({ this: {} }, 'button')
-    expect(fromTrigger.dataset[dataIntermediateStyleIdKey]).toBe('product|app')
-
-    jest.mocked(getStyleDataFromInjector).mockReturnValue({
-      styleId: 'injector|app',
-      noPortalLayoutStyles: undefined,
-      mfeElement: undefined
-    })
-    globalThis.onecxTriggerElement = null
-    const fromInjector = dynamicDocument.createOnecxElement({ this: {} }, 'i')
-    expect(fromInjector.dataset[dataIntermediateStyleIdKey]).toBe('injector|app')
   })
 
-  it('creates styled dynamic containers and warns when their source has no style data', () => {
+  it('given no style data source, when an element is created, then it is marked as created by OneCX', () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+
+    const element = dynamicDocument.createOnecxElement({ this: {} }, 'span')
+
+    expect(element.onecx?.markers).toContain('createOnecxElement')
+    expect(element.dataset[dataIntermediateStyleIdKey]).toBeUndefined()
+  })
+
+  it('given a styled trigger element, when an element is created, then it inherits the trigger style id', () => {
+    globalThis.onecxTriggerElement = addStyledElement('button', 'product|app')
+
+    const element = dynamicDocument.createOnecxElement({ this: {} }, 'button')
+
+    expect(element.dataset[dataIntermediateStyleIdKey]).toBe('product|app')
+  })
+
+  it('given a calling context with an injector, when an element is created, then it takes the style id of the app element', () => {
+    addStyledElement('ocx-injected-app', 'injector|app')
+    const injector = Injector.create({
+      providers: [{ provide: APP_ID, useValue: { appElementName: 'ocx-injected-app' } }]
+    })
+
+    const element = dynamicDocument.createOnecxElement({ this: { injector } }, 'i')
+
+    expect(element.dataset[dataIntermediateStyleIdKey]).toBe('injector|app')
+  })
+})
+
+describe('createOnecxDynamicContainer', () => {
+  beforeEach(() => {
+    resetDocument()
     ensureCreateOnecxDynamicContainer()
-    const app = document.createElement('ocx-app')
-    app.dataset[dataStyleIdKey] = 'product|app'
-    document.body.appendChild(app)
+  })
+
+  it('given a styled app element, when a container is created, then it is added to body with the app style id', () => {
+    addStyledElement('ocx-app', 'product|app')
+
     const container = dynamicDocument.createOnecxDynamicContainer('section', 'ocx-app')
+
     expect(container.dataset[dataStyleIdKey]).toBe('product|app')
     expect(container.parentElement).toBe(document.body)
+  })
 
-    const warning = jest.spyOn(console, 'warn').mockImplementation()
-    const plainContainer = dynamicDocument.createOnecxDynamicContainer('section', 'missing-app')
-    expect(plainContainer.dataset[dataStyleIdKey]).toBeUndefined()
+  it('given no app element, when a container is created, then it has no style data and a warning is logged', () => {
+    const warning = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+
+    const container = dynamicDocument.createOnecxDynamicContainer('section', 'missing-app')
+
+    expect(container.dataset[dataStyleIdKey]).toBeUndefined()
     expect(warning).toHaveBeenCalledWith(
       'Could not find style data for app element, dynamic container will be created without style data',
       { elementName: 'missing-app' }

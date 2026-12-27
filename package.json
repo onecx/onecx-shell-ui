@@ -36,7 +36,7 @@
     "sonar": "npm run sonar:staged",
     "sonar:staged": "node tools/sonar-staged.js",
     "sonar:all": "sonar-scanner-npm",
-    "test:tools": "node --test tools/*.test.cjs",
+    "test:tools": "node --test tools/*.test.cjs .github/scripts/*.test.mjs",
     "prettier": "npm run prettier:staged",
     "prettier:all": "prettier -c --cache .",
     "prettier:staged": "node tools/prettier-staged.js",
@@ -44,11 +44,6 @@
     "apigen-format": "npx prettier $npm_package_config_openapiYaml --write && npx prettier $npm_package_config_openapiOutput/**/* --write",
     "apigen-generate": "openapi-generator-cli generate -i $npm_package_config_openapiYaml -g typescript-angular -c apigen.yaml -o $npm_package_config_openapiOutput --type-mappings=AnyType=object,set=Array",
     "apigen": "npm run apigen-cleanup && npm run apigen-generate && npm run apigen-format"
-  },
-  "husky": {
-    "hooks": {
-      "pre-commit": "pretty-quick --staged"
-    }
   },
   "nx": {
     "includedScripts": []

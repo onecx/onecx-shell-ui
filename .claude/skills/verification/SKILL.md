@@ -57,7 +57,8 @@ r="RUN 5 6 7"; for v in "$CI" "$FORCE_CI_COMMIT_HOOKS"; do case "$v" in ""|false
 - It prints `SKIP 5 6 7`: do **not** run commands 5, 6 and 7. `git commit` runs them for you. If 8 is on your list,
   run 8 **after** `git commit`.
 - Skipping 5, 6, 7 after `SKIP 5 6 7` is the only allowed skip. 4, 5b and 8 are not 5, 6 or 7: the hook does not run them.
-- Never set, change or unset `CI`, `FORCE_CI_COMMIT_HOOKS` or `HUSKY`. Never commit with `--no-verify` or `-n`.
+- Never set, change or unset `CI`, `FORCE_CI_COMMIT_HOOKS` or `HUSKY`. Never commit with `--no-verify` or `-n`,
+  not for a single command either (`CI= git commit`, `env -u CI ...`), and never change `core.hooksPath`.
 - After `SKIP 5 6 7`, `git commit` takes over 30 minutes on a busy machine: run it in the background and wait.
 - If `git commit` fails in the hook: fix the cause and run `git commit` again, not the failed command by itself. If
   the cause is a missing `SONAR_TOKEN`, you cannot fix it: do not commit, report it.
@@ -89,7 +90,8 @@ r="RUN 5 6 7"; for v in "$CI" "$FORCE_CI_COMMIT_HOOKS"; do case "$v" in ""|false
   (cd "$d" && npx --prefer-offline -y @onecx/guardrail@latest --staged); rc=$?
   git worktree remove --force "$d"; (exit $rc)   # not 0: do not commit
   ```
-- Sonar needs `SONAR_TOKEN`. Without it the command fails for staged `src/` files: write "not run, no token".
+- Sonar needs `SONAR_TOKEN`. Without it the command fails for staged `src/` files. After `RUN 5 6 7`: write
+  "not run, no token". After `SKIP 5 6 7`: see step A.
   The Sonar quality gate still runs on the pull request and is required.
 - On a busy machine: command 3 takes six minutes, 5 eight, 6 over 25 (CI: seconds, one, five).
 - Changes to `.npmrc`, `package*.json` or `pre_loaders/` also need the install-script policy (needs npm 12):

@@ -23,7 +23,6 @@ describe('SlotGroupComponent styling', () => {
 
   beforeEach(() => {
     fakeSlotGroupEnvironment()
-    jest.spyOn(console, 'log').mockImplementation(() => undefined)
     fixture = createSlotGroup()
   })
 

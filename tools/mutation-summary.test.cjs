@@ -22,3 +22,9 @@ test('given a timed out and an uncovered mutant, when summarised, then only the 
 test('given no valid mutant, when summarised, then that is said', () => {
   assert.equal(mutationSummary(report()), '## Mutation testing\n\nNo mutants to test.\n')
 })
+
+test('given ignored static mutants, when summarised, then their number is shown', () => {
+  const ignored = { ...mutant('Ignored', 1), statusReason: 'Static mutant (and "ignoreStatic" was enabled)' }
+
+  assert.match(mutationSummary(report(ignored, mutant('Killed', 2))), /Static mutants ignored: 1\./)
+})

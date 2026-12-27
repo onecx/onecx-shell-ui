@@ -72,7 +72,7 @@ r="RUN 5 6 7"; for v in "$CI" "$FORCE_CI_COMMIT_HOOKS"; do case "$v" in ""|false
 | 3   | `npm run lint` (`src/` only)                                                     | `0 errors` (warnings exist on main)                                | yes              |
 | 4   | `npx vitest run <path to spec> --coverage.enabled=false` while working           | `Tests  N passed`                                                  | part of 5        |
 | 5   | `npm run test:ci` (spec types, Vitest, `test:tools`; 6 GB)                       | no failed suite, `ℹ fail 0`                                        | yes              |
-| 5b  | `npm run test:mutation` on the changed code, see section 3                       | no `Survived` or `NoCoverage` mutant in your lines                 | reports only     |
+| 5b  | `npm run test:mutation` on the changed code, see section 3                       | no `Survived` or `NoCoverage` mutant in your lines                 | yes              |
 | 6   | `npm run build` (preloaders, then shell)                                         | `Successfully ran target build for project onecx-shell-ui`, exit 0 | yes              |
 | 7   | `npm run sonar`                                                                  | `no issues on new or changed lines`                                | Sonar gate       |
 | 8   | browser check: the built shell with a mock BFF, [running-app.md](running-app.md) | every line `PASS`                                                  | **no**           |
@@ -114,11 +114,13 @@ r="RUN 5 6 7"; for v in "$CI" "$FORCE_CI_COMMIT_HOOKS"; do case "$v" in ""|false
   npm run test:mutation -- --mutate 'src/app/path/a.ts:10-24,src/app/path/b.ts'
   node tools/mutation-files.js origin/main   # lists the files the pull request run mutates
   node tools/mutation-summary.js             # lists the mutants that are left
+  node tools/mutation-gate.js origin/main    # after `git commit`: the pull request check, must exit 0
   ```
   `Timeout` counts as detected but depends on the machine's load, so do not rely on it for your lines.
   `Survived`: add or sharpen an assertion on the behaviour. `NoCoverage`: add the missing test. A mutant that no test
   can ever notice usually means redundant code: simplify it. If it cannot be simplified, name it and the reason in
-  the pull request. See [mutation.md](../../../docs/testing/mutation.md).
+  the pull request and ask a person: the check `mutation-check` stays red until a person accepts the mutant. Never edit
+  `tools/mutation-accepted.json` and never write a `// Stryker disable` comment. See [mutation.md](../../../docs/testing/mutation.md).
 - **New behaviour:** a test that fails if the behaviour is missing. Show it the same way.
 - **Refactoring:** existing tests stay unchanged. Otherwise explain every changed test.
 - **Command 8 on your list:** your changed lines must run in the browser. Follow

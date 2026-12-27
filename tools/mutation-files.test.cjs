@@ -1,16 +1,12 @@
 const assert = require('node:assert/strict')
 const { test } = require('node:test')
-const { mutationFiles } = require('./mutation-files.js')
+const { mutationPlan } = require('./mutation-files.js')
 
 const sources = [
   'src/app/a/thing.service.ts',
   'src/scope-polyfill/utils.ts',
   'src/app/shared/generated/api.ts',
-  'src/app/a/thing.harness.ts',
-  'src/app/a/thing.fixtures.ts',
-  'src/app/a/thing.fake.ts',
   'src/app/a/types.d.ts',
-  'src/app/a/a,b.ts',
   'src/app/a/page.component.ts',
   'src/app/a/focus.service.ts',
   'src/app/a/legacy-style.utils.ts',
@@ -18,57 +14,86 @@ const sources = [
 ]
 const exists = (file) => sources.includes(file)
 
-test('given a changed source, when listing, then it is mutated', () => {
-  assert.deepEqual(mutationFiles(['src/app/a/thing.service.ts'], exists), ['src/app/a/thing.service.ts'])
+const modified = (file) => ({ before: file, after: file })
+const plan = (...changes) => mutationPlan(changes, exists)
+const files = (...changed) => plan(...changed.map(modified)).sources.map(({ file }) => file)
+
+test('given a changed source, when planning, then it is mutated without a comparison', () => {
+  const thing = 'src/app/a/thing.service.ts'
+
+  assert.deepEqual(plan(modified(thing)).sources, [{ file: thing, before: thing, testsChanged: false }])
 })
 
-test('given a changed spec and its changed source, when listing, then the source is listed once', () => {
-  const changed = ['src/app/a/thing.service.spec.ts', 'src/app/a/thing.service.ts']
+test('given a changed spec and its changed source, when planning, then the source is listed once and compared', () => {
+  const thing = 'src/app/a/thing.service.ts'
 
-  assert.deepEqual(mutationFiles(changed, exists), ['src/app/a/thing.service.ts'])
+  assert.deepEqual(plan(modified('src/app/a/thing.service.spec.ts'), modified(thing)).sources, [
+    { file: thing, before: thing, testsChanged: true }
+  ])
 })
 
-test('given a changed spec for one aspect, when listing, then the source it tests is mutated', () => {
-  assert.deepEqual(mutationFiles(['src/app/a/thing.service.errors.spec.ts'], exists), ['src/app/a/thing.service.ts'])
+test('given a changed spec for one aspect, when planning, then the source it tests is mutated', () => {
+  assert.deepEqual(files('src/app/a/thing.service.errors.spec.ts'), ['src/app/a/thing.service.ts'])
 })
 
-test('given a changed scope polyfill spec, when listing, then the polyfill source is mutated', () => {
-  assert.deepEqual(mutationFiles(['src/app/scope-polyfill/utils-dom.spec.ts'], exists), ['src/scope-polyfill/utils.ts'])
+test('given a changed scope polyfill spec, when planning, then the polyfill source is mutated', () => {
+  assert.deepEqual(files('src/app/scope-polyfill/utils-dom.spec.ts'), ['src/scope-polyfill/utils.ts'])
 })
 
-test('given a spec without a tested source, when listing, then nothing is listed', () => {
-  assert.deepEqual(mutationFiles(['src/app/a/other.spec.ts'], exists), [])
+test('given changed test helpers, when planning, then the source they help to test is mutated', () => {
+  for (const kind of ['harness', 'fixtures', 'fake']) {
+    assert.deepEqual(files(`src/app/a/thing.${kind}.ts`), ['src/app/a/thing.service.ts'])
+  }
 })
 
-test('given files that are not mutated, when listing, then nothing is listed', () => {
-  const changed = [
-    'src/app/shared/generated/api.ts',
-    'src/app/a/thing.harness.ts',
-    'src/app/a/thing.fixtures.ts',
-    'src/app/a/thing.fake.ts',
-    'src/app/a/types.d.ts',
-    'src/app/a/a,b.ts',
-    'src/main.ts',
-    'README.md'
+test('given a spec without a source of its name, when planning, then it is reported as unmatched', () => {
+  const spec = 'src/app/a/other.spec.ts'
+
+  assert.deepEqual(plan(modified(spec)), { sources: [], unmatched: [spec] })
+})
+
+test('given files that are neither sources nor tests, when planning, then nothing is mutated', () => {
+  assert.deepEqual(files('src/app/shared/generated/api.ts', 'src/app/a/types.d.ts', 'src/main.ts', 'README.md'), [])
+})
+
+test('given a source whose name Stryker would misread, when planning, then it is refused', () => {
+  assert.throws(() => files('src/app/a/a,b.ts'), /Rename src\/app\/a\/a,b\.ts/)
+})
+
+test('given a deleted source, when planning, then it is not mutated', () => {
+  assert.deepEqual(plan({ before: 'src/app/a/removed.ts' }).sources, [])
+})
+
+test('given a deleted spec, when planning, then its source is mutated and compared', () => {
+  assert.deepEqual(plan({ before: 'src/app/a/focus.spec.ts' }).sources, [
+    { file: 'src/app/a/focus.service.ts', before: 'src/app/a/focus.service.ts', testsChanged: true }
+  ])
+})
+
+test('given a new spec, when planning, then its source is mutated without a comparison', () => {
+  assert.deepEqual(plan({ after: 'src/app/a/focus.spec.ts' }).sources, [
+    { file: 'src/app/a/focus.service.ts', before: 'src/app/a/focus.service.ts', testsChanged: false }
+  ])
+})
+
+test('given a moved source and its deleted spec, when planning, then the source is compared with its old path', () => {
+  const changes = [
+    { before: 'src/app/old/focus.service.ts', after: 'src/app/a/focus.service.ts' },
+    { before: 'src/app/old/focus.service.spec.ts' }
   ]
 
-  assert.deepEqual(mutationFiles(changed, exists), [])
+  assert.deepEqual(plan(...changes).sources, [
+    { file: 'src/app/a/focus.service.ts', before: 'src/app/old/focus.service.ts', testsChanged: true }
+  ])
 })
 
-test('given a deleted source, when listing, then it is not listed', () => {
-  assert.deepEqual(mutationFiles(['src/app/a/removed.ts'], exists), [])
+test('given a test helper that became a source, when planning, then all of it is new', () => {
+  const change = { before: 'src/app/a/focus.fake.ts', after: 'src/app/a/focus.service.ts' }
+
+  assert.equal(plan(change).sources[0].before, undefined)
 })
 
-test('given a spec for one part of a component, when listing, then the component is mutated', () => {
-  assert.deepEqual(mutationFiles(['src/app/a/page-favicon.component.spec.ts'], exists), ['src/app/a/page.component.ts'])
-})
-
-test('given a spec for one part of a service, when listing, then the service is mutated', () => {
-  assert.deepEqual(mutationFiles(['src/app/a/focus.announcement.spec.ts'], exists), ['src/app/a/focus.service.ts'])
-})
-
-test('given a spec for one part of a utility, when listing, then the utility is mutated', () => {
-  const changed = ['src/app/a/legacy-style.selectors.spec.ts']
-
-  assert.deepEqual(mutationFiles(changed, exists), ['src/app/a/legacy-style.utils.ts'])
+test('given a spec for one part of a component or utility, when planning, then that is mutated', () => {
+  assert.deepEqual(files('src/app/a/page-favicon.component.spec.ts'), ['src/app/a/page.component.ts'])
+  assert.deepEqual(files('src/app/a/legacy-style.selectors.spec.ts'), ['src/app/a/legacy-style.utils.ts'])
 })

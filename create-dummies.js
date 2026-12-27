@@ -58,32 +58,41 @@ async function main() {
     const folders = await fs.readdir('./pre_loaders')
 
     for (const folder of folders) {
-      const folderPath = path.join('./pre_loaders', folder)
-      const folderStat = await fs.stat(folderPath)
-      if (!folderStat.isDirectory()) continue
-
-      const packagePath = path.join('./pre_loaders', folder, 'package.json')
-      const packageFile = await fs.readFile(packagePath, 'utf-8')
-      const packageContent = JSON.parse(packageFile)
-
-      let output = ''
-
-      for (const dependency of Object.keys(packageContent.dependencies)) {
-        if (DEPENDENCY_BLACKLIST.includes(dependency)) continue
-        output += `import("${dependency}");\n`
-        const subImports = await generateImportsForSubpackages(dependency, folder)
-        output += subImports
-      }
-
-      output += 'export default {};\n'
-
-      const dummyPath = path.join('./pre_loaders', folder, 'src/dummy.ts')
-      await fs.writeFile(dummyPath, output)
+      await writeDummyFile(folder)
     }
   } catch (err) {
     console.error('Error:', err)
     process.exit(1)
   }
+}
+
+async function writeDummyFile(folder) {
+  const folderPath = path.join('./pre_loaders', folder)
+  const folderStat = await fs.stat(folderPath)
+  if (!folderStat.isDirectory()) return
+
+  const packagePath = path.join('./pre_loaders', folder, 'package.json')
+  const packageFile = await fs.readFile(packagePath, 'utf-8')
+  const packageContent = JSON.parse(packageFile)
+
+  const output = await generateImports(Object.keys(packageContent.dependencies), folder)
+
+  const dummyPath = path.join('./pre_loaders', folder, 'src/dummy.ts')
+  await fs.writeFile(dummyPath, output)
+}
+
+async function generateImports(dependencies, folder) {
+  let output = ''
+
+  for (const dependency of dependencies) {
+    if (DEPENDENCY_BLACKLIST.includes(dependency)) continue
+    output += `import("${dependency}");\n`
+    const subImports = await generateImportsForSubpackages(dependency, folder)
+    output += subImports
+  }
+
+  output += 'export default {};\n'
+  return output
 }
 
 async function generateImportsForSubpackages(dependency, folder) {
@@ -92,20 +101,23 @@ async function generateImportsForSubpackages(dependency, folder) {
     const dependencyPackage = await fs.readFile(dependencyPackagePath, 'utf-8')
     const packageContent = JSON.parse(dependencyPackage)
 
-    let output = ''
-    if ('exports' in packageContent) {
-      for (const exportKey of Object.keys(packageContent.exports)) {
-        if (EXPORTS_BLACKLIST.includes(exportKey)) continue
-        const fullPackage = `${dependency}/${removeExportPrefix(exportKey)}`
-        if (FULL_PACKAGE_BLACKLIST.includes(fullPackage)) continue
-        output += `import("${fullPackage}");\n`
-      }
-    }
-    return output
+    if (!('exports' in packageContent)) return ''
+    return generateImportsForExports(dependency, Object.keys(packageContent.exports))
   } catch (err) {
     console.error(`Could not find package.json for dependency ${dependency}`, err)
     return ''
   }
+}
+
+function generateImportsForExports(dependency, exportKeys) {
+  let output = ''
+  for (const exportKey of exportKeys) {
+    if (EXPORTS_BLACKLIST.includes(exportKey)) continue
+    const fullPackage = `${dependency}/${removeExportPrefix(exportKey)}`
+    if (FULL_PACKAGE_BLACKLIST.includes(fullPackage)) continue
+    output += `import("${fullPackage}");\n`
+  }
+  return output
 }
 
 function removeExportPrefix(str) {

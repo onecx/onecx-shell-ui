@@ -47,12 +47,15 @@ describe('PortalViewportComponent regions', () => {
     expect(contentInfo[0].getAttribute('name')).toBe('onecx-shell-body-footer')
   })
 
+  // The horizontal menu is mapped into the header slot group, so it gets no navigation landmark (deliberate limitation)
   it.each(['onecx-shell-header.center', 'onecx-shell-header.end'])(
-    'given content only on %s, when rendered, then the header is the banner',
+    'given content only on %s, when rendered, then the header is the banner and no navigation exists',
     (slot) => {
       const { root } = renderWithSlots([slot])
 
       expectBanner(root)
+      expect(root.querySelector('[role="navigation"]')).toBeNull()
+      expect(root.querySelector('[aria-label="Main navigation"]')).toBeNull()
     }
   )
 
@@ -84,7 +87,10 @@ describe('PortalViewportComponent regions', () => {
     expect(root.querySelector('[role="navigation"]')).toBeNull()
     expect(root.querySelector('[aria-label]')).toBeNull()
     expect(root.querySelector('[role="contentinfo"]')).toBeNull()
+    // Deliberate: while the footer slot group stays unmounted, consumers subscribing to
+    // SLOT_GROUP_RESIZED events for onecx-shell-footer receive no events at all.
     expect(root.querySelector('footer')).toBeNull()
+    expect(root.querySelector('[name="onecx-shell-footer"]')).toBeNull()
   })
 
   it('given footer slot group content, when rendered, then the footer is the only contentinfo', () => {
@@ -133,6 +139,16 @@ describe('PortalViewportComponent regions', () => {
     expect(root.querySelector('[role="navigation"]')).toBeNull()
     expect(root.querySelector('[aria-label="Main navigation"]')).toBeNull()
     expect(root.querySelector('[role="contentinfo"]')).toBeNull()
+  })
+
+  it('given footer slot group content, when the content disappears, then footer and slot group are removed', () => {
+    const { fixture, root } = renderWithSlots(['onecx-shell-footer.end'])
+
+    slotService().slotsWithContent$.next([])
+    fixture.detectChanges()
+
+    expect(root.querySelector('footer')).toBeNull()
+    expect(root.querySelector('[name="onecx-shell-footer"]')).toBeNull()
   })
 
   it('given no theme, when rendered, then the extensions slot stays outside the main landmark', () => {

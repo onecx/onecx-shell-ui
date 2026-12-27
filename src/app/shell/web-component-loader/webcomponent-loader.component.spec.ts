@@ -1,5 +1,6 @@
-import { ElementRef } from '@angular/core'
 import { TestBed } from '@angular/core/testing'
+import { provideRouter } from '@angular/router'
+import { RouterTestingHarness } from '@angular/router/testing'
 import { of } from 'rxjs'
 
 import { AppStateService } from '@onecx/angular-integration-interface'
@@ -9,65 +10,59 @@ import { dataStyleIdKey, dataStyleIsolationKey } from 'src/scope-polyfill/utils'
 import { WebcomponentLoaderComponent } from './webcomponent-loader.component'
 import { WebcomponentLoaderModule } from './webcomponent-loader.module'
 
+const remoteMfe = { appId: 'app', productName: 'product', elementName: 'remote-tag' }
+
+const appStateWith = (currentMfe: Partial<typeof remoteMfe>) => ({
+  provide: AppStateService,
+  useValue: { currentMfe$: { asObservable: () => of(currentMfe) } }
+})
+
+const createLoader = (currentMfe: Partial<typeof remoteMfe>) => {
+  TestBed.configureTestingModule({
+    declarations: [WebcomponentLoaderComponent],
+    providers: [appStateWith(currentMfe)]
+  })
+  return TestBed.createComponent(WebcomponentLoaderComponent)
+}
+
+/** The loader adds the element once the current MFE has arrived, which is asynchronous. */
+const elementAdded = () => new Promise((resolve) => setTimeout(resolve, 0))
+
 describe('WebcomponentLoaderComponent', () => {
-  it('adds a configured remote element with style isolation attributes', async () => {
-    TestBed.configureTestingModule({
-      declarations: [WebcomponentLoaderComponent],
-      providers: [
-        {
-          provide: AppStateService,
-          useValue: {
-            currentMfe$: { asObservable: () => of({ appId: 'app', productName: 'product', elementName: 'remote-tag' }) }
-          }
-        }
-      ]
-    })
-    const fixture = TestBed.createComponent(WebcomponentLoaderComponent)
-    const wrapper = document.createElement('div')
-    fixture.componentInstance.wrapper = new ElementRef(wrapper)
+  it('given a current MFE, when rendered, then its element is added with style isolation data', async () => {
+    const fixture = createLoader(remoteMfe)
 
-    await fixture.componentInstance.ngAfterContentInit()
+    fixture.detectChanges()
+    await elementAdded()
 
-    const element = wrapper.firstElementChild as HTMLElement
-    expect(element.tagName.toLowerCase()).toBe('remote-tag')
-    expect(element.dataset[dataStyleIdKey]).toBe('product|app')
-    expect(element.dataset[dataStyleIsolationKey]).toBe('')
-    expect(element.dataset[dataMfeElementKey]).toBe('')
+    const root: HTMLElement = fixture.nativeElement
+    const element = root.querySelector<HTMLElement>('.webcomponentwrapper > remote-tag')
+    expect(element?.dataset[dataStyleIdKey]).toBe('product|app')
+    expect(element?.dataset[dataStyleIsolationKey]).toBe('')
+    expect(element?.dataset[dataMfeElementKey]).toBe('')
   })
 
-  it('does not append if the optional wrapper is absent', async () => {
-    TestBed.configureTestingModule({
-      declarations: [WebcomponentLoaderComponent],
-      providers: [
-        {
-          provide: AppStateService,
-          useValue: { currentMfe$: { asObservable: () => of({ elementName: 'remote-tag' }) } }
-        }
-      ]
-    })
-    const fixture = TestBed.createComponent(WebcomponentLoaderComponent)
+  it('given a current MFE without element name, when initialized, then it is rejected', async () => {
+    const fixture = createLoader({ appId: 'app', productName: 'product' })
 
-    await expect(fixture.componentInstance.ngAfterContentInit()).resolves.toBeUndefined()
+    const initialization = fixture.componentInstance.ngAfterContentInit()
+
+    await expect(initialization).rejects.toThrow('elementName is missing in the configuration')
+    expect((fixture.nativeElement as HTMLElement).querySelector('.webcomponentwrapper')?.childElementCount).toBe(0)
   })
+})
 
-  it('rejects configurations without an element name', async () => {
+describe('WebcomponentLoaderModule', () => {
+  it('given the loader module, when any path is opened, then the element of the current MFE is shown', async () => {
     TestBed.configureTestingModule({
-      declarations: [WebcomponentLoaderComponent],
-      providers: [
-        {
-          provide: AppStateService,
-          useValue: { currentMfe$: { asObservable: () => of({}) } }
-        }
-      ]
+      imports: [WebcomponentLoaderModule],
+      providers: [provideRouter([]), appStateWith(remoteMfe)]
     })
-    const fixture = TestBed.createComponent(WebcomponentLoaderComponent)
+    const harness = await RouterTestingHarness.create()
 
-    await expect(fixture.componentInstance.ngAfterContentInit()).rejects.toThrow(
-      'elementName is missing in the configuration'
-    )
-  })
+    await harness.navigateByUrl('/some/nested/page')
+    await elementAdded()
 
-  it('exports the loader module', () => {
-    expect(new WebcomponentLoaderModule()).toBeInstanceOf(WebcomponentLoaderModule)
+    expect(harness.routeNativeElement?.querySelector('remote-tag')).toBeTruthy()
   })
 })

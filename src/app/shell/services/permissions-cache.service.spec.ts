@@ -5,7 +5,7 @@ import { PermissionsCacheService } from './permissions-cache.service'
 describe('PermissionsCacheService', () => {
   it('reuses the observable for each app and product pair', () => {
     const service = new PermissionsCacheService()
-    const load = jest.fn((appId: string, productName: string) => of([`${appId}:${productName}`]))
+    const load = vi.fn((appId: string, productName: string) => of([`${appId}:${productName}`]))
 
     const cached = service.getPermissions('app', 'product', load)
     const repeated = service.getPermissions('app', 'product', load)

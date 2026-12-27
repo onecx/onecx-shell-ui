@@ -10,18 +10,18 @@ function isAllowed(pkgName: string): boolean {
 describe('mf runtime plugin allowlist', () => {
   beforeEach(() => {
     resetShareStore()
-    jest.spyOn(console, 'warn').mockImplementation(() => undefined)
-    jest.spyOn(console, 'debug').mockImplementation(() => undefined)
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    vi.spyOn(console, 'debug').mockImplementation(() => undefined)
   })
 
   afterEach(() => {
-    jest.restoreAllMocks()
+    vi.restoreAllMocks()
     global.fetch = originalFetch
     resetShareStore()
   })
 
   it('given a configured environment, when the allowlist is loaded, then assets/env.json is read', async () => {
-    global.fetch = jest.fn().mockResolvedValue(environmentResponse('@onecx, primeng   rxjs'))
+    global.fetch = vi.fn().mockResolvedValue(environmentResponse('@onecx, primeng   rxjs'))
 
     await loadAllowedPackageGroupsForMFPlugin()
 
@@ -40,7 +40,7 @@ describe('mf runtime plugin allowlist', () => {
   })
 
   it('given an error response, when the allowlist is loaded, then nothing is allowed and it warns', async () => {
-    global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 500 })
+    global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 500 })
 
     await loadAllowedPackageGroupsForMFPlugin()
 
@@ -49,7 +49,7 @@ describe('mf runtime plugin allowlist', () => {
   })
 
   it('given a failing request, when the allowlist is loaded, then nothing is allowed and it warns', async () => {
-    global.fetch = jest.fn().mockRejectedValue(new Error('network error'))
+    global.fetch = vi.fn().mockRejectedValue(new Error('network error'))
 
     await loadAllowedPackageGroupsForMFPlugin()
 
@@ -58,7 +58,7 @@ describe('mf runtime plugin allowlist', () => {
   })
 
   it('given a loaded allowlist, when it is loaded again, then it is not fetched again', async () => {
-    global.fetch = jest.fn().mockResolvedValue(environmentResponse('@onecx'))
+    global.fetch = vi.fn().mockResolvedValue(environmentResponse('@onecx'))
     await loadAllowedPackageGroupsForMFPlugin()
 
     await loadAllowedPackageGroupsForMFPlugin()

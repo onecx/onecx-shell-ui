@@ -9,16 +9,16 @@ describe('initializationErrorHandler', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [{ provide: Router, useValue: { navigate: jest.fn() } }]
+      providers: [{ provide: Router, useValue: { navigate: vi.fn() } }]
     })
 
     router = TestBed.inject(Router)
-    //jest.spyOn(console, 'error').mockImplementation(jest.fn()) // disable console output
+    //vi.spyOn(console, 'error').mockImplementation(vi.fn()) // disable console output
   })
 
   it('should log the error and navigate to the error page with fragment parameters for ErrorEvent', () => {
     const errorEvent = new ErrorEvent('Network error', { error: { message: 'A Network error has occurred' } })
-    const consoleSpy = jest.spyOn(console, 'error')
+    const consoleSpy = vi.spyOn(console, 'error')
 
     initializationErrorHandler(errorEvent, router)
 
@@ -43,7 +43,7 @@ describe('initializationErrorHandler', () => {
       url: 'http://example.com'
     })
     ;(httpErrorResponse as any)['message'] = 'HTTP error occurred'
-    const consoleSpy = jest.spyOn(console, 'error')
+    const consoleSpy = vi.spyOn(console, 'error')
 
     initializationErrorHandler(httpErrorResponse, router)
 
@@ -69,7 +69,7 @@ describe('initializationErrorHandler', () => {
 
   it('should handle unknown error types gracefully', () => {
     const unknownError = { anything: 'Unknown error' }
-    const consoleSpy = jest.spyOn(console, 'error')
+    const consoleSpy = vi.spyOn(console, 'error')
 
     initializationErrorHandler(unknownError, router)
 
@@ -83,7 +83,7 @@ describe('initializationErrorHandler', () => {
 
   it('does not navigate when the error-page route is already active', () => {
     const originalUrl = window.location.href
-    const consoleSpy = jest.spyOn(console, 'error').mockImplementation()
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     window.history.replaceState(null, '', '/portal-initialization-error-page')
 
     initializationErrorHandler(new Error('already redirected'), router)

@@ -9,6 +9,9 @@ So all code that runs after the Keycloak login runs here: workspace, profile, pe
 
 ## Steps
 
+Do all five. **Steps 4 and 5 are both required**, and so is every id your change needs (see "Which apps"):
+the time it takes to generate an app is no reason to leave it out.
+
 1. Build. First time: `npm run build`. After a change to `src/` only:
    `npm run build-shell-only && bash copy-preloaders.sh`.
 2. Prepare the apps once (kept in the temp folder, `VERIFY_APPS_DIR` changes it):

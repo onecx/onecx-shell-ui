@@ -1,10 +1,11 @@
 // Puts test app builds into appsDir(). Usage: node prepare.mjs <id>... (ids from apps.json)
 // Released apps are taken from their public images (no Docker needed). Other versions are generated.
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
-import { appsDir, catalogue, isPrepared } from './apps.mjs'
+import { appsDir, catalogue, isPrepared, MARKER } from './apps.mjs'
 
 const REGISTRY = 'https://ghcr.io'
 const HTML = 'usr/share/nginx/html'
@@ -30,12 +31,20 @@ async function imageLayers(repository, reference, token) {
 
 function unpack(archive, into) {
   try {
-    execFileSync('tar', ['-xzf', archive, '-C', into, HTML], { stdio: 'ignore' })
-    // Images ship read-only folders; the next layer and the copy need to write into them.
-    execFileSync('chmod', ['-R', 'u+w', join(into, HTML)])
-  } catch {
-    // Layers of the base image do not contain the web root.
+    execFileSync('tar', ['-xzf', archive, '-C', into, HTML], { stdio: 'pipe' })
+  } catch (error) {
+    // Layers of the base image do not contain the web root; anything else is a broken download.
+    if (String(error.stderr).includes('Not found in archive')) return
+    throw error
   }
+  // Images ship read-only folders; the next layer and the copy need to write into them.
+  execFileSync('chmod', ['-R', 'u+w', join(into, HTML)])
+}
+
+function verified(content, digest) {
+  const actual = `sha256:${createHash('sha256').update(content).digest('hex')}`
+  if (actual !== digest) throw new Error(`layer ${digest} arrived as ${actual}`)
+  return content
 }
 
 async function pullImage(image, target) {
@@ -45,7 +54,7 @@ async function pullImage(image, target) {
   const work = mkdtempSync(join(tmpdir(), 'onecx-image-'))
   for (const layer of await imageLayers(repository, reference, token)) {
     const blob = await get(`${REGISTRY}/v2/${repository}/blobs/${layer.digest}`, token)
-    writeFileSync(join(work, 'layer.tgz'), Buffer.from(await blob.arrayBuffer()))
+    writeFileSync(join(work, 'layer.tgz'), verified(Buffer.from(await blob.arrayBuffer()), layer.digest))
     unpack(join(work, 'layer.tgz'), work)
   }
   // ".wh." files only mark deletions between image layers and are not readable.
@@ -82,8 +91,10 @@ async function prepare(app) {
   const target = join(appsDir(), app.id)
   console.log(`${app.id}: ${app.image ?? `generating with @onecx/create-workspace@${app.generator.version}`}`)
   mkdirSync(appsDir(), { recursive: true })
+  rmSync(target, { recursive: true, force: true })
   if (app.image) await pullImage(app.image, target)
   else generateApp(app.generator, target)
+  writeFileSync(join(target, MARKER), JSON.stringify(app))
   console.log(`${app.id}: ready in ${target}`)
 }
 

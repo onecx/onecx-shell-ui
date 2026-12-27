@@ -25,7 +25,7 @@ the time it takes to generate an app is no reason to leave it out.
 
 3. Install a browser once, outside the repository:
    `npm i --prefix /tmp/pw playwright && /tmp/pw/node_modules/.bin/playwright install chromium`
-4. Run: `PLAYWRIGHT_DIR=/tmp/pw node .claude/skills/verification/shell-mock/smoke.mjs [ids]`
+4. Run: `PLAYWRIGHT_DIR=/tmp/pw node .claude/skills/verification/shell-mock/smoke.mjs [ids]` (no ids: all six)
 
 5. Look at it with a browser tool, **Playwright MCP or Chrome MCP**. The smoke run does not replace this. Start
    `node .claude/skills/verification/shell-mock/server.mjs` in the background, open `http://localhost:5055/<id>`
@@ -34,7 +34,8 @@ the time it takes to generate an app is no reason to leave it out.
 
 The smoke run starts the shell, opens each app by in-app navigation (no reload, so the versions share one page), then
 returns to the first. Success: every line starts with `PASS` and the exit code is 0. A PASS says the app was started by the expected
-Angular version and shows text, not that it looks right. **Every app must show content**: `ng21` and `ng22` show
+Angular version (React: only that it shows text), not that it looks right or that its preloader works: a broken
+preloader may show only as a `console:` line or at "shell start". **Every app must show content**: `ng21` and `ng22` show
 "Hello World from …", `react19` a welcome page. A blank page is a failure.
 On a busy machine a timeout is not a failed app: repeat with `VERIFY_TIMEOUT_MS=200000`.
 

@@ -1,10 +1,10 @@
 // Loads the built shell in a browser and navigates through the prepared test apps without a page reload.
-// Usage: node smoke.mjs [<id>...]   PLAYWRIGHT_DIR: folder whose node_modules has "playwright".
+// Usage: node smoke.mjs [<id>...]   no id: every app of apps.json.   PLAYWRIGHT_DIR: folder whose node_modules has "playwright".
 import { mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { preparedApps } from './apps.mjs'
+import { catalogue, preparedApps } from './apps.mjs'
 import { startServer } from './server.mjs'
 
 // Raise VERIFY_TIMEOUT_MS on a slow or busy machine.
@@ -86,10 +86,11 @@ async function startShell(page, origin, seen) {
 }
 
 function selectApps(ids) {
+  const wanted = ids.length > 0 ? ids : catalogue().map((app) => app.id)
   const prepared = preparedApps()
-  const missing = ids.filter((id) => !prepared.some((app) => app.id === id))
-  if (missing.length > 0 || prepared.length === 0) throw new Error(`not prepared: ${missing} (run prepare.mjs)`)
-  return ids.length > 0 ? ids.map((id) => prepared.find((app) => app.id === id)) : prepared
+  const missing = wanted.filter((id) => !prepared.some((app) => app.id === id))
+  if (missing.length > 0) throw new Error(`not prepared: ${missing} (run prepare.mjs)`)
+  return wanted.map((id) => prepared.find((app) => app.id === id))
 }
 
 async function run(ids) {

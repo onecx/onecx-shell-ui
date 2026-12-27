@@ -1,7 +1,7 @@
 {
   "ng18": {
     "framework": "Angular 18",
-    "image": "onecx/onecx-announcement-ui:1.8.0",
+    "image": "onecx/onecx-announcement-ui@sha256:15c793250ead28119013a0403e9fff570fe54b97fad679edd3558f73cbe140fb",
     "productName": "onecx-announcement",
     "appId": "onecx-announcement-ui",
     "exposedModule": "./OneCXAnnouncementModule",
@@ -19,7 +19,7 @@
   },
   "ng19": {
     "framework": "Angular 19",
-    "image": "onecx/onecx-help-ui:1.9.0",
+    "image": "onecx/onecx-help-ui@sha256:37c207c466841ff37b5b254781ca7afd114d690b33eb73e09e54429d6fb746d1",
     "productName": "onecx-help",
     "appId": "onecx-help-ui",
     "exposedModule": "./OneCXHelpModule",

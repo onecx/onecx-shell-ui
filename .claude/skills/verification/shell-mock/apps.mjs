@@ -12,8 +12,12 @@ export function catalogue() {
   return Object.entries(apps).map(([id, app]) => ({ id, ...app }))
 }
 
+// Written last, so that a half-copied build or one of an older apps.json entry does not count.
+export const MARKER = '.prepared.json'
+
 export function isPrepared(app) {
-  return existsSync(join(appsDir(), app.id, 'remoteEntry.js'))
+  const marker = join(appsDir(), app.id, MARKER)
+  return existsSync(marker) && readFileSync(marker, 'utf8') === JSON.stringify(app)
 }
 
 export function preparedApps() {

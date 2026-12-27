@@ -1,7 +1,7 @@
 // Serves the built shell (dist/), the test apps and a mock BFF on one port. No Keycloak, no backend.
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs'
 import { createServer } from 'node:http'
-import { extname, join, normalize } from 'node:path'
+import { extname, join, resolve, sep } from 'node:path'
 import { answerBff, BFF_PREFIX } from './bff.mjs'
 import { appsDir, preparedApps } from './apps.mjs'
 
@@ -53,8 +53,9 @@ function sendFile(response, path) {
 }
 
 function serveStatic(response, root, path) {
-  const file = join(root, normalize(path))
-  if (isFile(file)) return sendFile(response, file)
+  const file = join(root, path)
+  // "%2f.." survives URL parsing: never leave the folder being served.
+  if (resolve(file).startsWith(resolve(root) + sep) && isFile(file)) return sendFile(response, file)
   return send(response, 404, { error: `not found: ${path}` })
 }
 
@@ -81,6 +82,7 @@ async function serveBff(request, response, path) {
 // The apps' own backends are not mocked: every call gets an empty result.
 function serveApp(request, response, [id, ...rest]) {
   const path = rest.join('/')
+  if (!preparedApps().some((app) => app.id === id)) return send(response, 404, { error: `no app: ${id}` })
   if (path === 'assets/env.json') return send(response, 200, { APP_BASE_HREF: `/${id}/` })
   if (path.startsWith('bff/')) return send(response, 200, { stream: [], totalElements: 0 })
   return serveStatic(response, join(appsDir(), id), path)
@@ -113,7 +115,7 @@ export function startServer() {
   const server = createServer((request, response) => {
     handle(request, response).catch((error) => send(response, 500, { detail: String(error) }))
   })
-  return new Promise((resolve) => server.listen(PORT, () => resolve({ server, origin: ORIGIN })))
+  return new Promise((ready) => server.listen(PORT, '127.0.0.1', () => ready({ server, origin: ORIGIN })))
 }
 
 if (process.argv[1] === import.meta.filename) {

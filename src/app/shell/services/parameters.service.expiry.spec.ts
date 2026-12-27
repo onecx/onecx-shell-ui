@@ -14,12 +14,6 @@ import { ParametersService } from './parameters.service'
 const MINUTE = 60 * 1000
 
 function createExpiryService() {
-  const store = new Map<string, string>()
-  Storage.prototype.getItem = jest.fn().mockImplementation((key: string) => store.get(key) ?? null)
-  Storage.prototype.setItem = jest.fn().mockImplementation((key: string, value: string) => {
-    store.set(key, value)
-  })
-
   const bffResponse: GetParametersResponse = { products: { product1: { appId1: [] } } }
   const getParametersSpy = jest.fn().mockReturnValue(of(bffResponse))
 
@@ -62,20 +56,22 @@ describe('ParametersService cache expiry', () => {
 
   beforeEach(() => {
     jest.useFakeTimers()
+    localStorage.clear()
     service = createExpiryService()
   })
 
   afterEach(() => {
     jest.useRealTimers()
+    localStorage.clear()
   })
 
-  it('given parameters are cached when the same parameters are requested 59 minutes later then the cached value is served', async () => {
+  it('given parameters are cached, when the same parameters are requested 59 minutes later, then the cached value is served', async () => {
     await seedAndRequestAfter(service, 59)
 
     expect(service.getParametersSpy).toHaveBeenCalledTimes(1)
   })
 
-  it('given parameters are cached when the same parameters are requested 61 minutes later then the parameters are refetched', async () => {
+  it('given parameters are cached, when the same parameters are requested 61 minutes later, then the parameters are refetched', async () => {
     await seedAndRequestAfter(service, 61)
 
     expect(service.getParametersSpy).toHaveBeenCalledTimes(2)

@@ -203,7 +203,8 @@
     "uuid@^8.0": "^11.1.1",
     "uuid@^9.0": "^11.1.1",
     "ws@^8.0.0": "^8.23.0",
-    "vite": "$vite"
+    "vite": "$vite",
+    "domutils@^3.0": "^4.1.0"
   },
   "allowScripts": {
     "@nx/angular-rspack-compiler": false,

@@ -11,7 +11,8 @@ against each change. A mutant that no spec notices points at a missing or weak a
 | `npm run test:mutation -- --mutate src/app/path/file.ts` | the listed files |
 
 The HTML and JSON reports are written to `reports/mutation/`. The settings are in `stryker.config.mjs`: the sources
-under `src/app` and `src/scope-polyfill` are mutated, generated clients and test code are not.
+under `src/app` and `src/scope-polyfill` are mutated; generated clients and test code (specs, harnesses, fixtures and
+fakes) are not.
 
 ## Pipelines
 

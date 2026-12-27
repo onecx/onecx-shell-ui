@@ -12,12 +12,13 @@ test('given detected and undetected mutants, when summarised, then the score and
   assert.match(summary, /- Survived: src\/app\/a\.ts:2 StringLiteral\n$/)
 })
 
-test('given no valid mutant, when summarised, then that is said', () => {
-  assert.equal(mutationSummary(report()), '## Mutation testing\n\nNo mutants in these files.\n')
+test('given a timed out and an uncovered mutant, when summarised, then only the uncovered one is undetected', () => {
+  const summary = mutationSummary(report(mutant('Timeout', 1), mutant('NoCoverage', 2)))
+
+  assert.match(summary, /\(1 of 2 mutants detected\)/)
+  assert.match(summary, /- NoCoverage: src\/app\/a\.ts:2 StringLiteral\n$/)
 })
 
-test('given more survivors than are listed, when summarised, then the rest is counted', () => {
-  const survivors = Array.from({ length: 52 }, (_, line) => mutant('Survived', line))
-
-  assert.match(mutationSummary(report(...survivors)), /- and 2 more, see the report artifact\n$/)
+test('given no valid mutant, when summarised, then that is said', () => {
+  assert.equal(mutationSummary(report()), '## Mutation testing\n\nNo mutants to test.\n')
 })

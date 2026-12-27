@@ -50,12 +50,13 @@ jobs:
           FILES: ${{ steps.files.outputs.list }}
         run: npx stryker run --mutate "$FILES" --ignoreStatic
 
+      # Also after a failure, as far as Stryker got to write its report.
       - name: Summarise
-        if: steps.files.outputs.list != ''
+        if: ${{ !cancelled() && hashFiles('reports/mutation/mutation.json') != '' }}
         run: node tools/mutation-summary.js >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the report
-        if: steps.files.outputs.list != ''
+        if: ${{ !cancelled() && steps.files.outputs.list != '' }}
         uses: actions/upload-artifact@v7
         with:
           name: mutation-report

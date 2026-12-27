@@ -7,6 +7,13 @@ const sources = [
   'src/scope-polyfill/utils.ts',
   'src/app/shared/generated/api.ts',
   'src/app/a/thing.harness.ts',
+  'src/app/a/thing.fixtures.ts',
+  'src/app/a/thing.fake.ts',
+  'src/app/a/types.d.ts',
+  'src/app/a/a,b.ts',
+  'src/app/a/page.component.ts',
+  'src/app/a/focus.service.ts',
+  'src/app/a/legacy-style.utils.ts',
   'src/main.ts'
 ]
 const exists = (file) => sources.includes(file)
@@ -34,11 +41,34 @@ test('given a spec without a tested source, when listing, then nothing is listed
 })
 
 test('given files that are not mutated, when listing, then nothing is listed', () => {
-  const changed = ['src/app/shared/generated/api.ts', 'src/app/a/thing.harness.ts', 'src/main.ts', 'README.md']
+  const changed = [
+    'src/app/shared/generated/api.ts',
+    'src/app/a/thing.harness.ts',
+    'src/app/a/thing.fixtures.ts',
+    'src/app/a/thing.fake.ts',
+    'src/app/a/types.d.ts',
+    'src/app/a/a,b.ts',
+    'src/main.ts',
+    'README.md'
+  ]
 
   assert.deepEqual(mutationFiles(changed, exists), [])
 })
 
 test('given a deleted source, when listing, then it is not listed', () => {
   assert.deepEqual(mutationFiles(['src/app/a/removed.ts'], exists), [])
+})
+
+test('given a spec for one part of a component, when listing, then the component is mutated', () => {
+  assert.deepEqual(mutationFiles(['src/app/a/page-favicon.component.spec.ts'], exists), ['src/app/a/page.component.ts'])
+})
+
+test('given a spec for one part of a service, when listing, then the service is mutated', () => {
+  assert.deepEqual(mutationFiles(['src/app/a/focus.announcement.spec.ts'], exists), ['src/app/a/focus.service.ts'])
+})
+
+test('given a spec for one part of a utility, when listing, then the utility is mutated', () => {
+  const changed = ['src/app/a/legacy-style.selectors.spec.ts']
+
+  assert.deepEqual(mutationFiles(changed, exists), ['src/app/a/legacy-style.utils.ts'])
 })

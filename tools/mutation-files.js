@@ -2,27 +2,29 @@
 const { execFileSync } = require('node:child_process')
 const { existsSync } = require('node:fs')
 
-const isSource = (file) =>
-  /^src\/(app|scope-polyfill)\/.+\.ts$/.test(file) &&
-  !/\.(spec|harness|d)\.ts$/.test(file) &&
-  !file.startsWith('src/app/shared/generated/')
+// Sources are mutated, test code and generated clients are not. `stryker.config.mjs` uses the same lists.
+const SOURCE_DIRECTORIES = ['src/app', 'src/scope-polyfill']
+const NOT_MUTATED_SUFFIXES = ['spec', 'harness', 'fixtures', 'fake', 'd']
+const GENERATED = 'src/app/shared/generated/'
+// Also keeps names out that `--mutate` would split or read as a pattern.
+const SOURCE_PATH = new RegExp(`^(${SOURCE_DIRECTORIES.join('|')})/[\\w./-]+\\.ts$`)
+const NOT_MUTATED = new RegExp(`\\.(${NOT_MUTATED_SUFFIXES.join('|')})\\.ts$`)
 
-// `a.b.spec.ts` and `a-b.spec.ts` test `a.b.ts`, `a-b.ts` or `a.ts`. The scope polyfill keeps its specs under `src/app`.
+const isSource = (file) => SOURCE_PATH.test(file) && !NOT_MUTATED.test(file) && !file.startsWith(GENERATED)
+
+// The names a spec path can stand for: `a-b.c` gives `a-b.c`, `a-b` and `a`.
+function stems(path) {
+  const shorter = path.replace(/[.-][^./-]*$/, '')
+  return shorter === path ? [path] : [path, ...stems(shorter)]
+}
+
+// `a.b.spec.ts` and `a-b.spec.ts` test `a.ts`, `a.component.ts` and the like. The scope polyfill keeps its specs
+// under `src/app`.
 function testedSource(spec, exists) {
-  const path = spec.slice(0, -'.spec.ts'.length)
-  const paths = [path, path.replace('src/app/scope-polyfill/', 'src/scope-polyfill/')]
-  let shortened = paths
-  while (shortened.every((candidate) => /[^/]$/.test(candidate))) {
-    const found = shortened.map((candidate) => `${candidate}.ts`).find(exists)
-    if (found) {
-      return found
-    }
-    const next = shortened.map((candidate) => candidate.replace(/[.-][^./-]*$/, ''))
-    if (next[0] === shortened[0]) {
-      return
-    }
-    shortened = next
-  }
+  return stems(spec.slice(0, -'.spec.ts'.length))
+    .flatMap((stem) => [stem, stem.replace('src/app/scope-polyfill/', 'src/scope-polyfill/')])
+    .flatMap((stem) => ['', '.component', '.service', '.utils'].map((type) => `${stem}${type}.ts`))
+    .find((candidate) => isSource(candidate) && exists(candidate))
 }
 
 /** A changed spec selects the source it tests, so a weakened test is noticed too. */
@@ -39,4 +41,4 @@ if (require.main === module) {
   process.stdout.write(mutationFiles(diff.split('\0').filter(Boolean), existsSync).join(','))
 }
 
-module.exports = { mutationFiles }
+module.exports = { mutationFiles, SOURCE_DIRECTORIES, NOT_MUTATED_SUFFIXES, GENERATED }

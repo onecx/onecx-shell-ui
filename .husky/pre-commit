@@ -25,7 +25,11 @@ for name in lint prettier $EXTRA_LINT_SCRIPTS; do
   fi
 done
 
-if [ -n "$CI" ] || [ -n "$FORCE_CI_COMMIT_HOOKS" ]; then
+is_on() {
+  [ -n "$1" ] && [ "$1" != "false" ]
+}
+
+if is_on "$CI" || is_on "$FORCE_CI_COMMIT_HOOKS"; then
   echo "pre-commit: CI/FORCE_CI_COMMIT_HOOKS detected, running remaining configured QA checks..."
   # shellcheck disable=SC2086 # EXTRA_QA_SCRIPTS is intentionally word-split, one script name per word
   for name in build test:ci sonar test:arch test:a11y $EXTRA_QA_SCRIPTS; do

@@ -44,6 +44,12 @@ Stage **every** changed file first, modified ones too (`git add <files>`): the g
 **staged content only**. `npm run prettier` and `npm run sonar` pass when nothing is staged, also when your change is already committed. "In the PR check? **no**" means nothing
 stops that error later, so it is yours to find; it does not make the command optional.
 
+Commands 5, 6 and 7 are also in the pre-commit hook (`.husky/pre-commit`), which runs them only when `CI` or
+`FORCE_CI_COMMIT_HOOKS` is on. Check first: `echo "CI=$CI FORCE_CI_COMMIT_HOOKS=$FORCE_CI_COMMIT_HOOKS"`.
+
+- **Both unset, empty or `false`:** run them yourself.
+- **Either one on:** do not run them yourself. Commit, the hook runs them; report what it printed.
+
 | #   | Command                                                                          | Success                                                            | In the PR check? |
 | --- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ---------------- |
 | 1   | `npm run prettier:all` (whole repository)                                        | exit 0                                                             | **no**           |

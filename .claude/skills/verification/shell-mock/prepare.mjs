@@ -31,7 +31,7 @@ async function imageLayers(repository, reference, token) {
 
 function unpack(archive, into) {
   try {
-    execFileSync('tar', ['-xzf', archive, '-C', into, HTML], { stdio: 'pipe' })
+    execFileSync('tar', ['-xzf', archive, '-C', into, HTML], { stdio: 'pipe', env: { ...process.env, LC_ALL: 'C' } })
   } catch (error) {
     // Layers of the base image do not contain the web root; anything else is a broken download.
     if (String(error.stderr).includes('Not found in archive')) return

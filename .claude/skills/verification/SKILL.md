@@ -44,16 +44,16 @@ Stage **every** changed file first, modified ones too (`git add <files>`): the g
 **staged content only**. `npm run prettier` and `npm run sonar` pass when nothing is staged, also when your change is already committed. "In the PR check? **no**" means nothing
 stops that error later, so it is yours to find; it does not make the command optional.
 
-| #   | Command                                                                          | Success                                   | In the PR check? |
-| --- | -------------------------------------------------------------------------------- | ----------------------------------------- | ---------------- |
-| 1   | `npm run prettier:all` (whole repository)                                        | exit 0                                    | **no**           |
-| 2   | guardrail, see below                                                             | `PASSED` with more than 0 files           | **no**           |
-| 3   | `npm run lint` (`src/` only)                                                     | `0 errors` (warnings exist on main)       | yes              |
-| 4   | `npx jest <path to spec> --coverage=false` while working                         | `Tests: N passed`                         | part of 5        |
-| 5   | `npm run test:ci` (Jest, then `test:tools`; 6 GB RAM)                            | no failed suite, `ℹ fail 0`               | yes              |
-| 6   | `npm run build` (preloaders, then shell)                                         | `target build for project onecx-shell-ui` | yes              |
-| 7   | `npm run sonar`                                                                  | `no issues on new or changed lines`       | Sonar gate       |
-| 8   | browser check: the built shell with a mock BFF, [running-app.md](running-app.md) | every line `PASS`                         | **no**           |
+| #   | Command                                                                          | Success                                                            | In the PR check? |
+| --- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ---------------- |
+| 1   | `npm run prettier:all` (whole repository)                                        | exit 0                                                             | **no**           |
+| 2   | guardrail, see below                                                             | `PASSED` with more than 0 files                                    | **no**           |
+| 3   | `npm run lint` (`src/` only)                                                     | `0 errors` (warnings exist on main)                                | yes              |
+| 4   | `npx jest <path to spec> --coverage=false` while working                         | `Tests: N passed`                                                  | part of 5        |
+| 5   | `npm run test:ci` (Jest, then `test:tools`; 6 GB RAM)                            | no failed suite, `ℹ fail 0`                                        | yes              |
+| 6   | `npm run build` (preloaders, then shell)                                         | `Successfully ran target build for project onecx-shell-ui`, exit 0 | yes              |
+| 7   | `npm run sonar`                                                                  | `no issues on new or changed lines`                                | Sonar gate       |
+| 8   | browser check: the built shell with a mock BFF, [running-app.md](running-app.md) | every line `PASS`                                                  | **no**           |
 
 - Guardrail (no code files: "not run"): rules and testing rules are in [copilot-instructions.md](../../../.github/copilot-instructions.md).
   In a checkout with `node_modules` it runs out of memory (exit 134). Run it on the staged changes in a

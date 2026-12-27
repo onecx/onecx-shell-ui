@@ -97,4 +97,13 @@ describe('scope polyfill DOM overrides', () => {
 
     expect(sheet.texts()[0]).toContain('@supports')
   })
+
+  it('given installed overrides, when they are installed again, then className still works', () => {
+    overrideHtmlElementAppendAndClassChanges()
+    const [p] = renderParagraphs('<p></p>')
+
+    p.className = 'a'
+
+    expect([p.className, sheet.texts()[0]]).toEqual(['a', firstOnly])
+  })
 })

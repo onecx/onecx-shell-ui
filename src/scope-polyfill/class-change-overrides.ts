@@ -27,7 +27,9 @@ function overrideClassNameSetter(onClassChange: ClassChangeListener) {
       }
       onClassChange(this)
       return result
-    }
+    },
+    // allows the overrides to be installed more than once
+    configurable: true
   })
 }
 

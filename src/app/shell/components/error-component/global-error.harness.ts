@@ -18,12 +18,15 @@ export const DE_TRANSLATIONS = {
 
 let mounted: ComponentFixture<GlobalErrorComponent> | undefined
 
-export function configureRenderTestBed() {
+export function configureRenderTestBed(queryParams: Record<string, string> = { err: 'E42' }) {
   TestBed.configureTestingModule({
     imports: [GlobalErrorComponent, TranslateModule.forRoot()],
     providers: [
       { provide: Router, useValue: { navigateByUrl: jest.fn() } },
-      { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: () => 'E42' } } } }
+      {
+        provide: ActivatedRoute,
+        useValue: { snapshot: { queryParamMap: { get: (key: string) => queryParams[key] ?? null } } }
+      }
     ]
   })
 }

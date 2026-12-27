@@ -107,12 +107,12 @@ export class NavigationFocusService implements OnDestroy {
     // let the router outlet and the MFE render before touching focus and scroll position
     const renderTimer = setTimeout(() => {
       this.resetScroll()
-      this.moveFocus(false)
+      this.moveFocusUnlessPlaced()
     })
     const stopWaiting = this.waitForStableTitle(() => {
       this.cancelPending = undefined
       // content replaced late (lazy remotes) may have dropped focus to the body in the meantime
-      this.moveFocus(true)
+      this.restoreLostFocus()
       const title = this.document.title.trim()
       if (title) this.titleAnnouncer.next(title)
     })
@@ -156,14 +156,29 @@ export class NavigationFocusService implements OnDestroy {
     })
   }
 
-  private moveFocus(onlyIfLost: boolean): void {
+  private moveFocusUnlessPlaced(): void {
     const main = this.mainRegion()
     if (!main) return
+    const focused = this.focusedElement()
+    if (focused && (main.contains(focused) || focused.closest(DIALOG_SELECTOR))) return
+    this.focusRegion(main)
+  }
+
+  private restoreLostFocus(): void {
+    const main = this.mainRegion()
+    if (main && !this.focusedElement()) this.focusRegion(main)
+  }
+
+  /** Nothing when focus is lost, i.e. it fell to the body or its element left the document. */
+  private focusedElement(): Element | undefined {
     const active = this.document.activeElement
-    const focusLost = !active || active === this.document.body || !active.isConnected
-    if (!focusLost && (onlyIfLost || main.contains(active) || active.closest(DIALOG_SELECTOR))) return
-    if (!main.hasAttribute('tabindex')) main.setAttribute('tabindex', '-1')
-    main.focus({ preventScroll: true })
+    if (!active || active === this.document.body || !active.isConnected) return undefined
+    return active
+  }
+
+  private focusRegion(region: HTMLElement): void {
+    if (!region.hasAttribute('tabindex')) region.setAttribute('tabindex', '-1')
+    region.focus({ preventScroll: true })
   }
 
   private mainRegion(): HTMLElement | null {

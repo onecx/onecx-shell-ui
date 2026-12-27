@@ -5,7 +5,7 @@ import { createViewport } from './portal-viewport.harness'
 const THEME_WITH_URL = { name: 'theme', faviconUrl: '/favicon' }
 
 const givenFileReaderLoads = (event: object) =>
-  jest.spyOn(FileReader.prototype, 'readAsDataURL').mockImplementation(function (this: FileReader) {
+  vi.spyOn(FileReader.prototype, 'readAsDataURL').mockImplementation(function (this: FileReader) {
     this.onload?.(event as ProgressEvent<FileReader>)
   })
 
@@ -25,7 +25,7 @@ describe('PortalViewportComponent favicon', () => {
   })
 
   afterEach(() => {
-    jest.restoreAllMocks()
+    vi.restoreAllMocks()
   })
 
   it('given a theme with favicon URL, when the viewport is created, then the loaded icon is linked', async () => {
@@ -51,7 +51,7 @@ describe('PortalViewportComponent favicon', () => {
 
   it('given a theme without favicon URL, when a workspace favicon exists, then it is linked', async () => {
     givenFileReaderLoads({ target: { result: 'data:image/png;base64,workspace' } })
-    const getThemeFaviconByName = jest.fn(() => of(new Blob(['icon'])))
+    const getThemeFaviconByName = vi.fn(() => of(new Blob(['icon'])))
 
     createViewport({ theme: { name: 'plain' }, workspaceConfig: { getThemeFaviconByName } })
     await whenFaviconIsProcessed()
@@ -62,7 +62,7 @@ describe('PortalViewportComponent favicon', () => {
 
   it('given a theme without favicon, when the workspace has none either, then the icon is kept', async () => {
     givenIconLink('old')
-    const getThemeFaviconByName = jest.fn(() => of(undefined))
+    const getThemeFaviconByName = vi.fn(() => of(undefined))
 
     const { get } = createViewport({ theme: { name: 'plain' }, workspaceConfig: { getThemeFaviconByName } })
     await whenFaviconIsProcessed()
@@ -82,7 +82,7 @@ describe('PortalViewportComponent favicon', () => {
   })
 
   it('given a theme without name, when the viewport is created, then an empty name is looked up', () => {
-    const getThemeFaviconByName = jest.fn(() => of())
+    const getThemeFaviconByName = vi.fn(() => of())
 
     createViewport({ theme: {}, workspaceConfig: { getThemeFaviconByName } })
 

@@ -30,7 +30,7 @@ describe('SlotGroupComponent resizing', () => {
 
   /** Lets pending size changes settle and forgets everything published until then. */
   function recordFromSettledState() {
-    jest.advanceTimersByTime(settleTimeMs)
+    vi.advanceTimersByTime(settleTimeMs)
     published.length = 0
   }
 
@@ -39,7 +39,7 @@ describe('SlotGroupComponent resizing', () => {
   }
 
   beforeEach(() => {
-    jest.useFakeTimers()
+    vi.useFakeTimers()
     topic = fakeSlotGroupEnvironment()
     published = []
     topic.subscribe((event) => published.push(event))
@@ -49,8 +49,8 @@ describe('SlotGroupComponent resizing', () => {
 
   afterEach(() => {
     TestBed.resetTestingModule()
-    jest.useRealTimers()
-    jest.restoreAllMocks()
+    vi.useRealTimers()
+    vi.restoreAllMocks()
   })
 
   it('given a slot group, when initialized, then its host element is observed', () => {
@@ -61,7 +61,7 @@ describe('SlotGroupComponent resizing', () => {
     recordFromSettledState()
 
     observer.notifyWithoutEntries()
-    jest.advanceTimersByTime(settleTimeMs)
+    vi.advanceTimersByTime(settleTimeMs)
 
     expect(published).toEqual([])
   })
@@ -72,7 +72,7 @@ describe('SlotGroupComponent resizing', () => {
     observer.resize(100, 50)
     observer.resize(120, 60)
     observer.resize(140, 70)
-    jest.advanceTimersByTime(settleTimeMs)
+    vi.advanceTimersByTime(settleTimeMs)
 
     expect(groupEvents()).toEqual([groupResized(140, 70)])
   })

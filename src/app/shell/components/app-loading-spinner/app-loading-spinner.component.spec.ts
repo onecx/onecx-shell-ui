@@ -4,10 +4,11 @@ import { TranslateService } from '@ngx-translate/core'
 import { of, Subject, throwError } from 'rxjs'
 
 import { AppLoadingSpinnerComponent, LOADING_ANNOUNCE_DELAY_MS } from './app-loading-spinner.component'
+import type { Mock } from 'vitest'
 
 describe('AppLoadingSpinnerComponent', () => {
-  let announce: jest.Mock
-  let get: jest.Mock
+  let announce: Mock
+  let get: Mock
 
   const createSpinner = () => {
     const fixture = TestBed.createComponent(AppLoadingSpinnerComponent)
@@ -16,9 +17,9 @@ describe('AppLoadingSpinnerComponent', () => {
   }
 
   beforeEach(() => {
-    jest.useFakeTimers()
-    announce = jest.fn().mockResolvedValue(undefined)
-    get = jest.fn(() => of('Loading'))
+    vi.useFakeTimers()
+    announce = vi.fn().mockResolvedValue(undefined)
+    get = vi.fn(() => of('Loading'))
     TestBed.configureTestingModule({
       imports: [AppLoadingSpinnerComponent],
       providers: [
@@ -29,7 +30,7 @@ describe('AppLoadingSpinnerComponent', () => {
   })
 
   afterEach(() => {
-    jest.useRealTimers()
+    vi.useRealTimers()
   })
 
   it('renders a purely visual overlay without roles or live regions', () => {
@@ -65,7 +66,7 @@ describe('AppLoadingSpinnerComponent', () => {
   it('requests the translation only once for the visible text and the announcement', async () => {
     const fixture = createSpinner()
 
-    await jest.advanceTimersByTimeAsync(LOADING_ANNOUNCE_DELAY_MS)
+    await vi.advanceTimersByTimeAsync(LOADING_ANNOUNCE_DELAY_MS)
     expect(get).toHaveBeenCalledTimes(1)
     expect(announce).toHaveBeenCalledWith('Loading', 'polite')
     fixture.destroy()
@@ -74,15 +75,15 @@ describe('AppLoadingSpinnerComponent', () => {
   it('announces "Loading" once, politely, when loading takes longer than the delay', async () => {
     const fixture = createSpinner()
 
-    await jest.advanceTimersByTimeAsync(LOADING_ANNOUNCE_DELAY_MS - 1)
+    await vi.advanceTimersByTimeAsync(LOADING_ANNOUNCE_DELAY_MS - 1)
     expect(announce).not.toHaveBeenCalled()
 
-    await jest.advanceTimersByTimeAsync(1)
+    await vi.advanceTimersByTimeAsync(1)
     expect(get).toHaveBeenCalledWith('LOADING')
     expect(announce).toHaveBeenCalledTimes(1)
     expect(announce).toHaveBeenCalledWith('Loading', 'polite')
 
-    await jest.advanceTimersByTimeAsync(10 * LOADING_ANNOUNCE_DELAY_MS)
+    await vi.advanceTimersByTimeAsync(10 * LOADING_ANNOUNCE_DELAY_MS)
     expect(announce).toHaveBeenCalledTimes(1)
     fixture.destroy()
   })
@@ -91,7 +92,7 @@ describe('AppLoadingSpinnerComponent', () => {
     get.mockReturnValue(throwError(() => new Error('no translations')))
     const fixture = createSpinner()
 
-    await jest.advanceTimersByTimeAsync(LOADING_ANNOUNCE_DELAY_MS)
+    await vi.advanceTimersByTimeAsync(LOADING_ANNOUNCE_DELAY_MS)
     expect(announce).toHaveBeenCalledWith('Loading', 'polite')
     fixture.destroy()
   })
@@ -100,7 +101,7 @@ describe('AppLoadingSpinnerComponent', () => {
     const fixture = createSpinner()
     fixture.destroy()
 
-    await jest.advanceTimersByTimeAsync(2 * LOADING_ANNOUNCE_DELAY_MS)
+    await vi.advanceTimersByTimeAsync(2 * LOADING_ANNOUNCE_DELAY_MS)
     expect(announce).not.toHaveBeenCalled()
   })
 
@@ -109,10 +110,10 @@ describe('AppLoadingSpinnerComponent', () => {
     get.mockReturnValue(translation$)
     const fixture = createSpinner()
 
-    await jest.advanceTimersByTimeAsync(LOADING_ANNOUNCE_DELAY_MS)
+    await vi.advanceTimersByTimeAsync(LOADING_ANNOUNCE_DELAY_MS)
     fixture.destroy()
     translation$.next('Loading')
-    await jest.advanceTimersByTimeAsync(0)
+    await vi.advanceTimersByTimeAsync(0)
 
     expect(announce).not.toHaveBeenCalled()
   })

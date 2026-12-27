@@ -5,10 +5,10 @@ import { asSheet, createScopedSheet } from './scoped-sheet.fixtures'
 describe('CssStyleSheetHandler.changeToScopedSheet', () => {
   beforeAll(() => installFakeCssRuleClasses())
 
-  afterEach(() => jest.restoreAllMocks())
+  afterEach(() => vi.restoreAllMocks())
 
   it('given a sheet without a supports rule, when changed, then it warns and leaves the rules', () => {
-    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const sheet = new FakeStyleSheet('.a {color: red;}')
 
     CssStyleSheetHandler.changeToScopedSheet(asSheet(sheet))
@@ -18,7 +18,7 @@ describe('CssStyleSheetHandler.changeToScopedSheet', () => {
   })
 
   it('given a supports rule without a scope, when changed, then it is left as it is', () => {
-    jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const sheet = new FakeStyleSheet('@supports (display: grid) {.a {color: red;}}')
 
     CssStyleSheetHandler.changeToScopedSheet(asSheet(sheet))

@@ -1,6 +1,3 @@
-/**
- * @jest-environment jsdom
- */
 import { TestBed } from '@angular/core/testing'
 import { Observable, of, throwError } from 'rxjs'
 
@@ -25,7 +22,7 @@ const cssRule = (selector: string) =>
 const decodedSvg = () => atob(/base64,([^"]+)"/.exec(iconCss())?.[1] ?? '')
 
 describe('ShellIconLoaderService', () => {
-  const findIcons = jest.fn()
+  const findIcons = vi.fn()
   let iconTopic: FakeTopic<IconMessage>
   let published: IconMessage[]
 
@@ -42,11 +39,11 @@ describe('ShellIconLoaderService', () => {
 
   const requestIcons = async (...names: string[]) => {
     names.forEach((name) => iconTopic.publish({ type: 'IconRequested', name }))
-    await jest.advanceTimersByTimeAsync(100)
+    await vi.advanceTimersByTimeAsync(100)
   }
 
   beforeEach(() => {
-    jest.useFakeTimers()
+    vi.useFakeTimers()
     findIcons.mockReset().mockReturnValue(of({ icons: [icon('home')] }))
     iconTopic = new FakeTopic<IconMessage>()
     published = []
@@ -56,8 +53,8 @@ describe('ShellIconLoaderService', () => {
   })
 
   afterEach(() => {
-    jest.useRealTimers()
-    jest.restoreAllMocks()
+    vi.useRealTimers()
+    vi.restoreAllMocks()
   })
 
   it('given a current theme, when an icon is requested, then it is fetched for that theme', async () => {
@@ -174,7 +171,7 @@ describe('ShellIconLoaderService', () => {
   it('given the backend fails, when an icon is requested, then the error is logged and null is cached', async () => {
     const error = new Error('BFF fail')
     findIcons.mockReturnValue(throwError(() => error))
-    const log = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     init()
 
     await requestIcons('home')
@@ -184,7 +181,7 @@ describe('ShellIconLoaderService', () => {
   })
 
   it('given no theme is set, when an icon is requested, then null is cached without a backend call', async () => {
-    jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
     init(of(undefined))
 
     await requestIcons('home')
@@ -196,16 +193,16 @@ describe('ShellIconLoaderService', () => {
 
   it('given the theme cannot be read, when initialized, then the error is logged', async () => {
     const error = new Error('boom')
-    const log = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
 
     init(throwError(() => error))
-    await jest.advanceTimersByTimeAsync(0)
+    await vi.advanceTimersByTimeAsync(0)
 
     expect(log).toHaveBeenCalledWith('Error fetching current theme during initialization:', error)
   })
 
   it('given the theme cannot be read, when an icon is requested, then null is cached without a backend call', async () => {
-    jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
     init(throwError(() => new Error('boom')))
 
     await requestIcons('home')

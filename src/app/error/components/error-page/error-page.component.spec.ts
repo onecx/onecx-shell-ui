@@ -1,37 +1,35 @@
-import { Location } from '@angular/common'
 import { TestBed } from '@angular/core/testing'
 import { ActivatedRoute } from '@angular/router'
 
 import { ErrorPageComponent } from './error-page.component'
 
-jest.mock('@onecx/accelerator', () => {
-  const actual = jest.requireActual('@onecx/accelerator')
-  return {
-    ...actual,
-    getLocation: () => ({ origin: 'http://localhost', deploymentPath: '', applicationPath: '' })
-  }
-})
+function createComponent(requestedApplicationPath: string | null) {
+  TestBed.configureTestingModule({
+    providers: [
+      { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => requestedApplicationPath } } } }
+    ]
+  })
+  return TestBed.runInInjectionContext(() => new ErrorPageComponent())
+}
 
 describe('ErrorPageComponent', () => {
-  it('reads the requested path and reloads it under the deployment path', () => {
-    TestBed.configureTestingModule({
-      providers: [{ provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => '#reload' } } } }]
-    })
-    const component = TestBed.runInInjectionContext(() => new ErrorPageComponent())
-
-    component.onReloadPage()
-
-    expect(component.requestedApplicationPath).toBe('#reload')
-    expect(window.location.hash).toBe('#reload')
+  afterEach(() => {
     window.history.replaceState({}, '', `${window.location.pathname}${window.location.search}`)
   })
 
-  it('uses an empty path when the route parameter is missing', () => {
-    TestBed.configureTestingModule({
-      providers: [{ provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => null } } } }]
-    })
+  it('given a requested path in the route, when the page is created, then the path is exposed', () => {
+    expect(createComponent('#reload').requestedApplicationPath).toBe('#reload')
+  })
 
-    expect(TestBed.runInInjectionContext(() => new ErrorPageComponent()).requestedApplicationPath).toBe('')
-    expect(Location.joinWithSlash('/base', '/path')).toBe('/base/path')
+  it('given no requested path in the route, when the page is created, then the path is empty', () => {
+    expect(createComponent(null).requestedApplicationPath).toBe('')
+  })
+
+  it('given a requested path, when the page is reloaded, then the browser navigates to it under the deployment path', () => {
+    const component = createComponent('#reload')
+
+    component.onReloadPage()
+
+    expect(window.location.href).toBe(`${window.location.origin}/#reload`)
   })
 })

@@ -1,117 +1,161 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing'
-import { ActivatedRoute, Router } from '@angular/router'
-import { TranslateModule, TranslateService } from '@ngx-translate/core'
+import { Router } from '@angular/router'
+import { TranslateService } from '@ngx-translate/core'
 import { Observable, throwError } from 'rxjs'
 
 import { GlobalErrorComponent } from './global-error.component'
 import { configureRenderTestBed, mountRendered, render, unmountRendered } from './global-error.harness'
 
+afterEach(() => {
+  unmountRendered()
+  vi.restoreAllMocks()
+})
+
+function renderWithQueryParams(queryParams: Record<string, string>) {
+  configureRenderTestBed(queryParams)
+  const fixture = mountRendered()
+  fixture.detectChanges()
+  return fixture
+}
+
+function textOf(fixture: ComponentFixture<GlobalErrorComponent>, selector: string) {
+  return (fixture.nativeElement as HTMLElement).querySelector(selector)?.textContent?.trim()
+}
+
+function silenceConsoleErrors() {
+  return vi.spyOn(console, 'error').mockImplementation(() => undefined)
+}
+
 function mockFailingTranslationLookup() {
-  const translate = TestBed.inject(TranslateService)
-  return jest
-    .spyOn(translate, 'getParsedResult')
-    .mockImplementation((key: string | string[]): Observable<string> =>
-      throwError(() => new Error('i18n asset failed to load: ' + key))
-    )
+  vi.spyOn(TestBed.inject(TranslateService), 'getParsedResult').mockImplementation(
+    (key: string | string[]): Observable<string> => throwError(() => new Error('i18n asset failed to load: ' + key))
+  )
+}
+
+function renderWithFailingTranslations() {
+  configureRenderTestBed()
+  mockFailingTranslationLookup()
+  const fixture = mountRendered()
+  fixture.detectChanges()
+  return fixture
 }
 
 function expectEnglishDefaults(fixture: ComponentFixture<GlobalErrorComponent>) {
-  const el: HTMLElement = fixture.nativeElement
-  expect(el.querySelector('h1')?.textContent?.trim()).toBe('Something went wrong')
-  expect(el.querySelector('.pages-description')?.textContent?.trim()).toBe(
+  expect(textOf(fixture, 'h1')).toBe('Something went wrong')
+  expect(textOf(fixture, '.pages-description')).toBe(
     'The application could not be started. Please try again. If the problem persists, contact your administrator.'
   )
-  expect(el.querySelector('.pages-detail span')?.textContent?.trim()).toBe('Error code:')
-  expect(el.querySelector('button')?.textContent?.trim()).toBe('Try again')
-  expect(el.textContent).not.toContain('GLOBAL_ERROR')
+  expect(textOf(fixture, '.pages-detail span')).toBe('Error code:')
+  expect(textOf(fixture, 'button')).toBe('Try again')
+  expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('GLOBAL_ERROR')
 }
 
-describe('GlobalErrorComponent', () => {
-  it('uses route values, navigates back, and reloads the page', () => {
-    const navigateByUrl = jest.fn()
-    const jsdomError = jest.spyOn(console, 'error').mockImplementation()
-    TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
-      providers: [
-        { provide: Router, useValue: { navigateByUrl } },
-        {
-          provide: ActivatedRoute,
-          useValue: { snapshot: { queryParamMap: { get: (key: string) => (key === 'err' ? 'E1000' : '/home') } } }
-        }
-      ]
-    })
-    const component = TestBed.runInInjectionContext(() => new GlobalErrorComponent())
+describe('GlobalErrorComponent query parameters', () => {
+  it('given an error code parameter, when rendered, then that code is shown', () => {
+    const fixture = renderWithQueryParams({ err: 'E1000' })
 
-    component.onGoBack()
-    expect(() => component.reload()).not.toThrow()
-
-    expect(component.errCode).toBe('E1000')
-    expect(component.backUrl).toBe('/home')
-    expect(navigateByUrl).toHaveBeenCalledWith('/home')
-    expect(jsdomError).toHaveBeenCalled()
-    jsdomError.mockRestore()
+    expect(textOf(fixture, 'code')).toBe('E1000')
   })
 
-  it('uses the fallback route values when query parameters are missing', () => {
-    TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot()],
-      providers: [
-        { provide: Router, useValue: { navigateByUrl: jest.fn() } },
-        { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: () => null } } } }
-      ]
-    })
+  it('given no error code parameter, when rendered, then the failed start code is shown', () => {
+    const fixture = renderWithQueryParams({})
 
-    const component = TestBed.runInInjectionContext(() => new GlobalErrorComponent())
-    expect(component.errCode).toBe('E1001_FAILED_START')
-    expect(component.backUrl).toBe('/')
+    expect(textOf(fixture, 'code')).toBe('E1001_FAILED_START')
+  })
+
+  it('given a return parameter, when going back, then it navigates there', () => {
+    const fixture = renderWithQueryParams({ return: '/home' })
+
+    fixture.componentInstance.onGoBack()
+
+    expect(TestBed.inject(Router).navigateByUrl).toHaveBeenCalledWith('/home')
+  })
+
+  it('given no return parameter, when going back, then it navigates to the root', () => {
+    const fixture = renderWithQueryParams({})
+
+    fixture.componentInstance.onGoBack()
+
+    expect(TestBed.inject(Router).navigateByUrl).toHaveBeenCalledWith('/')
+  })
+})
+
+describe('GlobalErrorComponent retry', () => {
+  it('given the error view, when the button is clicked, then the page is reloaded', () => {
+    const fixture = renderWithQueryParams({})
+    const consoleError = silenceConsoleErrors()
+
+    fixture.nativeElement.querySelector('button').click()
+
+    // jsdom cannot replace location.reload, its "not implemented" report is the only trace of a reload
+    const reports = consoleError.mock.calls.map(([report]) => String(report))
+    expect(reports).toContainEqual(expect.stringContaining('Not implemented: navigation'))
   })
 })
 
 describe('GlobalErrorComponent rendering', () => {
-  afterEach(unmountRendered)
-
   it('given a GLOBAL_ERROR key cannot be resolved, when the view renders, then each text shows its English default', () => {
     configureRenderTestBed()
     const fixture = mountRendered()
+
     fixture.detectChanges()
+
     expectEnglishDefaults(fixture)
   })
 
-  it('renders no own main landmark, a level 1 heading and a named button', () => {
+  it('given translations, when rendered, then there is a level 1 heading, a named button and no own main', () => {
     const fixture = render('en')
+
     const el: HTMLElement = fixture.nativeElement
     // the shell frame (portal viewport) provides the single main landmark
     expect(el.querySelector('main')).toBeNull()
     expect(el.querySelectorAll('h1')).toHaveLength(1)
-    expect(el.querySelector('h1')?.textContent?.trim()).toBe('Something went wrong')
-    expect(el.querySelector('button')?.textContent?.trim()).toBe('Try again')
-    expect(el.textContent).toContain('E42')
+    expect(textOf(fixture, 'h1')).toBe('Something went wrong')
+    expect(textOf(fixture, 'button')).toBe('Try again')
   })
 
-  it('translates the button name to German', () => {
+  it('given German is used, when rendered, then the button name is German', () => {
     const fixture = render('de')
-    expect(fixture.nativeElement.querySelector('button').textContent.trim()).toBe('Erneut versuchen')
+
+    expect(textOf(fixture, 'button')).toBe('Erneut versuchen')
   })
 
-  it('given the translation lookup fails, when the view renders, then each text shows its English default', () => {
-    configureRenderTestBed()
-    const failingLookup = mockFailingTranslationLookup()
-    const jsdomError = jest.spyOn(console, 'error').mockImplementation()
-    const fixture = mountRendered()
-    fixture.detectChanges()
-
-    expectEnglishDefaults(fixture)
-    // the degradation is logged per key instead of reaching the global error handler
-    expect(jsdomError).toHaveBeenCalledTimes(4)
-    jsdomError.mockRestore()
-    failingLookup.mockRestore()
-  })
-
-  it('moves focus to the heading and requests no image', () => {
+  it('given the view appears, when rendered, then the focus is on the heading', () => {
     const fixture = render('en')
-    const h1 = fixture.nativeElement.querySelector('h1')
-    expect(document.activeElement).toBe(h1)
-    expect(h1.getAttribute('tabindex')).toBe('-1')
+
+    const heading = fixture.nativeElement.querySelector('h1')
+    expect(document.activeElement).toBe(heading)
+    expect(heading.getAttribute('tabindex')).toBe('-1')
+  })
+
+  it('given the application failed, when rendered, then no image is requested', () => {
+    const fixture = render('en')
+
     expect(fixture.nativeElement.querySelector('img')).toBeNull()
   })
+})
+
+describe('GlobalErrorComponent failing translation lookups', () => {
+  it('given the translation lookup fails, when the view renders, then each text shows its English default', () => {
+    silenceConsoleErrors()
+
+    const fixture = renderWithFailingTranslations()
+
+    expectEnglishDefaults(fixture)
+  })
+
+  it.each(['TITLE', 'DESCRIPTION', 'ERROR_CODE', 'ACTION'])(
+    'given the translation lookup fails, when the view renders, then the failure for %s is logged',
+    (label) => {
+      const consoleError = silenceConsoleErrors()
+
+      renderWithFailingTranslations()
+
+      expect(consoleError).toHaveBeenCalledWith(
+        'Failed to load translation',
+        `GLOBAL_ERROR.${label}`,
+        expect.any(Error)
+      )
+    }
+  )
 })

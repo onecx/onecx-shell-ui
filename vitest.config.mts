@@ -3,13 +3,18 @@ import angular from '@analogjs/vite-plugin-angular'
 import { join } from 'node:path'
 import { defineConfig } from 'vite'
 
-// Never measured for coverage.
-const uncovered = [
-  'pre_loaders/**',
-  'src/main.ts',
+// Every source counts for coverage, also one that no spec loads. A source only counts if tsconfig.spec.json includes it.
+const measured = ['src/**/*.ts', 'source-patch.loader.js']
+
+// Generated code, test support and files without logic. sonar-project.properties lists the same files.
+const notMeasured = [
+  'src/app/shared/generated/**',
+  'src/**/*.{spec,harness,fixtures,fake}.ts',
+  'src/app/a11y/axe-helper.ts',
+  'src/test-setup.ts',
   'src/bootstrap.ts',
-  'src/scope-polyfill/**',
-  'src/app/shared/generated/**'
+  'src/app/remotes/shell-toast/shell-toast.component.bootstrap.ts',
+  'src/environments/environment.ts'
 ]
 
 export default defineConfig({
@@ -44,7 +49,9 @@ export default defineConfig({
       provider: 'v8',
       reportsDirectory: 'reports/coverage',
       reporter: ['json', 'text', 'lcov', 'text-summary'],
-      exclude: [...uncovered, '**/*.scss']
+      include: measured,
+      exclude: notMeasured,
+      thresholds: { statements: 100, branches: 100, functions: 100, lines: 100 }
     }
   }
 })

@@ -71,7 +71,7 @@ r="RUN 5 6 7"; for v in "$CI" "$FORCE_CI_COMMIT_HOOKS"; do case "$v" in ""|false
 | 2   | guardrail, see below                                                             | `PASSED` with more than 0 files                                    | **no**           |
 | 3   | `npm run lint` (`src/` only)                                                     | `0 errors` (warnings exist on main)                                | yes              |
 | 4   | `npx vitest run <path to spec> --coverage.enabled=false` while working           | `Tests  N passed`                                                  | part of 5        |
-| 5   | `npm run test:ci` (spec types, Vitest, `test:tools`; 6 GB)                       | no failed suite, `ℹ fail 0`                                        | yes              |
+| 5   | `npm run test:ci` (spec types, Vitest, `test:tools`; 6 GB)                       | no failed suite, no `ERROR: Coverage` line, `ℹ fail 0`             | yes              |
 | 5b  | `npm run test:mutation` on the changed code, see section 3                       | no `Survived` or `NoCoverage` mutant in your lines                 | reports only     |
 | 6   | `npm run build` (preloaders, then shell)                                         | `Successfully ran target build for project onecx-shell-ui`, exit 0 | yes              |
 | 7   | `npm run sonar`                                                                  | `no issues on new or changed lines`                                | Sonar gate       |
@@ -133,6 +133,10 @@ comment, or change a configuration or baseline to get green.
 
 To show a failure is not yours, run the same command on a clean `origin/main` in a separate worktree
 (`git worktree add --detach <dir> origin/main`, then `npm ci`). Report it with both outputs.
+
+`ERROR: Coverage for … does not meet global threshold (100%)`: some code in `src/` has no test. The table printed above
+that line lists the file and its lines under `Uncovered Line #s`. The column can be empty: then a function or a branch
+of that file has no test. Add a test of that behaviour, then run command 5 again. Do not change `vitest.config.mts` and do not add an ignore comment.
 
 A guardrail number over its limit may stay but not grow: move code into a new file, keep the test, or ask.
 **Stop and ask a person** (except for the "Known failure" in [running-app.md](running-app.md#run-your-changed-lines)) when: the same check still fails after three different fixes; it also fails on main;

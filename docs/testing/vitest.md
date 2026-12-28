@@ -8,10 +8,11 @@ All specs run on [Vitest](https://vitest.dev) with `jsdom`.
 | ----------------------- | ------------------------------------------------------------------------ |
 | `npm test` (`nx test`)  | all specs with coverage and the Sonar report                             |
 | `npx vitest run <path>` | the specs matching `<path>`                                              |
-| `npx vitest watch`      | watch mode                                                               |
+| `npx vitest watch`      | watch mode, also with `--coverage.enabled=false`                         |
 | `npm run test:ci`       | the spec type check, `nx test` and the tool tests (`npm run test:tools`) |
 
-When running a subset, add `--coverage.enabled=false` to skip the coverage report.
+When running a subset, add `--coverage.enabled=false`. Without it the run fails, because a subset never reaches the
+coverage thresholds.
 
 ## Setup
 
@@ -36,6 +37,23 @@ generates do not work with `@angular/build` 22.3. Vite handles the ESM-only depe
   The OneCX libraries are therefore processed by Vite (`server.deps.inline`).
 - The test timeout is 30 s, because a lazily imported module is transformed while the importing test runs.
 - Console interception is off, so that specs can spy on the `console.error` that receives jsdom errors.
+
+## Coverage
+
+`npm test` and `npm run test:ci` fail when statements, branches, functions or lines are below 100% (`thresholds` in
+`vitest.config.mts`). The table above the summary names the uncovered lines. Test the missing behaviour. Remove code that
+no caller can reach. Do not lower a threshold or add an ignore comment.
+
+Coverage counts every TypeScript file in `src/`, also a file that no spec loads. `measured` and `notMeasured` in
+`vitest.config.mts` define the scope. Three kinds of files are left out:
+
+- generated code: `src/app/shared/generated/`
+- test support: `*.harness.ts`, `*.fixtures.ts`, `*.fake.ts`, `axe-helper.ts` and `test-setup.ts`
+- files without logic: `src/bootstrap.ts`, `shell-toast.component.bootstrap.ts` and `environment.ts`
+
+Never leave out a file with logic. `sonar.coverage.exclusions` in `sonar-project.properties` lists the same files: change
+both together. `tsconfig.spec.json` has to include every source. Vitest skips a file that is missing there, with only a
+warning (`Excluding it from coverage`).
 
 ## CI and Sonar
 

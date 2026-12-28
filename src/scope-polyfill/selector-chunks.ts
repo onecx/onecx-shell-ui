@@ -70,7 +70,7 @@ class SelectorToChunksMapper {
   }
 
   private finishChunks() {
-    if (this.chunks[this.chunks.length - 1] !== this.currentSelector) this.chunks.push(this.currentSelector)
+    this.chunks.push(this.currentSelector)
     if (this.chunks[0] === '&') this.chunks.shift()
     return this.chunks
   }

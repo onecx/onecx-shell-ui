@@ -34,16 +34,22 @@ Run commands from the repository root. **Do this, in order:**
 | Preloaders (`pre_loaders/`)                                     | 1–3, 5, 6, 8         | use that version in 8                 |
 | Build and dependency files (`package*.json`, bundler, tsconfig) | all                  | use all versions in 8                 |
 | Scripts and workflows (`tools/`, `.github/`)                    | 1, 2, `test:tools`   | workflows: not run, not formatted     |
+| Deployment values (`helm/`)                                     | 9                    | nothing else                          |
 | **Anything else, or in doubt**                                  | all                  | section 3                             |
 
 **8 is also required** for changes to loading, routing or sharing: `src/app/shell/`, `src/main.ts`,
 `src/bootstrap.ts`, `src/app/app.module.ts`, `module-federation.config.ts`, `src/scope-polyfill/`. Several rows apply: take all. Added, moved or deleted a source file: follow the Atlas instructions in [AGENTS.md](../../../AGENTS.md).
 
+**9 is also required** if you changed `module-federation.config.ts`, `rspack.config.ts`, `src/app/remotes/`,
+`nginx/locations.conf`, a version of `@angular/core` or `@onecx/*`, `slot-names-mapper.ts` or a file that
+contains `ocx-slot` or `ocx-shell-slot-group`.
+
 ## 2. Commands, fast to slow
 
 Stage **every** changed file first, modified ones too (`git add <files>`): the guardrail and `npm run sonar` see
-**staged content only**. `npm run prettier` and `npm run sonar` pass when nothing is staged, also when your change is already committed. "In the PR check? **no**" means nothing
-stops that error later, so it is yours to find; it does not make the command optional.
+**staged content only**. `npm run prettier` and `npm run sonar` pass when nothing is staged, also when your change is already committed. The column
+"In the PR check?" never decides whether you run a command: run every command on your list, also when it says "yes".
+"**no**" means that nothing finds that error later.
 
 ### Step A: run or skip 5, 6 and 7
 
@@ -56,7 +62,7 @@ r="RUN 5 6 7"; for v in "$CI" "$FORCE_CI_COMMIT_HOOKS"; do case "$v" in ""|false
 - It prints `RUN 5 6 7`: run those of 5, 6 and 7 that are on your list. Do not add one that is not on your list.
 - It prints `SKIP 5 6 7`: do **not** run commands 5, 6 and 7. `git commit` runs them for you. If 8 is on your list,
   run 8 **after** `git commit`.
-- Skipping 5, 6, 7 after `SKIP 5 6 7` is the only allowed skip. 4, 5b and 8 are not 5, 6 or 7: the hook does not run them.
+- Skipping 5, 6, 7 after `SKIP 5 6 7` is the only allowed skip. 4, 5b, 8 and 9 are not 5, 6 or 7: the hook does not run them.
 - Never set, change or unset `CI`, `FORCE_CI_COMMIT_HOOKS` or `HUSKY`. Never commit with `--no-verify` or `-n`,
   not for a single command either (`CI= git commit`, `env -u CI ...`), and never change `core.hooksPath`.
 - After `SKIP 5 6 7`, `git commit` takes over 30 minutes on a busy machine: run it in the background and wait.
@@ -68,26 +74,28 @@ r="RUN 5 6 7"; for v in "$CI" "$FORCE_CI_COMMIT_HOOKS"; do case "$v" in ""|false
 | #   | Command                                                                          | Success                                                            | In the PR check? |
 | --- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ---------------- |
 | 1   | `npm run prettier:all` (whole repository)                                        | exit 0                                                             | yes              |
-| 2   | guardrail, see below                                                             | `PASSED` with more than 0 files                                    | **no**           |
+| 2   | guardrail, see below                                                             | `PASSED` with more than 0 files                                    | yes              |
 | 3   | `npm run lint` (`src/` only)                                                     | `0 errors` (warnings exist on main)                                | yes              |
 | 4   | `npx vitest run <path to spec> --coverage.enabled=false` while working           | `Tests  N passed`                                                  | part of 5        |
-| 5   | `npm run test:ci` (spec types, Vitest, `test:tools`; 6 GB)                       | no failed suite, `ℹ fail 0`                                        | yes              |
+| 5   | `npm run test:ci` (spec types, Vitest, `test:tools`; 6 GB)                       | no failed suite, no `ERROR: Coverage` line, `ℹ fail 0`             | yes              |
 | 5b  | `npm run test:mutation` on the changed code, see section 3                       | no `Survived` or `NoCoverage` mutant in your lines                 | reports only     |
 | 6   | `npm run build` (preloaders, then shell)                                         | `Successfully ran target build for project onecx-shell-ui`, exit 0 | yes              |
 | 7   | `npm run sonar`                                                                  | `no issues on new or changed lines`                                | Sonar gate       |
 | 8   | browser check: the built shell with a mock BFF, [running-app.md](running-app.md) | every line `PASS`                                                  | **no**           |
+| 9   | `node tools/helm-values.js`, on failure [helm-values.md](helm-values.md)         | `PASSED: helm/values.yaml matches the code`                        | yes              |
 
 - Guardrail (no code files: "not run"): rules and testing rules are in [copilot-instructions.md](../../../.github/copilot-instructions.md).
   It needs a 6 GB heap, or it runs out of memory (exit 134). Allow 15 minutes. Not 0: do not commit.
+  Use exactly version `0.0.6`: the pull request check (`.github/workflows/guardrail.yml`) uses the same one.
   ```sh
-  NODE_OPTIONS=--max-old-space-size=6144 npx --prefer-offline -y @onecx/guardrail@latest --staged
+  NODE_OPTIONS=--max-old-space-size=6144 npx --prefer-offline -y @onecx/guardrail@0.0.6 --staged
   ```
   Changes that are already committed are not staged any more. Check them in a temporary worktree (under a minute,
   your checkout stays untouched):
   ```sh
   base=$(git merge-base HEAD origin/main); d=$(mktemp -d)/check && git worktree add -q --detach "$d" "$base"
   git diff --cached --binary "$base" | git -C "$d" apply --index
-  (cd "$d" && npx --prefer-offline -y @onecx/guardrail@latest --staged); rc=$?
+  (cd "$d" && npx --prefer-offline -y @onecx/guardrail@0.0.6 --staged); rc=$?
   git worktree remove --force "$d"; (exit $rc)   # not 0: do not commit
   ```
 - Sonar needs `SONAR_TOKEN`. Without it the command fails for staged `src/` files. After `RUN 5 6 7`: write
@@ -128,11 +136,43 @@ r="RUN 5 6 7"; for v in "$CI" "$FORCE_CI_COMMIT_HOOKS"; do case "$v" in ""|false
 
 ## 4. When something fails
 
+Command 9 failed: follow [helm-values.md](helm-values.md) instead of this section.
+
 Fix the cause, then repeat that command and every later one. Do not skip, weaken or drop a test, add a suppression
 comment, or change a configuration or baseline to get green.
 
 To show a failure is not yours, run the same command on a clean `origin/main` in a separate worktree
 (`git worktree add --detach <dir> origin/main`, then `npm ci`). Report it with both outputs.
+
+`ERROR: Coverage for … does not meet global threshold (100%)`: some code has no test. This command prints it. Under the
+line `SF:<file>`, `DA:<line>,0` is an uncovered line, `BRDA:<line>,…` an uncovered branch, `FNDA:0,<name>` an uncovered
+function (its line is in `FN:<line>,<name>` below the same `SF:` line in that report). A file with only its `SF:` line is complete.
+
+```sh
+grep -E '^SF:|^DA:[0-9]+,0|^BRDA:.*,(0|-)$|^FNDA:0,' reports/coverage/lcov.info
+```
+
+For each uncovered place:
+
+1. Find what runs the code. Callers in files are printed by `git grep -n "<function name>"`. Do not count the line that
+   defines the function, nor specs (`*.spec.*`) and test support (`*.harness.ts`, `*.fixtures.ts`, `*.fake.ts`). Also
+   count: Angular (`ng…` methods, `intercept`, guards), a template (`*.html`), the browser (event listeners), and the
+   import of the file for code outside a function.
+2. If something runs the code, add a test that goes through it, with an input that reaches the uncovered place, and
+   check the result.
+3. If nothing runs the code, or no input can reach the branch, delete that code. Do not reach it from a test through
+   private access (`as any`, `['name']`) or a new export.
+4. If you are not sure whether something runs the code, do not delete it. Stop and ask a person.
+5. Run command 5 of section 2 again.
+
+Do not change `vitest.config.mts` and do not add a coverage ignore comment (`v8 ignore`, `c8 ignore`,
+`istanbul ignore`, `node:coverage`).
+
+`no code escapes it` in the list of failed tests: each line below it that looks like `+   'src/…: <message>'` names a
+file and its problem. Do the fix for that message from the table in
+[vitest.md](../../../docs/testing/vitest.md#code-that-would-not-be-counted), then run command 5 again. If there is no
+such line, or if `leave out the same files` failed, undo your change of `vitest.config.mts` and
+`sonar-project.properties`.
 
 A guardrail number over its limit may stay but not grow: move code into a new file, keep the test, or ask.
 **Stop and ask a person** (except for the "Known failure" in [running-app.md](running-app.md#run-your-changed-lines)) when: the same check still fails after three different fixes; it also fails on main;

@@ -38,16 +38,16 @@ export class CssStyleSheetHandler {
     ;(sheetWithSupportsRule as OcxCSSStyleSheet).ownerNode.ocxScopeUniqueId = scopeFromToUniqueId(normalize(from))
     ;(sheetWithSupportsRule as OcxCSSStyleSheet).ownerNode.ocxKeyFrames = []
 
-    this.moveSupportsRulesToTopLevelAndApplyInitialScope(sheetWithSupportsRule as OcxCSSStyleSheet)
+    this.moveSupportsRulesToTopLevelAndApplyInitialScope(sheetWithSupportsRule as OcxCSSStyleSheet, supportsRule)
   }
 
   /**
    * Deconstructs supports css rule so every scoped rule is available in the browser in a scoped manner initially with references to 0 elements.
    */
-  private static moveSupportsRulesToTopLevelAndApplyInitialScope(sheet: OcxCSSStyleSheet) {
-    const supportsRule = findSupportsRule(sheet)
-    if (!supportsRule) return
-
+  private static moveSupportsRulesToTopLevelAndApplyInitialScope(
+    sheet: OcxCSSStyleSheet,
+    supportsRule: CSSSupportsRule
+  ) {
     sheet.deleteRule(Array.from(sheet.cssRules).findIndex((rule) => rule === supportsRule))
     for (const supportsChildRule of Array.from(supportsRule.cssRules)) {
       sheet.insertRule(
@@ -111,8 +111,7 @@ export class CssStyleSheetHandler {
 
   private static constructStyleRuleText(rule: CSSStyleRule, childrenCss: string, sheet: OcxCSSStyleSheet) {
     if (childrenCss) {
-      let ruleStyleText = rule.style.cssText
-      if (ruleStyleText) ruleStyleText = this.applyAnimationChangesToCssText(ruleStyleText, sheet)
+      const ruleStyleText = this.applyAnimationChangesToCssText(rule.style.cssText, sheet)
       return `${this.constructDefaultSelector(rule)} {${ruleStyleText}${childrenCss}}`
     }
 

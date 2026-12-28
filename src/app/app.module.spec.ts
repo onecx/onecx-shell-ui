@@ -1,3 +1,5 @@
+import { TestBed } from '@angular/core/testing'
+import { TRANSLATION_PATH } from '@onecx/angular-utils'
 import { ParametersTopic, PermissionsRpcTopic, PermissionsTopic } from '@onecx/integration-interface'
 import { EMPTY } from 'rxjs'
 
@@ -101,4 +103,10 @@ it('given the app module, when a microfrontend navigates with an invalid id, the
   history.pushState({ navigationId: -1 }, '', '/invalid')
 
   expect(location.pathname).not.toBe('/invalid')
+})
+
+it('given the app, when started, then its texts are loaded from its own assets', () => {
+  bootShell({ imports: [AppModule] })
+
+  expect(TestBed.inject(TRANSLATION_PATH)).toContain('assets/i18n/')
 })

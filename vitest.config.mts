@@ -3,18 +3,19 @@ import angular from '@analogjs/vite-plugin-angular'
 import { join } from 'node:path'
 import { defineConfig } from 'vite'
 
-// Every source counts for coverage, also one that no spec loads. A source only counts if tsconfig.spec.json includes it.
+// Every source in src/ counts for coverage, also one that no spec loads. tsconfig.spec.json has to include it.
 const measured = ['src/**/*.ts', 'source-patch.loader.js']
 
-// Generated code, test support and files without logic. sonar-project.properties lists the same files.
+// Generated code and test support. sonar-project.properties has to list the same files, except
+// the specs. tools/coverage-scope.test.cjs compares both and finds code that is not counted.
 const notMeasured = [
-  'src/app/shared/generated/**',
-  'src/**/*.{spec,harness,fixtures,fake}.ts',
+  'src/app/shared/generated/**/*',
+  'src/**/*.spec.ts',
+  'src/**/*.harness.ts',
+  'src/**/*.fixtures.ts',
+  'src/**/*.fake.ts',
   'src/app/a11y/axe-helper.ts',
-  'src/test-setup.ts',
-  'src/bootstrap.ts',
-  'src/app/remotes/shell-toast/shell-toast.component.bootstrap.ts',
-  'src/environments/environment.ts'
+  'src/test-setup.ts'
 ]
 
 export default defineConfig({

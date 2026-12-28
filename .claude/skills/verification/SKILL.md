@@ -134,9 +134,35 @@ comment, or change a configuration or baseline to get green.
 To show a failure is not yours, run the same command on a clean `origin/main` in a separate worktree
 (`git worktree add --detach <dir> origin/main`, then `npm ci`). Report it with both outputs.
 
-`ERROR: Coverage for … does not meet global threshold (100%)`: some code in `src/` has no test. The table printed above
-that line lists the file and its lines under `Uncovered Line #s`. The column can be empty: then a function or a branch
-of that file has no test. Add a test of that behaviour, then run command 5 again. Do not change `vitest.config.mts` and do not add an ignore comment.
+`ERROR: Coverage for … does not meet global threshold (100%)`: some code has no test. This command prints it. Under the
+line `SF:<file>`, `DA:<line>,0` is an uncovered line, `BRDA:<line>,…` an uncovered branch, `FNDA:0,<name>` an uncovered
+function (its line is in `FN:<line>,<name>` below the same `SF:` line in that report). A file with only its `SF:` line is complete.
+
+```sh
+grep -E '^SF:|^DA:[0-9]+,0|^BRDA:.*,(0|-)$|^FNDA:0,' reports/coverage/lcov.info
+```
+
+For each uncovered place:
+
+1. Find what runs the code. Callers in files are printed by `git grep -n "<function name>"`. Do not count the line that
+   defines the function, nor specs (`*.spec.*`) and test support (`*.harness.ts`, `*.fixtures.ts`, `*.fake.ts`). Also
+   count: Angular (`ng…` methods, `intercept`, guards), a template (`*.html`), the browser (event listeners), and the
+   import of the file for code outside a function.
+2. If something runs the code, add a test that goes through it, with an input that reaches the uncovered place, and
+   check the result.
+3. If nothing runs the code, or no input can reach the branch, delete that code. Do not reach it from a test through
+   private access (`as any`, `['name']`) or a new export.
+4. If you are not sure whether something runs the code, do not delete it. Stop and ask a person.
+5. Run command 5 of section 2 again.
+
+Do not change `vitest.config.mts` and do not add a coverage ignore comment (`v8 ignore`, `c8 ignore`,
+`istanbul ignore`, `node:coverage`).
+
+`no code escapes it` in the list of failed tests: each line below it that looks like `+   'src/…: <message>'` names a
+file and its problem. Do the fix for that message from the table in
+[vitest.md](../../../docs/testing/vitest.md#code-that-would-not-be-counted), then run command 5 again. If there is no
+such line, or if `leave out the same files` failed, undo your change of `vitest.config.mts` and
+`sonar-project.properties`.
 
 A guardrail number over its limit may stay but not grow: move code into a new file, keep the test, or ask.
 **Stop and ask a person** (except for the "Known failure" in [running-app.md](running-app.md#run-your-changed-lines)) when: the same check still fails after three different fixes; it also fails on main;

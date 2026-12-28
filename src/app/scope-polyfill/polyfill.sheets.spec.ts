@@ -75,14 +75,15 @@ describe('scope polyfill updateStyleSheets with several kinds of sheets', () => 
     expect(sheet.texts()).toEqual([unselected])
   })
 
-  it('given an attribute change on the body, when updated, then the rule selects nothing', () => {
-    renderApp('<p class="a"></p>')
+  it('given an updated sheet, when an attribute of the body changes, then its rules keep their elements', () => {
+    const app = renderApp('<p class="a"></p>')
     const sheet = createSheet(scopedCss('.a {color: red;}'))
     useSheets(sheet)
+    updateStyleSheets([mutation('attributes', app.children[0])])
 
     updateStyleSheets([mutation('attributes', document.body)])
 
-    expect(sheet.texts()).toEqual([unselected])
+    expect(sheet.texts()).toEqual([styled])
   })
 
   it('given a style node that lost its sheet, when it changes, then no error is raised', async () => {

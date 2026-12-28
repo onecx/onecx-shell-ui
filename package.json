@@ -32,7 +32,7 @@
     "start": "nx serve --configuration=development",
     "start:local-env": "nx serve --configuration=local-env",
     "test": "nx test",
-    "test:ci": "tsc -p tsconfig.spec.json --noEmit && nx test --no-color --watch=false --coverage && npm run test:tools",
+    "test:ci": "tsc -p tsconfig.spec.json --noEmit && nx test --no-color --watch=false --coverage && node tools/coverage-scope.js && npm run test:tools",
     "test:mutation": "stryker run",
     "sonar": "npm run sonar:staged",
     "sonar:staged": "node tools/sonar-staged.js",
@@ -115,6 +115,7 @@
     "@nx/web": "23.3.0",
     "@nx/webpack": "23.3.0",
     "@nx/workspace": "23.3.0",
+    "@onecx/angular-linter-rules": "^9.5.1",
     "@onecx/build-utils": "^9.5.1",
     "@openapitools/openapi-generator-cli": "^2.25.0",
     "@rspack/cli": "1.6.8",
@@ -156,7 +157,8 @@
     "vitest-sonar-reporter": "^3.0.0",
     "webpack": "5.105.2",
     "webpack-cli": "^7.0.0",
-    "webpack-merge": "^5.8.0"
+    "webpack-merge": "^5.8.0",
+    "yaml": "^2.9.0"
   },
   "overrides": {
     "webpack": "5.105.2",

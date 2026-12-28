@@ -27,11 +27,11 @@ describe('legacy style utils', () => {
   afterEach(() => setNativeScopeSupport(false))
 
   it('given a style manifest, when the portal layout styles are fetched, then the emitted stylesheet is returned as text', async () => {
-    const handle = vi.fn((request: HttpRequest<unknown>) => {
-      const manifest = { 'portal-layout-styles': 'portal-layout-styles.456def.css' }
-      const body = request.url === './style-manifest.json' ? manifest : 'body { color: red; }'
-      return of(new HttpResponse({ body }))
-    })
+    const bodies: Record<string, unknown> = {
+      './style-manifest.json': { 'portal-layout-styles': 'portal-layout-styles.456def.css' },
+      './portal-layout-styles.456def.css': 'body { color: red; }'
+    }
+    const handle = vi.fn((request: HttpRequest<unknown>) => of(new HttpResponse({ body: bodies[request.url] })))
 
     await expect(fetchPortalLayoutStyles(new HttpClient({ handle }))).resolves.toContain('color: red')
     expect(handle).toHaveBeenCalledWith(

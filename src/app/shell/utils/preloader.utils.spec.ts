@@ -18,6 +18,8 @@ describe('Preloader Utils', () => {
     vi.mocked(moduleFederation.loadRemote).mockResolvedValue('MockModule')
   })
 
+  afterEach(() => document.querySelector('base')?.remove())
+
   describe('preloader definitions', () => {
     it('defines the Angular 22 preloader with the angular_22 share scope', () => {
       expect(angular22Preloader).toEqual({
@@ -38,8 +40,9 @@ describe('Preloader Utils', () => {
 
   describe('loadPreloaderModule', () => {
     it('should load a remote module using module federation with document base href', async () => {
-      const dom = document
-      vi.spyOn(dom, 'getElementsByTagName').mockReturnValue([{ href: 'http://localhost/base/' }] as any)
+      const base = document.createElement('base')
+      base.href = `${window.location.origin}/base/`
+      document.head.append(base)
       const mockPreloader = {
         name: 'mock-preloader',
         relativeRemoteEntryUrl: 'mock/remoteEntry.js',
@@ -62,8 +65,6 @@ describe('Preloader Utils', () => {
     })
 
     it('should load a remote module using module federation with location origin', async () => {
-      const dom = document
-      vi.spyOn(dom, 'getElementsByTagName').mockReturnValue([undefined as any] as any)
       location.href = 'http://localhost/baseOrigin/admin'
       const mockPreloader = {
         name: 'mock-preloader',

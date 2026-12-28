@@ -177,7 +177,7 @@
                 "paths": [
                   "pre_loaders/angular-*/**",
                   "pre_loaders/angular-preloader-webpack.config.ts",
-                  "pre_loaders/primeng-theme-listener-patch.js"
+                  "pre_loaders/primeng-theme-listener-patch.ts"
                 ]
               },
               {
@@ -185,6 +185,12 @@
                 "name": "React preloader",
                 "summary": "Shared React and PrimeReact runtime",
                 "paths": ["pre_loaders/react-*/**"]
+              },
+              {
+                "id": "preloader-test-support",
+                "name": "Test support",
+                "summary": "Loads preloader builds with fake build packages in specs",
+                "paths": ["pre_loaders/*.harness.ts", "pre_loaders/*.fake.ts"]
               },
               {
                 "id": "other-preloaders",
@@ -286,8 +292,11 @@
     { "from": "src/app/**", "to": "src/scope-polyfill/**", "label": "polyfills" }
   ],
   "notes": {
+    "pre_loaders/build-packages.fake.ts": "Fakes of the Nx and module federation packages.",
+    "pre_loaders/build.harness.ts": "Loads preloader builds and applies their source patches.",
+    "pre_loaders/dummy.fake.ts": "Stands in for the generated package imports.",
     "pre_loaders/angular-preloader-webpack.config.ts": "Shared webpack setup of the Angular preloaders.",
-    "pre_loaders/primeng-theme-listener-patch.js": "Patches PrimeNG so theme listeners can be removed.",
+    "pre_loaders/primeng-theme-listener-patch.ts": "Patches PrimeNG so theme listeners can be removed.",
     "src/app/remotes/shell-toast/shell-toast.component.harness.ts": "Test setup and helpers of the toast specs.",
     "src/app/scope-polyfill/scoped-sheet.fixtures.ts": "Scoped stylesheet fixtures for polyfill specs.",
     "src/app/scope-polyfill/polyfill.fixtures.ts": "Sheet, DOM and observer helpers for the polyfill mode specs.",

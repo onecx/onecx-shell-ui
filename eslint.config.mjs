@@ -1,6 +1,7 @@
 import { dirname } from 'path'
 import { fileURLToPath } from 'url'
 import nx from '@nx/eslint-plugin'
+import { plugin as onecxAngularLinterRules } from '@onecx/angular-linter-rules'
 import typescriptEslintEslintPlugin from '@typescript-eslint/eslint-plugin'
 import typescriptEslintParser from '@typescript-eslint/parser'
 
@@ -26,15 +27,7 @@ export default [
     languageOptions: {
       parserOptions: {
         tsconfigRootDir,
-        projectService: {
-          // Component .harness.ts files are excluded from tsconfig.app.json
-          // and not matched by tsconfig.spec.json's include globs
-          allowDefaultProject: [
-            'src/app/shell/components/*/*.harness.ts',
-            'src/app/remotes/*/*.harness.ts',
-            'src/app/shell/services/*.harness.ts'
-          ]
-        }
+        projectService: true
       }
     },
     rules: {
@@ -87,6 +80,14 @@ export default [
       // Held off to preserve the pre-upgrade baseline.
       '@typescript-eslint/no-unused-expressions': 'off'
     }
+  },
+  {
+    files: ['**/*.ts'],
+    plugins: { '@onecx/angular-linter-rules': onecxAngularLinterRules },
+    // Every recommended rule, as an error: warnings do not fail lint
+    rules: Object.fromEntries(
+      Object.keys(onecxAngularLinterRules.configs.recommended.rules).map((rule) => [rule, 'error'])
+    )
   },
   ...nx.configs['flat/angular-template'],
   {

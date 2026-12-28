@@ -79,6 +79,12 @@ describe('CssStyleSheetHandler.changeToScopedSheet', () => {
     expect(sheet.texts()).toEqual(['.a:where(0) {color: red; & .b:where(0) {color: blue;}}'])
   })
 
+  it('given a parent rule without own declarations, when changed, then the child selector is scoped', () => {
+    const sheet = createScopedSheet('.a {& .b {color: blue;}}')
+
+    expect(sheet.texts()).toEqual(['.a:where(0) { & .b:where(0) {color: blue;}}'])
+  })
+
   it('given a keyframes animation of the sheet, when changed, then its name and references get the scope id', () => {
     const sheet = createScopedSheet('@keyframes fade {from {color: red;}} .a {animation-name: fade;}')
 

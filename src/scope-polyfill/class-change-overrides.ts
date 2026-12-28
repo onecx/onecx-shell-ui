@@ -21,10 +21,7 @@ function overrideClassNameSetter(onClassChange: ClassChangeListener) {
       return originalClassNameGetter.call(this)
     },
     set: function (val) {
-      let result
-      if (originalClassNameSetter) {
-        result = originalClassNameSetter.call(this, val)
-      }
+      const result = originalClassNameSetter.call(this, val)
       onClassChange(this)
       return result
     },

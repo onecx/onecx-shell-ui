@@ -1,8 +1,10 @@
+import { ThemeService } from '@onecx/angular-integration-interface'
 import { OverrideType, Theme } from '@onecx/integration-interface'
 
 import { applyThemeVariables } from './theme-variables.utils'
 
 const themeService = { currentTheme$: { publish: vi.fn() } }
+const applyTheme = (theme: Theme) => applyThemeVariables(themeService as unknown as ThemeService, theme)
 const appendedOverrides = () =>
   Array.from(document.head.querySelectorAll('style[data-css-overrides]'), (style) => style.textContent)
 
@@ -18,7 +20,7 @@ afterEach(() => {
 it('given a theme with properties, when applied, then it is published and exposed as CSS variables', async () => {
   const theme: Theme = { name: 'dark', properties: { general: { 'primary-color': '#000' } } }
 
-  await applyThemeVariables(themeService as any, theme)
+  await applyTheme(theme)
 
   expect(themeService.currentTheme$.publish).toHaveBeenCalledWith(theme)
   expect(document.documentElement.style.getPropertyValue('--primary-color')).toBe('#000')
@@ -32,7 +34,7 @@ it('given CSS and other overrides, when applied, then only non-empty CSS is appe
     { type: 'FONT' as OverrideType, value: 'ignored' }
   ]
 
-  await applyThemeVariables(themeService as any, { name: 'custom', overrides })
+  await applyTheme({ name: 'custom', overrides })
 
   expect(appendedOverrides()).toEqual(['body { color: red }'])
   const appended = document.head.querySelector('style[data-css-overrides]')
@@ -41,7 +43,7 @@ it('given CSS and other overrides, when applied, then only non-empty CSS is appe
 })
 
 it('given a theme without properties and overrides, when applied, then no styles are added', async () => {
-  await applyThemeVariables(themeService as any, { name: 'plain' })
+  await applyTheme({ name: 'plain' })
 
   expect(appendedOverrides()).toEqual([])
   expect(document.documentElement.getAttribute('style')).toBeNull()

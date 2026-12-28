@@ -1,3 +1,5 @@
+import { CurrentLocationTopic } from '@onecx/integration-interface'
+
 import { constructCurrentUrl, syncHistoryWithLocationTopic } from './history-location-sync.utils'
 
 const originalPushState = history.pushState
@@ -7,7 +9,7 @@ const publish = vi.fn()
 beforeEach(() => {
   vi.spyOn(console, 'warn').mockImplementation(() => undefined)
   originalReplaceState.call(history, null, '', '/start')
-  syncHistoryWithLocationTopic({ publish } as any)
+  syncHistoryWithLocationTopic({ publish } as unknown as CurrentLocationTopic)
 })
 
 afterEach(() => {

@@ -115,6 +115,13 @@ describe('scope polyfill DOM utils', () => {
       expect(mutationListToUniqueNodes(records)).toEqual([child.parentElement])
     })
 
+    it('given a node added to a document fragment, when mapped, then returns nothing', () => {
+      const fragment = document.createDocumentFragment()
+      const records = recordMutations(fragment, () => fragment.append('text'))
+
+      expect(mutationListToUniqueNodes(records)).toEqual([])
+    })
+
     it('given an element removed below the body, when mapped, then returns the removed element', () => {
       const { container, child } = containerWithChild()
       const records = recordMutations(container, () => child.remove())
@@ -130,6 +137,12 @@ describe('scope polyfill DOM utils', () => {
       const selectors = computeRootSelectorsForElements([container, child])
 
       expect(selectors.map((selector) => document.querySelector(selector))).toEqual([container, child])
+    })
+
+    it('given an element outside the document, when computed, then its selector matches nothing', () => {
+      const [selector] = computeRootSelectorsForElements([document.createElement('div')])
+
+      expect(document.querySelector(selector)).toBeNull()
     })
   })
 })

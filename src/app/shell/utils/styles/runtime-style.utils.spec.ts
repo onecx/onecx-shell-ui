@@ -30,27 +30,20 @@ describe('runtime style utils', () => {
   })
 
   it('fetches the resolved stylesheet as text', async () => {
-    const http = createHttpClient((request) =>
-      of(
-        new HttpResponse({
-          body:
-            request.url === './style-manifest.json'
-              ? { 'shell-styles': 'shell-styles.123abc.css' }
-              : '.icon { src: url(fonts/icon.woff2); }'
-        })
-      )
-    )
+    const http = createHttpClientFor({
+      './style-manifest.json': of(new HttpResponse({ body: { 'shell-styles': 'shell-styles.123abc.css' } })),
+      './shell-styles.123abc.css': of(new HttpResponse({ body: '.icon { src: url(fonts/icon.woff2); }' }))
+    })
     const css = fetchRuntimeStyle(http, 'shell-styles')
 
     await expect(css).resolves.toContain('url(http://localhost/fonts/icon.woff2)')
   })
 
   it('propagates stylesheet request errors', async () => {
-    const http = createHttpClient((request) =>
-      request.url === './style-manifest.json'
-        ? of(new HttpResponse({ body: { 'shell-styles': 'shell-styles.123abc.css' } }))
-        : throwError(() => new Error('CSS unavailable'))
-    )
+    const http = createHttpClientFor({
+      './style-manifest.json': of(new HttpResponse({ body: { 'shell-styles': 'shell-styles.123abc.css' } })),
+      './shell-styles.123abc.css': throwError(() => new Error('CSS unavailable'))
+    })
     const css = fetchRuntimeStyle(http, 'shell-styles')
 
     await expect(css).rejects.toThrow('CSS unavailable')
@@ -105,4 +98,8 @@ describe('runtime style utils', () => {
 function createHttpClient(respond: (request: HttpRequest<unknown>) => Observable<HttpEvent<unknown>>): HttpClient {
   const handler: HttpHandler = { handle: (request) => respond(request) }
   return new HttpClient(handler)
+}
+
+function createHttpClientFor(responses: Record<string, Observable<HttpEvent<unknown>>>): HttpClient {
+  return createHttpClient((request) => responses[request.url])
 }

@@ -53,10 +53,7 @@ export function getSection(pkgName: string): string {
 
 // Splits a comma/whitespace separated list like "@onecx, primeng" into ["@onecx", "primeng"].
 function parseAllowedPackageGroups(rawValue: unknown): string[] {
-  return (typeof rawValue === 'string' ? rawValue : '')
-    .split(/[\s,]+/)
-    .map((group) => group.trim())
-    .filter(Boolean)
+  return (typeof rawValue === 'string' ? rawValue : '').split(/[\s,]/).filter(Boolean)
 }
 
 /**
@@ -89,8 +86,8 @@ export async function loadAllowedPackageGroupsForMFPlugin(): Promise<void> {
 }
 
 // Picks the package name from whichever hook argument shape was passed in.
-function findPackageName(args: any): string {
-  return args?.pkgName ?? args?.options?.name ?? args?.name ?? args?.origin?.options?.name ?? args?.origin?.name ?? ''
+function findPackageName(args: any): string | undefined {
+  return args?.pkgName ?? args?.options?.name ?? args?.name ?? args?.origin?.options?.name ?? args?.origin?.name
 }
 
 /**
@@ -100,14 +97,7 @@ function findPackageName(args: any): string {
  * Federation's normal, unmodified resolution.
  */
 export function isPartOfAllowedPackageOrPackageGroupMFPlugin(args: any, originalPkgName?: string): boolean {
-  const allowedPackageGroups = getStore().allowedPackageGroups ?? []
   const pkgName = originalPkgName ?? findPackageName(args)
-  if (pkgName === '') return false
-  const packageGroup = getSection(pkgName)
-  return (
-    allowedPackageGroups.includes(pkgName) ||
-    allowedPackageGroups.some((pkg) => pkgName?.startsWith(pkg)) ||
-    allowedPackageGroups.includes(packageGroup) ||
-    allowedPackageGroups.some((pkg) => packageGroup?.startsWith(pkg))
-  )
+  // A group is a prefix of its package names, so this also covers exact package and group names.
+  return getStore().allowedPackageGroups?.some((group) => pkgName?.startsWith(group)) ?? false
 }

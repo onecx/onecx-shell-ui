@@ -28,13 +28,11 @@ const DISABLED_NODE_FALLBACKS = {
 // shell's registerRemotes type: 'module'. Matching Angular preloaders' ESM output ensures
 // consistent loading via <script type="module"> across all preloaders.
 function switchRemoteEntryToEsm(plugins: Configuration['plugins']): void {
-  const mfPlugin = plugins?.find((p) => p instanceof ModuleFederationPlugin) as ModuleFederationPlugin | undefined
-  if (mfPlugin) {
-    ;(mfPlugin as any)._options = {
-      ...(mfPlugin as any)._options,
-      filename: 'remoteEntry.mjs',
-      library: { type: 'module' }
-    }
+  const mfPlugin = plugins?.find((p) => p instanceof ModuleFederationPlugin) as any
+  mfPlugin._options = {
+    ...mfPlugin._options,
+    filename: 'remoteEntry.mjs',
+    library: { type: 'module' }
   }
 }
 

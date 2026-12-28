@@ -53,7 +53,7 @@ export default async function (baseConfig: Configuration) {
 
   return {
     ...webpackConfig,
-    plugins: [...(webpackConfig.plugins ?? []), modifyAngularCorePlugin, modifyOptimisUiPlugin],
+    plugins: [...webpackConfig.plugins, modifyAngularCorePlugin, modifyOptimisUiPlugin],
     output: {
       ...webpackConfig.output,
       uniqueName: 'zzz_onecx-angular-22-loader',

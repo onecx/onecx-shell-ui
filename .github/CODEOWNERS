@@ -1,0 +1,74 @@
+# Files that decide whether a pull request check passes. A change to one of them needs the approval of a code owner.
+# Everything else, above all ordinary code in src/, has no owner on purpose: do not add a `*` rule.
+# Names end in `*` where a tool also reads other spellings, so that a new file cannot override a protected one.
+# tools/codeowners.test.cjs checks this file, see "Protected files" in CONTRIBUTING.md.
+
+# Workflows, their scripts, this file, copilot-instructions.md
+/.github/ @onecx/onecx-shell
+
+# Check tools, commit hooks, agent instructions
+/tools/ @onecx/onecx-shell
+/.husky/ @onecx/onecx-shell
+/.claude/skills/verification/ @onecx/onecx-shell
+AGENTS.md @onecx/onecx-shell
+CLAUDE.md @onecx/onecx-shell
+
+# Tests, coverage, mutation testing
+/vitest.config.* @onecx/onecx-shell
+/vite.config.* @onecx/onecx-shell
+/src/test-setup.ts @onecx/onecx-shell
+/stryker.conf* @onecx/onecx-shell
+/.stryker.conf* @onecx/onecx-shell
+
+# Lint, format, Sonar, guardrail, commit messages. Prettier also skips what .gitignore lists, and Prettier and
+# commitlint also read package.yaml. commitlint takes its search places from .config/.
+eslint.config.* @onecx/onecx-shell
+/.eslintcache @onecx/onecx-shell
+.prettierrc* @onecx/onecx-shell
+prettier.config.* @onecx/onecx-shell
+.editorconfig @onecx/onecx-shell
+/.prettierignore @onecx/onecx-shell
+/.gitignore @onecx/onecx-shell
+.gitattributes @onecx/onecx-shell
+/sonar-project.properties @onecx/onecx-shell
+/.sonarcloud.properties @onecx/onecx-shell
+/.guardrail* @onecx/onecx-shell
+/.commitlintrc* @onecx/onecx-shell
+/commitlint.config.* @onecx/onecx-shell
+package.yaml @onecx/onecx-shell
+/.config/ @onecx/onecx-shell
+
+# Type checking and build: size budgets, and code that runs inside the build
+tsconfig*.json @onecx/onecx-shell
+/rspack.* @onecx/onecx-shell
+/module-federation.config.ts @onecx/onecx-shell
+/source-patch.loader* @onecx/onecx-shell
+/scripts/ @onecx/onecx-shell
+/postcss.config* @onecx/onecx-shell
+/.postcssrc* @onecx/onecx-shell
+/tailwind.config.* @onecx/onecx-shell
+/babel.config* @onecx/onecx-shell
+.babelrc* @onecx/onecx-shell
+/pre_loaders/ @onecx/onecx-shell
+/create-dummies.js @onecx/onecx-shell
+/build-preloaders* @onecx/onecx-shell
+/copy-preloaders.sh @onecx/onecx-shell
+
+# Nx: projects, targets, cache, and the environment files it loads for a target
+nx.json @onecx/onecx-shell
+.nxignore @onecx/onecx-shell
+project.json @onecx/onecx-shell
+/angular.json @onecx/onecx-shell
+/lerna.json @onecx/onecx-shell
+/pnpm-workspace.yaml @onecx/onecx-shell
+/.nx/ @onecx/onecx-shell
+.env* @onecx/onecx-shell
+.*.env @onecx/onecx-shell
+
+# npm: settings, and a lock file that would replace package-lock.json
+npm-shrinkwrap.json @onecx/onecx-shell
+.npmrc @onecx/onecx-shell
+
+# No owner on purpose, so that dependency updates need no code owner. The last matching rule wins: keep these rules last.
+package.json
+package-lock.json

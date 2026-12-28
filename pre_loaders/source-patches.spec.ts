@@ -21,31 +21,33 @@ const libraries = [
 
 describe.each(libraries)('source patches of $name', ({ name, library, hook, guard }) => {
   it('given the UI library, when it creates an element, then the shell learns who creates it', async () => {
-    const source = patched(await buildConfig(name), library, createAny)
+    const source = patched(await buildConfig(name), library, `${createAny};${createAny}`)
 
-    expect(source).toBe(`${hook}({"this": this, "arguments": Array.from(arguments)},'div')`)
+    const hooked = `${hook}({"this": this, "arguments": Array.from(arguments)},'div')`
+    expect(source).toBe(`${hooked};${hooked}`)
   })
 
   it('given the UI library, when it marks a style as loaded, then the mark is ignored', async () => {
-    const source = patched(await buildConfig(name), library, `${guard}('button')`)
+    const source = patched(await buildConfig(name), library, `${guard}('button');${guard}('menu')`)
 
-    expect(source).toBe("(function(_){})('button')")
+    expect(source).toBe("(function(_){})('button');(function(_){})('menu')")
   })
 
   it('given Angular, when it creates a shared style, then the shell learns which host creates it', async () => {
-    const source = patched(await buildConfig(name), sharedStyles, createStyle)
+    const source = patched(await buildConfig(name), sharedStyles, `${createStyle};${createStyle}`)
 
-    expect(source).toBe(
+    const hooked =
       "this.doc.createElementFromSharedStylesHost({'this': this, 'arguments': Array.from(arguments)},'style', options)"
-    )
+    expect(source).toBe(`${hooked};${hooked}`)
   })
 
-  it('given another source, when built, then it stays as it is', async () => {
+  it('given code that belongs to another library, when built, then it stays as it is', async () => {
     const config = await buildConfig(name)
+    const both = `${createAny};${createStyle}`
 
-    expect(patched(config, '/node_modules/@angular/core/core.mjs', createAny + createStyle)).toBe(
-      createAny + createStyle
-    )
-    expect(patched(config, '', createAny + createStyle)).toBe(createAny + createStyle)
+    expect(patched(config, '/node_modules/@angular/core/core.mjs', both)).toBe(both)
+    expect(patched(config, undefined, both)).toBe(both)
+    expect(patched(config, library, createStyle)).toBe(createStyle)
+    expect(patched(config, sharedStyles, createAny)).toBe(createAny)
   })
 })

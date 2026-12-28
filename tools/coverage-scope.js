@@ -74,6 +74,13 @@ function readCompilerOptions(file) {
     .options
 }
 
+/** The files that Vitest counted. */
+function readReport(root) {
+  const file = path.join(root, REPORT)
+  if (!fs.existsSync(file)) throw new Error(`${REPORT} is missing: run \`npm run test:ci\``)
+  return Object.keys(JSON.parse(fs.readFileSync(file, 'utf8'))).map((source) => path.relative(root, source))
+}
+
 /** Reads what `coverageScopeProblems` needs from the repository. `coverage` is the one of vitest.config.mts. */
 function readScope(root, coverage) {
   const read = (file) => fs.readFileSync(path.join(root, file), 'utf8')
@@ -88,7 +95,7 @@ function readScope(root, coverage) {
     compilerOptions: (file) => readCompilerOptions(path.join(root, file)),
     measured: coverage.include,
     notMeasured: coverage.exclude,
-    reported: Object.keys(JSON.parse(read(REPORT))).map((file) => path.relative(root, file)),
+    reported: readReport(root),
     generated: ['.openapi-generator/FILES', '.openapi-generator/VERSION']
       .concat(read(`${GENERATED}.openapi-generator/FILES`).split('\n').filter(Boolean))
       .map((file) => GENERATED + file)
@@ -112,6 +119,11 @@ async function main() {
   process.exitCode = 1
 }
 
-if (require.main === module) main()
+if (require.main === module) {
+  main().catch((error) => {
+    console.error(`ERROR: coverage-scope could not run: ${error.message}`)
+    process.exitCode = 1
+  })
+}
 
-module.exports = { coverageScopeProblems, sonarList, GENERATED }
+module.exports = { coverageScopeProblems, readReport, sonarList, GENERATED }

@@ -1,9 +1,10 @@
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
+const os = require('node:os')
 const path = require('node:path')
 const { test } = require('node:test')
 const ts = require('typescript')
-const { coverageScopeProblems, sonarList, GENERATED } = require('./coverage-scope.js')
+const { coverageScopeProblems, readReport, sonarList, GENERATED } = require('./coverage-scope.js')
 
 const root = path.join(__dirname, '..')
 const SPECS = 'src/**/*.spec.ts'
@@ -114,6 +115,13 @@ test('given specs, resources, packages and allowed imports, when checked, then n
   assert.deepEqual(problemsWith(sources), [])
 })
 
+test('given no coverage report, when the check runs, then it fails and names the command to run', () => {
+  const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'coverage-scope-'))
+
+  assert.throws(() => readReport(empty), /reports\/coverage\/coverage-final\.json is missing: run `npm run test:ci`/)
+  fs.rmdirSync(empty)
+})
+
 test('given a missing Sonar list, when read, then it fails', () => {
   assert.throws(() => sonarList('sonar.sources=src', 'sonar.exclusions'), /sonar.exclusions is missing/)
 })
@@ -125,13 +133,17 @@ test('given this repository, when checked, then the threshold is 100%', async ()
   assert.deepEqual(coverage.thresholds, { statements: 100, branches: 100, functions: 100, lines: 100 })
 })
 
-test('given this repository, when compared, then Vitest and Sonar leave out the same files', async () => {
+test('given this repository, when compared, then Vitest and Sonar leave out the same files and nothing else', async () => {
   const { coverage } = (await import('../vitest.config.mts')).default.test
   const properties = fs.readFileSync(path.join(root, 'sonar-project.properties'), 'utf8')
 
   // Sonar knows the specs as tests (sonar.test.inclusions), so they are not in its list.
   // Sonar analyses only src/ (sonar.sources).
   const inSources = coverage.exclude.filter((pattern) => pattern.startsWith('src/'))
+  assert.deepEqual(
+    coverage.exclude.filter((pattern) => !pattern.startsWith('src/')),
+    ['pre_loaders/*/src/dummy.ts', 'pre_loaders/*.spec.ts', 'pre_loaders/*.harness.ts', 'pre_loaders/*.fake.ts']
+  )
   assert.deepEqual([SPECS, ...sonarList(properties, 'sonar.coverage.exclusions')].sort(), inSources.sort())
   assert.deepEqual(sonarList(properties, 'sonar.exclusions'), [`${GENERATED}**/*`])
 })

@@ -12,7 +12,9 @@ export function withModuleFederation(config: Config, options: Config): ConfigPlu
   return (base) => ({ ...base, plugins: [...(base['plugins'] ?? []), plugin] })
 }
 
-export const withNx = (): ConfigPlugin => (config) => config
+export function withNx(): ConfigPlugin {
+  return (base) => ({ ...base, plugins: [...(base['plugins'] ?? []), 'nx-plugin'] })
+}
 
 export function composePlugins(...plugins: ConfigPlugin[]): ConfigPlugin {
   return (base) => plugins.reduce((config, plugin) => plugin(config), base)

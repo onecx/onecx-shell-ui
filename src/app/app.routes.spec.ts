@@ -8,6 +8,39 @@ import { allPreloaders, angular18Preloader, angular22Preloader } from './shell/u
 
 vi.mock('@module-federation/enhanced/runtime', () => ({ registerRemotes: vi.fn(), loadRemote: vi.fn() }))
 
+/** A share scope as the federation runtime records it: the packages it shares, and the versions in each. */
+interface ShareScope {
+  [packageName: string]: Record<string, { from: string }>
+}
+
+/** The federation runtime the about page reads the shared Angular versions from. */
+interface ShellFederation {
+  __INSTANCES__: Array<{ name: string; shareScopeMap: Record<string, ShareScope> }>
+}
+
+/** Installs the federation runtime the about page reads, as the browser build injects it. */
+function provideFederation(): ShellFederation {
+  const federation: ShellFederation = { __INSTANCES__: [{ name: 'onecx_shell_ui', shareScopeMap: {} }] }
+  // The global is a plain property of globalThis, which the federation runtime declares
+  Reflect.set(globalThis, '__FEDERATION__', federation)
+  return federation
+}
+
+/**
+ * Records the loader that provides a share scope, as an Angular preloader does when it registers itself.
+ * The `@angular/core` lookup and the scope it lands in mirror what the real preloader publishes.
+ */
+function registerSharedAngular(federation: ShellFederation, shareScope: string, major: string) {
+  const scope = (federation.__INSTANCES__[0].shareScopeMap[shareScope] ??= {})
+  scope['@angular/core'] ??= {}
+  scope['@angular/core'][`${major}.0.0`] = { from: `onecx-angular-${major}-loader` }
+}
+
+/** The Angular major a preloader window key names, undefined for a preloader that names none. */
+function angularMajor(preloader: (typeof allPreloaders)[number]): string | undefined {
+  return /^angular-(\d+)$/.exec(preloader.windowKey)?.[1]
+}
+
 describe('app routes', () => {
   it('given the shell routes, when their modules are loaded, then every route has one', async () => {
     const modules = await Promise.all(appRoutes.map((route) => route.loadChildren?.()))
@@ -30,30 +63,25 @@ describe('app routes', () => {
 })
 
 describe('about page route', () => {
-  const federation = globalThis as any
-  const originalFederation = federation.__FEDERATION__
+  let federation: ShellFederation
 
   beforeEach(() => {
     window.onecxPreloaders = {}
-    federation.__FEDERATION__ = { __INSTANCES__: [{ name: 'onecx_shell_ui', shareScopeMap: {} }] }
+    federation = provideFederation()
     TestBed.configureTestingModule({ imports: [TranslateModule.forRoot()], providers: [provideRouter(appRoutes)] })
   })
 
   afterEach(() => {
-    federation.__FEDERATION__ = originalFederation
     vi.restoreAllMocks()
   })
 
-  function registerAngularOnLoad(failingPreloader?: string) {
+  /** Lets the preloaders report the Angular versions they share, except the one that is unavailable. */
+  function registerAngularOnLoad(unavailablePreloader?: string) {
     vi.mocked(loadRemote).mockImplementation(async (id) => {
       const preloader = allPreloaders.find(({ name }) => id.startsWith(`${name}/`))
-      if (!preloader || preloader.name === failingPreloader) throw new Error(`Unavailable remote: ${id}`)
-      const major = /^angular-(\d+)$/.exec(preloader.windowKey)?.[1]
-      if (major) {
-        const scopes = federation.__FEDERATION__.__INSTANCES__[0].shareScopeMap
-        scopes[preloader.shareScope] ??= { '@angular/core': {} }
-        scopes[preloader.shareScope]['@angular/core'][`${major}.0.0`] = { from: `onecx-angular-${major}-loader` }
-      }
+      if (!preloader || preloader.name === unavailablePreloader) throw new Error(`Unavailable remote: ${id}`)
+      const major = angularMajor(preloader)
+      if (major) registerSharedAngular(federation, preloader.shareScope, major)
       window.onecxPreloaders[preloader.windowKey] = true
       return {}
     })

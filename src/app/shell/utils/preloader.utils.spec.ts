@@ -148,33 +148,39 @@ describe('loading ready or in-flight preloaders', () => {
   })
 })
 
-it.each([
-  { base: '/base/', expected: '/base/' },
-  { base: undefined, expected: '/' }
-])(
-  'given the base $base, when loaded, then the preloader is registered relative to $expected',
-  async ({ base, expected }) => {
-    const element = document.createElement('base')
-    if (base) {
-      element.href = base
-      document.head.prepend(element)
+/** The registration a loaded preloader leaves behind, relative to the deployment path `path`. */
+function registeredPreloader(path: string) {
+  return [
+    {
+      type: 'module',
+      entry: `${path}${mockPreloader.relativeRemoteEntryUrl}`,
+      name: mockPreloader.name,
+      shareScope: mockPreloader.shareScope
     }
-    try {
-      await loadPreloaderModule(mockPreloader)
-      expect(moduleFederation.registerRemotes).toHaveBeenCalledWith([
-        {
-          type: 'module',
-          entry: `${expected}${mockPreloader.relativeRemoteEntryUrl}`,
-          name: mockPreloader.name,
-          shareScope: mockPreloader.shareScope
-        }
-      ])
-      expect(moduleFederation.loadRemote).toHaveBeenCalledWith(`${mockPreloader.name}/${mockPreloader.exposedModule}`)
-    } finally {
-      element.remove()
-    }
+  ]
+}
+
+it('given a base element, when loaded, then the preloader is registered relative to it', async () => {
+  const element = document.createElement('base')
+  element.href = '/base/'
+  document.head.prepend(element)
+
+  try {
+    await loadPreloaderModule(mockPreloader)
+
+    expect(moduleFederation.registerRemotes).toHaveBeenCalledWith(registeredPreloader('/base/'))
+    expect(moduleFederation.loadRemote).toHaveBeenCalledWith(`${mockPreloader.name}/${mockPreloader.exposedModule}`)
+  } finally {
+    element.remove()
   }
-)
+})
+
+it('given no base element, when loaded, then the preloader is registered relative to the root', async () => {
+  await loadPreloaderModule(mockPreloader)
+
+  expect(moduleFederation.registerRemotes).toHaveBeenCalledWith(registeredPreloader('/'))
+  expect(moduleFederation.loadRemote).toHaveBeenCalledWith(`${mockPreloader.name}/${mockPreloader.exposedModule}`)
+})
 
 describe('preloader failures', () => {
   it('given a failing remote, when loaded, then it rejects and is not marked ready', async () => {

@@ -191,10 +191,15 @@ function pendingRemote(id: string) {
   return { promise, resolve }
 }
 
+/** Serves the two pending remotes, each with the promise that resolves it. */
+function holdPendingRemotes(pending: Record<string, { promise: Promise<object> }>) {
+  vi.mocked(loadRemote).mockImplementation((id) => pending[id].promise)
+}
+
 it('given different route and slot scopes, when preloaders are pending, then nothing is published', async () => {
   const route = pendingRemote(remoteId(angular21Preloader))
   const slot = pendingRemote(remoteId(react19Preloader))
-  vi.mocked(loadRemote).mockImplementation((id) => (id === remoteId(angular21Preloader) ? route : slot).promise)
+  holdPendingRemotes({ [remoteId(angular21Preloader)]: route, [remoteId(react19Preloader)]: slot })
   const workspace = configureWorkspace()
   const initialization = initialize(workspace)
 

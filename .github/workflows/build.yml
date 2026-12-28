@@ -15,3 +15,6 @@ jobs:
     with:
       cacheNodeModules: true
       helmEventTargetRepository: onecx/onecx-shell
+      # the same lists as in sonar-project.properties, which the shared Sonar workflows override
+      sonarExclusions: 'src/app/shared/generated/**/*'
+      sonarCoverageExclusions: 'src/app/shared/generated/**/*,src/**/*.harness.ts,src/**/*.fixtures.ts,src/**/*.fake.ts,src/app/a11y/axe-helper.ts,src/test-setup.ts,src/bootstrap.ts,src/app/remotes/shell-toast/shell-toast.component.bootstrap.ts,src/environments/environment.ts'

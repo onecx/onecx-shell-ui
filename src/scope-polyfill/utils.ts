@@ -86,7 +86,7 @@ export function removePseudoElements(selectorText: string) {
   let modifiedSelectorText = selectorText
   for (const match of matches) {
     const lastMatchChar = match[match.length - 1]
-    modifiedSelectorText = modifiedSelectorText.replace(match, [' {:'].includes(lastMatchChar) ? lastMatchChar : '')
+    modifiedSelectorText = modifiedSelectorText.replace(match, ' {:'.includes(lastMatchChar) ? lastMatchChar : '')
   }
   return modifiedSelectorText
 }
@@ -151,7 +151,7 @@ export function computeRootSelectorsForElements(elements: Array<Element>) {
  */
 export function normalize(str: string): string {
   const newLineRegexGlobal = /\s+/g
-  return str.replace(newLineRegexGlobal, '') ?? ''
+  return str.replace(newLineRegexGlobal, '')
 }
 
 /**
@@ -252,12 +252,8 @@ function mutationWithRemovedNodesToNodes(mutation: MutationRecord) {
  * Returns mutation's target node parent or target node
  */
 function takeTargeNodeParentIfExistElseTargetNode(mutation: MutationRecord) {
-  if (mutation.target.parentElement) {
-    return mutation.target.parentElement.nodeType === Node.ELEMENT_NODE
-      ? [mutation.target.parentElement as Element]
-      : []
-  }
-  return mutation.target.nodeType === Node.ELEMENT_NODE ? [mutation.target as Element] : []
+  const node = mutation.target.parentElement ?? mutation.target
+  return node.nodeType === Node.ELEMENT_NODE ? [node as Element] : []
 }
 
 /**

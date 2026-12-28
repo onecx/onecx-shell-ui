@@ -1,1 +1,16 @@
-[]
+[
+  {
+    "file": "src/scope-polyfill/polyfill.ts",
+    "mutator": "ArrayDeclaration",
+    "original": "CssStyleSheetHandler.updateScopedSheet(sheet, { mutatedElements: [], skipMutationCheck: true }, new Map())",
+    "mutated": "CssStyleSheetHandler.updateScopedSheet(sheet, { mutatedElements: [\"Stryker was here\"], skipMutationCheck: true }, new Map())",
+    "reason": "Accepted by a maintainer on 2026-12-28 (#1093). No test can notice it: skipMutationCheck is true, so mutatedElements is never read."
+  },
+  {
+    "file": "src/scope-polyfill/polyfill.ts",
+    "mutator": "BooleanLiteral",
+    "original": "CssStyleSheetHandler.updateScopedSheet(sheet, { mutatedElements: [], skipMutationCheck: true }, new Map())",
+    "mutated": "CssStyleSheetHandler.updateScopedSheet(sheet, { mutatedElements: [], skipMutationCheck: false }, new Map())",
+    "reason": "Accepted by a maintainer on 2026-12-28 (#1093). No test can notice it: without mutated elements and with an empty cache, the check asks for an update of every rule anyway."
+  }
+]

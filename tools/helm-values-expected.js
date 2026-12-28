@@ -5,12 +5,13 @@ const { createRequire } = require('node:module')
 const {
   calls,
   constructs,
+  defaultExport,
+  defaultImport,
   findOne,
   isDynamicImport,
   literalValue,
   parseFile,
-  propertiesOf,
-  variableValue
+  propertiesOf
 } = require('./helm-values-source.js')
 const { readSlotMapping, usedSlots } = require('./helm-values-slots.js')
 
@@ -18,7 +19,7 @@ const BUILD_CONFIG = 'rspack.config.ts'
 const FEDERATION_CONFIG = 'module-federation.config.ts'
 
 function requiredProperty(properties, name, file) {
-  if (!properties.has(name)) throw new Error(`${file}: ModuleFederationPlugin has no ${name}`)
+  if (!properties.has(name)) throw new Error(`${file}: found no ${name} in the federation options`)
   return properties.get(name)
 }
 
@@ -27,8 +28,12 @@ function federationOptions(root) {
   const plugin = findOne(source, constructs('ModuleFederationPlugin'), 'new ModuleFederationPlugin()')
   const options = propertiesOf(plugin.arguments[0])
   const exposes = requiredProperty(options, 'exposes', BUILD_CONFIG).getText()
-  if (exposes !== 'mfConfig.exposes') {
-    throw new Error(`${BUILD_CONFIG}: exposes is \`${exposes}\`, but this check reads it from ${FEDERATION_CONFIG}`)
+  const importPath = defaultImport(source, 'mfConfig')
+  if (exposes !== 'mfConfig.exposes' || `${importPath}.ts` !== `./${FEDERATION_CONFIG}`) {
+    throw new Error(
+      `${BUILD_CONFIG}: exposes is \`${exposes}\` with mfConfig from ${importPath}. ` +
+        `Accepted: \`mfConfig.exposes\` with mfConfig from ./module-federation.config`
+    )
   }
   return options
 }
@@ -43,6 +48,12 @@ function manifestFileName(options) {
   return getManifestFileName(manifest).manifestFileName
 }
 
+// A script would also be loaded by its `remoteName`, which this check does not compare.
+function requireModuleLibrary(options) {
+  const { type } = literalValue(requiredProperty(options, 'library', BUILD_CONFIG))
+  if (type !== 'module') throw new Error(`${BUILD_CONFIG}: the library type is ${type}. Accepted: module`)
+}
+
 function angularMajor(root) {
   const { packages } = JSON.parse(fs.readFileSync(path.join(root, 'package-lock.json'), 'utf8'))
   const major = /^\d+/.exec(packages['node_modules/@angular/core']?.version)?.[0]
@@ -53,7 +64,9 @@ function angularMajor(root) {
 /** The custom element an exposed module registers: its main file imports the bootstrap file that names it. */
 function registeredTag(root, mainFile) {
   const main = path.join(root, mainFile)
-  const imported = literalValue(findOne(parseFile(main), isDynamicImport, 'import()').arguments[0])
+  const imported = literalValue(
+    findOne(parseFile(main), isDynamicImport, 'import(), the one of the bootstrap file').arguments[0]
+  )
   const bootstrap = `${path.join(path.dirname(main), imported)}.ts`
   const call = findOne(parseFile(bootstrap), calls('bootstrapRemoteComponent'), 'bootstrapRemoteComponent()')
   return {
@@ -64,14 +77,16 @@ function registeredTag(root, mainFile) {
 
 /** The exposed modules as a map from their name to the custom element each one registers. */
 function exposedModules(root) {
-  const config = propertiesOf(variableValue(parseFile(path.join(root, FEDERATION_CONFIG)), 'config'))
+  const config = propertiesOf(defaultExport(parseFile(path.join(root, FEDERATION_CONFIG))))
   const exposes = literalValue(requiredProperty(config, 'exposes', FEDERATION_CONFIG))
+  if (Object.keys(exposes).length === 0) throw new Error(`${FEDERATION_CONFIG}: exposes is empty`)
   return new Map(Object.entries(exposes).map(([name, file]) => [name, registeredTag(root, file)]))
 }
 
 /** What the code says, each `value` with the `source` it was read from. */
 async function readExpected(root) {
   const options = federationOptions(root)
+  requireModuleLibrary(options)
   return {
     shareScope: {
       value: literalValue(requiredProperty(options, 'shareScope', BUILD_CONFIG)),

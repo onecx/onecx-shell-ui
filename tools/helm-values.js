@@ -3,8 +3,9 @@
  * mistake breaks deployed environments only, because nothing reads the file locally.
  *
  * Not compared, because the two need not agree:
- *   - `remoteName`: only used to load remotes of technology WEBCOMPONENTSCRIPT, the shell's is a module.
- *   - `routing.path`: the chart passes it to the container as APP_BASE_HREF, which replaces the Dockerfile's default.
+ *   - `remoteName`: only used to load remotes of technology WEBCOMPONENTSCRIPT, which this check rejects.
+ *   - `routing.path` and the Dockerfile: the chart passes the path to the container as APP_BASE_HREF, which replaces
+ *     the Dockerfile's default.
  *
  * Usage: node tools/helm-values.js [directory]   (needs the root's node_modules)
  */
@@ -15,7 +16,7 @@ const { readExpected, BUILD_CONFIG, FEDERATION_CONFIG } = require('./helm-values
 
 const VALUES = 'helm/values.yaml'
 const MICROFRONTEND = 'app.operator.microfrontend'
-const SLOTS = 'app.operator.slot.specs'
+const SLOTS = 'app.operator.slot'
 const EXPOSES = `exposes in ${FEDERATION_CONFIG}`
 
 const show = (value) => (value === undefined || value === null ? 'nothing' : JSON.stringify(value))
@@ -26,67 +27,102 @@ const problem = (where, found, { expected, source }) =>
 const compare = (where, found, { value, source }) =>
   found === value ? [] : [problem(where, found, { expected: show(value), source })]
 
+const ENABLED = { value: true, source: 'without it the chart registers nothing' }
+const TECHNOLOGY = { value: 'WEBCOMPONENTMODULE', source: `library type module in ${BUILD_CONFIG}` }
+
 // like the chart, which falls back to the values under `spec`
 const withDefaults = (spec, defaults) => ({
   exposedModule: spec?.exposedModule,
+  remoteEntry: spec?.remoteEntry,
   shareScope: spec?.shareScope ?? defaults.shareScope,
-  tagName: spec?.tagName ?? defaults.tagName
+  tagName: spec?.tagName ?? defaults.tagName,
+  technology: spec?.technology ?? defaults.technology
 })
 
-function checkComponent(where, component, { shareScope, exposed }) {
-  const scope = compare(`${where}.shareScope`, component.shareScope, shareScope)
+function checkModule(where, component, exposed) {
   const tag = exposed.get(component.exposedModule)
-  if (!tag) {
-    const expected = [...exposed.keys()].map(show).join(' or ')
-    return [...scope, problem(`${where}.exposedModule`, component.exposedModule, { expected, source: EXPOSES })]
-  }
-  return [...scope, ...compare(`${where}.tagName`, component.tagName, tag)]
+  if (tag) return compare(`${where}.tagName`, component.tagName, tag)
+  const expected = [...exposed.keys()].map(show).join(' or ')
+  return [problem(`${where}.exposedModule`, component.exposedModule, { expected, source: EXPOSES })]
 }
 
-function checkComponents(specs, defaults, expected) {
-  const components = Object.entries(specs ?? {})
-  if (components.length === 0) {
-    return [problem(`${MICROFRONTEND}.specs`, undefined, { expected: 'the exposed modules', source: EXPOSES })]
-  }
-  return components.flatMap(([name, spec]) =>
-    checkComponent(`${MICROFRONTEND}.specs.${name}`, withDefaults(spec, defaults), expected)
-  )
+function checkComponent(where, component, { shareScope, exposed }) {
+  const entrySource = 'the chart builds the address from routing.path and entrySuffix'
+  return [
+    ...compare(`${where}.shareScope`, component.shareScope, shareScope),
+    ...compare(`${where}.technology`, component.technology, TECHNOLOGY),
+    ...compare(`${where}.remoteEntry`, component.remoteEntry ?? undefined, { source: entrySource }),
+    ...checkModule(where, component, exposed)
+  ]
 }
 
 function checkMicrofrontend(microfrontend, expected) {
   const defaults = microfrontend?.spec ?? {}
+  const components = Object.entries(microfrontend?.specs ?? {}).map(([name, spec]) => [
+    `${MICROFRONTEND}.specs.${name}`,
+    withDefaults(spec, defaults)
+  ])
+  const undeclared = [...expected.exposed.keys()].filter(
+    (name) => !components.some(([, { exposedModule }]) => exposedModule === name)
+  )
   return [
+    ...compare(`${MICROFRONTEND}.enabled`, microfrontend?.enabled, ENABLED),
     ...compare(`${MICROFRONTEND}.entrySuffix`, microfrontend?.entrySuffix, expected.manifest),
     ...compare(`${MICROFRONTEND}.spec.shareScope`, defaults.shareScope, expected.shareScope),
-    ...checkComponents(microfrontend?.specs, defaults, expected)
+    ...components.flatMap(([where, component]) => checkComponent(where, component, expected)),
+    ...undeclared.map((name) =>
+      problem(`${MICROFRONTEND}.specs`, undefined, {
+        expected: `a component with exposedModule ${show(name)}`,
+        source: EXPOSES
+      })
+    )
   ]
 }
 
-function checkSlots(specs, used, old) {
+function checkSlots(slot, { slots: used, oldSlots }) {
   // like the chart, which falls back to the key of the entry
-  const declared = new Map(Object.entries(specs ?? {}).map(([key, spec]) => [spec?.name ?? key, key]))
-  const missing = [...used].filter(([name]) => !declared.has(name))
-  const unused = [...declared].filter(([name]) => !used.has(name) && !old.includes(name))
-  const inUse = {
-    expected: 'the name of a slot in use',
-    source: 'no template of the shell or its libraries has it'
-  }
+  const declared = Object.entries(slot?.specs ?? {}).map(([key, spec]) => ({ key, name: spec?.name ?? key }))
+  const names = declared.map(({ name }) => name)
+  const missing = [...used].filter(([name]) => !names.includes(name))
+  const repeated = declared.filter(({ key, name }) => key !== name && names.indexOf(name) !== names.lastIndexOf(name))
+  const unused = declared.filter(({ name }) => !used.has(name) && !oldSlots.includes(name))
+  const inUse = { expected: 'the name of a slot in use', source: 'no template of the shell or its libraries has it' }
+  const unique = { expected: 'a name that no other slot entry has', source: 'each slot is declared once' }
   return [
+    ...compare(`${SLOTS}.enabled`, slot?.enabled, ENABLED),
     ...missing.map(([name, user]) =>
-      problem(SLOTS, undefined, { expected: `a slot named ${show(name)}`, source: `used by ${user}` })
+      problem(`${SLOTS}.specs`, undefined, { expected: `a slot named ${show(name)}`, source: `used by ${user}` })
     ),
-    ...unused.map(([name, key]) => problem(`${SLOTS}.${key}`, name, inUse))
+    ...repeated.map(({ key, name }) => problem(`${SLOTS}.specs.${key}`, name, unique)),
+    ...unused.map(({ key, name }) => problem(`${SLOTS}.specs.${key}`, name, inUse))
   ]
+}
+
+// nginx/locations.conf and the chart put file names directly behind the path
+function checkRoutingPath(found) {
+  if (/^\/(.*\/)?$/.test(found)) return []
+  const source = 'nginx/locations.conf appends to it'
+  return [problem('app.routing.path', found, { expected: 'a path that starts and ends with "/"', source })]
+}
+
+function readValues(root) {
+  try {
+    return parse(fs.readFileSync(path.join(root, VALUES), 'utf8'))?.app
+  } catch (error) {
+    if (error.name !== 'YAMLParseError') throw error
+    throw new Error(`${VALUES} is not valid YAML: ${error.message}`)
+  }
 }
 
 /** The mismatches between the values and the code in `root`. Rejects if the code cannot be read. */
 async function findProblems(root) {
-  const operator = parse(fs.readFileSync(path.join(root, VALUES), 'utf8'))?.app?.operator
+  const app = readValues(root)
   const expected = await readExpected(root)
   return [
     ...compare(`${BUILD_CONFIG} shareScope`, expected.shareScope.value, expected.angularScope),
-    ...checkMicrofrontend(operator?.microfrontend, expected),
-    ...checkSlots(operator?.slot?.specs, expected.slots, expected.oldSlots)
+    ...checkRoutingPath(app?.routing?.path),
+    ...checkMicrofrontend(app?.operator?.microfrontend, expected),
+    ...checkSlots(app?.operator?.slot, expected)
   ]
 }
 
@@ -102,7 +138,9 @@ async function main(root) {
 
 if (require.main === module) {
   main(path.resolve(process.argv[2] ?? '.')).catch((error) => {
-    console.error(`FAILED: the check could not read what it compares\n${error.stack}`)
+    console.error(
+      `FAILED: the check could not read what it compares\n- ${error.name === 'Error' ? error.message : error.stack}`
+    )
     process.exitCode = 1
   })
 }

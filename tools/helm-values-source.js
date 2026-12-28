@@ -21,31 +21,39 @@ function findOne(node, matches, description) {
   return found[0]
 }
 
+/** `x as const` and `x satisfies T` stand for `x`. */
+function unwrap(node) {
+  return ts.isAsExpression(node) || ts.isSatisfiesExpression(node) ? unwrap(node.expression) : node
+}
+
 /** The properties of an object literal as a map from name to value node. */
-function propertiesOf(node) {
+function propertiesOf(wrapped) {
+  const node = unwrap(wrapped)
   const file = node.getSourceFile().fileName
   if (!ts.isObjectLiteralExpression(node)) {
-    throw new Error(`${file}: cannot read \`${node.getText()}\`, it is not an object literal`)
+    throw new Error(`${file}: cannot read \`${node.getText()}\`. Accepted: an object literal in this place`)
   }
   return new Map(
     node.properties.map((property) => {
       if (ts.isShorthandPropertyAssignment(property)) return [property.name.text, property.name]
       if (ts.isPropertyAssignment(property) && 'text' in property.name)
         return [property.name.text, property.initializer]
-      throw new Error(`${file}: cannot read \`${property.getText()}\` in an object literal`)
+      throw new Error(`${file}: cannot read \`${property.getText()}\`. Accepted: \`name: value\` entries only`)
     })
   )
 }
 
 /** The value of a string, boolean or object literal. */
-function literalValue(node) {
+function literalValue(wrapped) {
+  const node = unwrap(wrapped)
   if (ts.isStringLiteralLike(node)) return node.text
   if (node.kind === ts.SyntaxKind.TrueKeyword) return true
   if (node.kind === ts.SyntaxKind.FalseKeyword) return false
   if (ts.isObjectLiteralExpression(node)) {
     return Object.fromEntries([...propertiesOf(node)].map(([name, value]) => [name, literalValue(value)]))
   }
-  throw new Error(`${node.getSourceFile().fileName}: cannot read \`${node.getText()}\`, it is not a literal`)
+  const file = node.getSourceFile().fileName
+  throw new Error(`${file}: cannot read \`${node.getText()}\`. Accepted: the literal value in this place, no constant`)
 }
 
 /** The value of a variable declared at the top level of a file. */
@@ -58,35 +66,105 @@ function variableValue(source, name) {
   return value
 }
 
-/** The string a class gives to one of its properties, `this.name = 'x'` or `name = 'x'`. */
-function classPropertyValue(source, name) {
-  const values = findAll(source, ts.isStringLiteralLike)
-    .filter(({ parent }) => {
-      if (ts.isPropertyDeclaration(parent)) return parent.name.getText() === name
-      return ts.isBinaryExpression(parent) && parent.left.getText() === `this.${name}`
-    })
-    .map((node) => node.text)
-  if (new Set(values).size !== 1) {
-    throw new Error(`${source.fileName}: cannot determine the value of the property ${name}`)
+/** The value a file exports as default. Anything that could change it before the export is an error. */
+function defaultExport(source) {
+  const isPlain = (node) => ts.isImportDeclaration(node) || ts.isVariableStatement(node) || ts.isExportAssignment(node)
+  const other = source.statements.find((node) => !isPlain(node))
+  if (other) {
+    const accepted = 'imports, constants and `export default`'
+    throw new Error(
+      `${source.fileName}: cannot read \`${other.getText()}\`. Accepted: at the top level only ${accepted}`
+    )
   }
-  return values[0]
+  const { expression } = findOne(source, ts.isExportAssignment, '`export default`')
+  return ts.isIdentifier(expression) ? variableValue(source, expression.text) : expression
+}
+
+const isAssignment = ({ operatorToken }) =>
+  operatorToken.kind >= ts.SyntaxKind.FirstAssignment && operatorToken.kind <= ts.SyntaxKind.LastAssignment
+
+/** The values a class gives to a property, `undefined` for one that cannot be read, such as an `@Input()`. */
+function writtenValues(owner, name) {
+  const declared = findAll(owner, (node) => ts.isPropertyDeclaration(node) && node.name.getText() === name)
+  const assigned = findAll(
+    owner,
+    (node) => ts.isBinaryExpression(node) && isAssignment(node) && node.left.getText() === `this.${name}`
+  )
+  return [
+    ...declared.filter((node) => ts.getDecorators(node)?.length).map(() => undefined),
+    ...declared.flatMap(({ initializer }) => initializer ?? []),
+    ...assigned.map(({ operatorToken, right }) =>
+      operatorToken.kind === ts.SyntaxKind.EqualsToken ? right : undefined
+    )
+  ].map((value) => value && unwrap(value))
+}
+
+/** Whether the compiled component that `template` belongs to declares an input `name`. */
+function isCompiledInput(template, name) {
+  const metadata = template.parent.parent
+  if (!ts.isObjectLiteralExpression(metadata)) return false
+  const inputs = metadata.properties.find((property) => property.name?.getText() === 'inputs')?.initializer
+  return Boolean(inputs?.properties?.some((property) => property.name.text === name))
+}
+
+/** The string that the class around `template` gives to its property `name`, if it is always the same one. */
+function classPropertyValue(template, name) {
+  const owner = ts.findAncestor(template, ts.isClassLike)
+  const values = owner && !isCompiledInput(template, name) ? writtenValues(owner, name) : []
+  const texts = new Set(values.map((value) => (value && ts.isStringLiteralLike(value) ? value.text : undefined)))
+  if (texts.size !== 1 || texts.has(undefined)) {
+    throw new Error(
+      `${template.getSourceFile().fileName}: cannot determine the value of the property ${name}. ` +
+        'Accepted: a property of the same class that is no input and is only set to one string literal'
+    )
+  }
+  return [...texts][0]
 }
 
 const calls = (name) => (node) => ts.isCallExpression(node) && node.expression.getText() === name
 const constructs = (name) => (node) => ts.isNewExpression(node) && node.expression.getText() === name
 const isDynamicImport = (node) => ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword
 
-const stringLiterals = (source) => findAll(source, ts.isStringLiteralLike).map((node) => node.text)
+const isInMetadataCopy = (node) =>
+  Boolean(ts.findAncestor(node, (parent) => ts.isPropertyAssignment(parent) && parent.name.getText() === 'decorators'))
+
+/** The string literals that match `pattern`. A string put together from parts that match is an error. */
+function matchingStrings(source, pattern) {
+  const joined = findAll(source, ts.isTemplateExpression).find((node) =>
+    pattern.test([node.head, ...node.templateSpans.map(({ literal }) => literal)].map(({ text }) => text).join(''))
+  )
+  const literals = findAll(source, (node) => ts.isStringLiteralLike(node) && pattern.test(node.text))
+  const part = joined ?? literals.find(({ parent }) => ts.isBinaryExpression(parent))
+  if (part) {
+    const accepted = 'one string without `${}` and `+`'
+    throw new Error(`${source.fileName}: cannot read the template \`${part.getText()}\`. Accepted: ${accepted}`)
+  }
+  // compiled libraries repeat each template in the metadata of its decorator
+  return literals.filter((node) => !isInMetadataCopy(node))
+}
+
+/** The first arguments of the calls of a function or method `name`. */
+const firstArguments = (source, name) =>
+  findAll(source, ts.isCallExpression)
+    .filter(({ expression }) => (expression.name ?? expression).getText() === name)
+    .flatMap((call) => call.arguments[0] ?? [])
+
+const defaultImport = (source, name) =>
+  findOne(source, (node) => ts.isImportDeclaration(node) && node.importClause?.name?.text === name, `import of ${name}`)
+    .moduleSpecifier.text
 
 module.exports = {
   calls,
   classPropertyValue,
   constructs,
+  defaultExport,
+  defaultImport,
   findOne,
+  firstArguments,
   isDynamicImport,
   literalValue,
+  matchingStrings,
   parseFile,
   propertiesOf,
-  stringLiterals,
   variableValue
 }

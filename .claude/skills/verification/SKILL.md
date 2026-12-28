@@ -34,10 +34,15 @@ Run commands from the repository root. **Do this, in order:**
 | Preloaders (`pre_loaders/`)                                     | 1–3, 5, 6, 8         | use that version in 8                 |
 | Build and dependency files (`package*.json`, bundler, tsconfig) | all                  | use all versions in 8                 |
 | Scripts and workflows (`tools/`, `.github/`)                    | 1, 2, `test:tools`   | workflows: not run, not formatted     |
+| Deployment values (`helm/`)                                     | 9                    | nothing else                          |
 | **Anything else, or in doubt**                                  | all                  | section 3                             |
 
 `1–8` does not include 5b and 5c, `all` does. **8 is also required** for changes to loading, routing or sharing: `src/app/shell/`, `src/main.ts`,
 `src/bootstrap.ts`, `src/app/app.module.ts`, `module-federation.config.ts`, `src/scope-polyfill/`. Several rows apply: take all. Added, moved or deleted a source file: follow the Atlas instructions in [AGENTS.md](../../../AGENTS.md).
+
+**9 is also required** if you changed `module-federation.config.ts`, `rspack.config.ts`, `src/app/remotes/`,
+`nginx/locations.conf`, a version of `@angular/core` or `@onecx/*`, `slot-names-mapper.ts` or a file that
+contains `ocx-slot` or `ocx-shell-slot-group`.
 
 ## 2. Commands, fast to slow
 
@@ -57,7 +62,7 @@ r="RUN 5 6 7"; for v in "$CI" "$FORCE_CI_COMMIT_HOOKS"; do case "$v" in ""|false
 - It prints `RUN 5 6 7`: run those of 5, 6 and 7 that are on your list. Do not add one that is not on your list.
 - It prints `SKIP 5 6 7`: do **not** run commands 5, 6 and 7. `git commit` runs them for you. If 8 is on your list,
   run 8 **after** `git commit`.
-- Skipping 5, 6, 7 after `SKIP 5 6 7` is the only allowed skip, except 5b with an empty list (section 3). 4, 5b, 5c and 8 are not 5, 6 or 7: the hook does not run them.
+- Skipping 5, 6, 7 after `SKIP 5 6 7` is the only allowed skip, except 5b with an empty list (section 3). 4, 5b, 5c, 8 and 9 are not 5, 6 or 7: the hook does not run them.
 - Never set, change or unset `CI`, `FORCE_CI_COMMIT_HOOKS` or `HUSKY`. Never commit with `--no-verify` or `-n`,
   not for a single command either (`CI= git commit`, `env -u CI ...`), and never change `core.hooksPath`.
 - After `SKIP 5 6 7`, `git commit` takes over 30 minutes on a busy machine: run it in the background and wait.
@@ -79,6 +84,7 @@ r="RUN 5 6 7"; for v in "$CI" "$FORCE_CI_COMMIT_HOOKS"; do case "$v" in ""|false
 | 6   | `npm run build` (preloaders, then shell)                                         | `Successfully ran target build for project onecx-shell-ui`, exit 0 | yes              |
 | 7   | `npm run sonar`                                                                  | `no issues on new or changed lines`                                | Sonar gate       |
 | 8   | browser check: the built shell with a mock BFF, [running-app.md](running-app.md) | every line `PASS`                                                  | **no**           |
+| 9   | `node tools/helm-values.js`, on failure [helm-values.md](helm-values.md)         | `PASSED: helm/values.yaml matches the code`                        | yes              |
 
 - Guardrail (no code files: "not run"): rules and testing rules are in [copilot-instructions.md](../../../.github/copilot-instructions.md).
   It needs a 6 GB heap, or it runs out of memory (exit 134). Allow 15 minutes. Not 0: do not commit.
@@ -165,6 +171,8 @@ r="RUN 5 6 7"; for v in "$CI" "$FORCE_CI_COMMIT_HOOKS"; do case "$v" in ""|false
   Chrome MCP, in the state and screen size the change is about.
 
 ## 4. When something fails
+
+Command 9 failed: follow [helm-values.md](helm-values.md) instead of this section.
 
 Fix the cause, then repeat that command and every later one. Do not skip, weaken or drop a test, add a suppression
 comment, or change a configuration or baseline to get green.

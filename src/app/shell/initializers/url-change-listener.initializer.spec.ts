@@ -1,4 +1,6 @@
-import { EventsTopic } from '@onecx/integration-interface'
+import { Router } from '@angular/router'
+import { AppStateService } from '@onecx/angular-integration-interface'
+import { CurrentLocationTopic, EventsTopic } from '@onecx/integration-interface'
 import { Subject } from 'rxjs'
 
 import { urlChangeListenerInitializer } from './url-change-listener.initializer'
@@ -9,7 +11,7 @@ vi.mock('@onecx/integration-interface', () => ({ EventsTopic: vi.fn() }))
 
 beforeEach(() => {
   vi.mocked(EventsTopic).mockImplementation(function () {
-    return { pipe: events$.pipe.bind(events$) } as any
+    return { pipe: events$.pipe.bind(events$) } as unknown as EventsTopic
   })
   history.replaceState(null, '', '/first')
 })
@@ -24,7 +26,11 @@ async function startListening() {
   const currentLocation$ = new Subject<void>()
   const appState = { isAuthenticated$: { isInitialized: Promise.resolve() }, currentLocation$ }
   const topic = { publish: vi.fn() }
-  await urlChangeListenerInitializer(router as any, appState as any, topic as any)()
+  await urlChangeListenerInitializer(
+    router as unknown as Router,
+    appState as unknown as AppStateService,
+    topic as unknown as CurrentLocationTopic
+  )()
   const changeLocation = (path: string) => {
     history.replaceState(null, '', path)
     currentLocation$.next()

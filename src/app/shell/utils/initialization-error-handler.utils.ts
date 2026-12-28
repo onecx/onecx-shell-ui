@@ -14,6 +14,7 @@ interface InitializationError {
 function toInitializationError(error: any): InitializationError {
   if (error instanceof ErrorEvent) return { message: error.error.message }
   if (error instanceof HttpErrorResponse) return { message: error.message, details: error.error }
+  if (error instanceof Error) return { message: error.message }
   return { message: '' }
 }
 

@@ -18,6 +18,7 @@ const FILES = {
   [VALUES]: `
 app:
   routing:
+    enabled: true
     path: /shell/
   operator:
     microfrontend:
@@ -31,6 +32,7 @@ app:
           shareScope: 'angular_22'
           tagName: ocx-toast
           technology: WEBCOMPONENTMODULE
+          type: COMPONENT
     slot:
       enabled: true
       specs:

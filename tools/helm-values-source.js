@@ -99,18 +99,21 @@ function writtenValues(owner, name) {
   ].map((value) => value && unwrap(value))
 }
 
-/** Whether the compiled component that `template` belongs to declares an input `name`. */
-function isCompiledInput(template, name) {
+/** Whether the metadata of the component that `template` belongs to declares an input `name`. */
+function isMetadataInput(template, name) {
   const metadata = template.parent.parent
   if (!ts.isObjectLiteralExpression(metadata)) return false
   const inputs = metadata.properties.find((property) => property.name?.getText() === 'inputs')?.initializer
-  return Boolean(inputs?.properties?.some((property) => property.name.text === name))
+  const names = inputs?.properties?.map((property) => property.name.text)
+  // in source code a list, where `'property: alias'` renames an input
+  const listed = inputs?.elements?.map((element) => element.text?.split(':')[0].trim())
+  return (names ?? listed ?? []).includes(name)
 }
 
 /** The string that the class around `template` gives to its property `name`, if it is always the same one. */
 function classPropertyValue(template, name) {
   const owner = ts.findAncestor(template, ts.isClassLike)
-  const values = owner && !isCompiledInput(template, name) ? writtenValues(owner, name) : []
+  const values = owner && !isMetadataInput(template, name) ? writtenValues(owner, name) : []
   const texts = new Set(values.map((value) => (value && ts.isStringLiteralLike(value) ? value.text : undefined)))
   if (texts.size !== 1 || texts.has(undefined)) {
     throw new Error(

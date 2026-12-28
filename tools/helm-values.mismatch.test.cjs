@@ -61,6 +61,33 @@ const MISMATCHES = [
       `${MICROFRONTEND}.specs.toast.remoteEntry: found "/x/remoteEntry.js", expected nothing (the chart builds the address from routing.path and entrySuffix)`
     ]
   },
+  {
+    name: 'an own base address',
+    edit: [VALUES, 'tagName: ocx-toast', 'tagName: ocx-toast\n          remoteBaseUrl: /x/'],
+    problems: [
+      `${MICROFRONTEND}.specs.toast.remoteBaseUrl: found "/x/", expected nothing (the chart builds the address from routing.path and entrySuffix)`
+    ]
+  },
+  ...[
+    ['type: MODULE', '"MODULE"'],
+    ['other: 1', 'nothing']
+  ].map(([line, found]) => ({
+    name: `a component with ${line} for type: COMPONENT`,
+    edit: [VALUES, 'type: COMPONENT', line],
+    problems: [
+      `${MICROFRONTEND}.specs.toast.type: found ${found}, expected "COMPONENT" (an exposed module calls bootstrapRemoteComponent)`
+    ]
+  })),
+  ...[
+    ['enabled: false', 'false'],
+    ['other: 1', 'nothing']
+  ].map(([line, found]) => ({
+    name: `routing with ${line} for enabled: true`,
+    edit: [VALUES, 'routing:\n    enabled: true', `routing:\n    ${line}`],
+    problems: [
+      `app.routing.enabled: found ${found}, expected true (without it the chart creates no route and does not pass the path on)`
+    ]
+  })),
   ...['/shell', 'shell/'].map((value) => ({
     name: `the path ${value}`,
     edit: [VALUES, '/shell/', value],
@@ -160,6 +187,20 @@ const MISMATCHES = [
     edit: [VALUES, '        head.end:\n          name: head.end\n', ''],
     problems: [
       'app.operator.slot.specs: found nothing, expected a slot named "head.end" (used by the shell\'s templates in src/)'
+    ]
+  },
+  {
+    name: 'a renamed slot group that an old slot name is mapped to',
+    edit: [VIEWPORT, 'name="head"', 'name="haed"'],
+    problems: [
+      ...['haed.start', 'haed.end'].map(
+        (name) =>
+          `app.operator.slot.specs: found nothing, expected a slot named "${name}" (used by the shell's templates in src/)`
+      ),
+      ...['head.start', 'head.end'].map(
+        (name) =>
+          `app.operator.slot.specs.${name}: found "${name}", expected the name of a slot in use (no template of the shell or its libraries has it)`
+      )
     ]
   },
   {

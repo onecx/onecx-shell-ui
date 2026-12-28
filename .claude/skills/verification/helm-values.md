@@ -4,7 +4,9 @@
 
 Two rules hold for everything below:
 
-- **Never delete or rename an entry** under `app.operator.slot.specs`. Apps in other repositories may use the slot.
+- **Never delete an entry that is on main** under `app.operator.slot.specs`, and never change its key or `name`. Apps in
+  other repositories may use the slot.
+  Only exception: the table row `a name that no other slot entry has` tells you to correct the `name` of an entry.
 - Never change `tools/helm-values*` to get `PASSED`.
 
 Do this, in order:
@@ -45,49 +47,77 @@ text is in the output, do it for one line, and run the command again. Do not wor
 | `(manifest of`                        | write the expected value at the path in `helm/values.yaml`                                                                         |
 | `(without it the chart`               | write `true` at the path in `helm/values.yaml`                                                                                     |
 | `(library type`                       | write the expected value at the path in `helm/values.yaml`                                                                         |
-| `(the chart builds the address`       | delete the `remoteEntry` line of that component in `helm/values.yaml`                                                              |
+| `(an exposed module calls`            | write the expected value at the path in `helm/values.yaml`                                                                         |
+| `(the chart builds the address`       | delete the line at the path (`remoteEntry` or `remoteBaseUrl`) in `helm/values.yaml`                                               |
 | `(nginx/locations.conf`               | write the path with a `/` at the start and at the end; `found nothing`: take the path from `git show origin/main:helm/values.yaml` |
 | `a name that no other slot entry has` | the key is all text between `app.operator.slot.specs.` and `: found`: write it as the `name` of that entry                         |
 | `used by a component of an installed` | add the slot, see "Add a slot"                                                                                                     |
-| `(bootstrapRemoteComponent in`        | see "Values or code"                                                                                                               |
-| `.exposedModule: found`               | see "Values or code"                                                                                                               |
-| `a component with exposedModule`      | see "Values or code"                                                                                                               |
-| `used by the shell's templates`       | see "Values or code"                                                                                                               |
-| `used by slotNamesMapping`            | see "Values or code"                                                                                                               |
+| `(bootstrapRemoteComponent in`        | see "A tag or a module name"                                                                                                       |
+| `.exposedModule: found`               | see "A tag or a module name"                                                                                                       |
+| `a component with exposedModule`      | see "A module without an entry"                                                                                                    |
+| `used by the shell's templates`       | see "A slot without an entry"                                                                                                      |
+| `used by slotNamesMapping`            | see "A slot without an entry"                                                                                                      |
 | `the name of a slot in use`           | stop and ask a person: the entry has no slot in the code, but older apps may need it                                               |
 
-### Values or code
+### Who wrote the value
 
-1. Take the expected value of the line without quotes. For a slot, also leave out `.start`, `.center` or `.end` at its
-   end. Example: `onecx-shell-header`.
-2. Run `git diff --merge-base origin/main -- . ':!helm' | grep '^+' | grep -F -- '<value from 1>'`.
-3. It prints nothing: the code on main has this value. Change `helm/values.yaml`, see 5. It prints a line: run the same
-   command with `'^-'` in place of `'^+'`. That prints a line too: you did not change the value, so see 5 as well.
-4. Only the command with `'^+'` prints a line: you wrote this value into the code. Search the text of your task for the
-   value from 1, without `./` or `onecx-shell-` at its start. Ignore upper and lower case.
-   - The task contains it: change `helm/values.yaml`, see 5.
-   - The task does not contain it: put the value from main back into the code. Do not change `helm/values.yaml`.
-5. Change `helm/values.yaml` like this:
-   - Another entry under `app.operator.microfrontend.specs` already has the expected value: stop and ask a person.
-   - The path ends with `.tagName` or `.exposedModule`: write the expected value there. If the line offers two values
-     with `or`: stop and ask a person.
-   - The line contains `a component with exposedModule`: copy the entry `shell-toast` under
-     `app.operator.microfrontend.specs`, give the copy a new key and a new `description`. Write the expected value
-     as its `exposedModule`, and the second argument of `bootstrapRemoteComponent` in the bootstrap file of that module
-     as its `tagName`.
-   - The line contains `a slot named`: add the slot, see "Add a slot".
+Three sections below use this command. Put the expected value into the first line, without its quotes. For a slot, also
+leave out `.start`, `.center` or `.end` at its end. Example: `onecx-shell-header`.
+
+```sh
+v='onecx-shell-header'
+changed() { git diff --merge-base origin/main -- . ':!helm' | grep "^$1" | grep -qE "[\"'\`]$v(\.start|\.center|\.end)?[\"'\`]"; }
+if changed + && ! changed -; then echo MINE; else echo MAIN; fi
+```
+
+`MINE`: you wrote this value into the code. `MAIN`: the code on main has it already.
+
+"Your task contains the value" means below: the text of your task contains exactly what you wrote into `v`, without `./`
+at its start, and no letter, digit or `-` stands directly before or after it.
+
+### A tag or a module name
+
+1. The line offers two values with `or`: stop and ask a person.
+2. Run the command of "Who wrote the value".
+   - It prints `MAIN`: write the expected value at the path in `helm/values.yaml`.
+   - It prints `MINE` and your task contains the value: write the expected value at the path in `helm/values.yaml`.
+   - It prints `MINE` and your task does not contain the value: put the value from main back into the code. Do not change
+     `helm/values.yaml`.
+
+### A module without an entry
+
+Run the command of "Who wrote the value".
+
+- It prints `MAIN`: copy the entry with this `exposedModule` from `git show origin/main:helm/values.yaml`. That output has no such
+  entry: stop and ask a person.
+- It prints `MINE`: the module is new. Copy the entry `shell-toast` under `app.operator.microfrontend.specs`. In the copy,
+  change four things: a new key; a new `description`; the expected value as `exposedModule`; as `tagName` the second
+  argument of `bootstrapRemoteComponent` in the bootstrap file of the new module.
+
+### A slot without an entry
+
+1. Run the command of "Who wrote the value". It prints `MAIN`: add the slot, see "Add a slot".
+2. It prints `MINE`: look for the text `the name of a slot in use` in the output of `node tools/helm-values.js`.
+   - The output does not contain it: the slot is new. Add it, see "Add a slot".
+   - The output contains it, and your task contains the value: add the slot, see "Add a slot".
+   - The output contains it, and your task does not contain the value: run `git diff --merge-base origin/main -- . ':!helm'`
+     and find the `+` line with the value. The block is this line and all `-` and `+` lines directly above and below it,
+     up to the next line without `-` or `+`. Take the first point that is true:
+     - No `-` line in the block contains a slot name: add the slot, see "Add a slot".
+     - Exactly one `-` line and exactly one `+` line in the block contain a slot name: put the name from the `-` line back
+       into the code. Do not change `helm/values.yaml`.
+     - Anything else: stop and ask a person.
 
 ### Add a slot
 
-If the key `<name>` already exists there, add nothing: write `<name>` as the `name` of that entry.
+`<name>` is the full expected value without quotes, with `.start`, `.center` or `.end` if it has one. Look for the key
+`<name>` under `app.operator.slot.specs` in `helm/values.yaml`.
 
-Otherwise add this at the end of `app.operator.slot.specs` in `helm/values.yaml`. `<name>` is the full expected value without
-quotes, with `.start`, `.center` or `.end` if it has one:
+- The key exists: change nothing, stop and ask a person.
+- The key does not exist: add this at the end of `app.operator.slot.specs`, indented like the entries above it:
 
 ```yaml
 <name>:
   name: <name>
   description: '<one sentence that says where the slot is>'
 ```
-
-Indent it like the entries above it.

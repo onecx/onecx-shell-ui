@@ -11,6 +11,12 @@ const inlineProperty = (body) => [
   `@Component({ template: '<ocx-slot [name]="slot"/>' }) class A { ${body} }`
 ]
 
+const listedInput = (input) => [
+  INLINE,
+  null,
+  `@Component({ inputs: [${input}], template: '<ocx-slot [name]="slot"/>' }) class A { slot = 'search' }`
+]
+
 // code the check cannot read must not count as a match
 const UNREADABLE = [
   ['a computed share scope', [BUILD, "'angular_22'", 'scope()'], /cannot read `scope\(\)`/],
@@ -65,6 +71,10 @@ const UNREADABLE = [
   ],
   ['a slot name that is only computed', inlineProperty('slot = g()'), /property slot/],
   ['a slot name of another class', inlineProperty(`} class B { slot = 'search'`), /property slot/],
+  ['a slot name from a listed input', listedInput("'slot'"), /property slot/],
+  ['a slot name from a renamed input', listedInput("'slot: title'"), /property slot/],
+  ['a slot with two names', [VIEWPORT, 'name="extensions"', `name="extensions" [name]="'x'"`], /two names/],
+  ['a slot with a name attribute only', [VIEWPORT, 'name="extensions"', `[attr.name]="'extensions'"`], /has no name/],
   ['a slot name from a compiled input', [LIBRARY, 'page: "page"', 'columnSlot: "columnSlot"'], /property columnSlot/],
   ['no Angular version', ['package-lock.json', '@angular/core', 'other'], /version of @angular\/core/]
 ]

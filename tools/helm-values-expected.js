@@ -13,7 +13,7 @@ const {
   parseFile,
   propertiesOf
 } = require('./helm-values-source.js')
-const { readSlotMapping, usedSlots } = require('./helm-values-slots.js')
+const { readSlotMapping, renderedSlots, SLOT_MAPPER } = require('./helm-values-slots.js')
 
 const BUILD_CONFIG = 'rspack.config.ts'
 const FEDERATION_CONFIG = 'module-federation.config.ts'
@@ -95,8 +95,8 @@ async function readExpected(root) {
     angularScope: { value: `angular_${angularMajor(root)}`, source: '@angular/core in package-lock.json' },
     manifest: { value: manifestFileName(options), source: `manifest of ${BUILD_CONFIG}` },
     exposed: exposedModules(root),
-    slots: await usedSlots(root),
-    oldSlots: Object.keys(readSlotMapping(root))
+    slots: await renderedSlots(root),
+    slotMapping: { value: readSlotMapping(root), source: `slotNamesMapping in ${SLOT_MAPPER}` }
   }
 }
 

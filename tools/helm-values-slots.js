@@ -57,13 +57,12 @@ function readSlotMapping(root) {
   return literalValue(variableValue(parseFile(path.join(root, SLOT_MAPPER)), 'slotNamesMapping'))
 }
 
-/** Every slot the code uses, as a map from its name to where it is used. */
-async function usedSlots(root) {
+/** Every slot that a template renders, as a map from its name to where it is used. */
+async function renderedSlots(root) {
   return new Map([
-    ...Object.values(readSlotMapping(root)).map((name) => [name, `slotNamesMapping in ${SLOT_MAPPER}`]),
     ...(await librarySlots(root)).map((name) => [name, 'a component of an installed @onecx library']),
     ...(await shellSlots(root)).map((name) => [name, "the shell's templates in src/"])
   ])
 }
 
-module.exports = { readSlotMapping, usedSlots }
+module.exports = { readSlotMapping, renderedSlots, SLOT_MAPPER }

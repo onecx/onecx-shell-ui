@@ -14,9 +14,13 @@ test('given values that match the code, when checking, then there is no problem'
 const MATCHES = [
   ['a component without its own share scope', [VALUES, "          shareScope: 'angular_22'\n", '']],
   [
-    'a tag name and a technology in the defaults',
-    [VALUES, '          tagName: ocx-toast\n          technology: WEBCOMPONENTMODULE\n', ''],
-    [VALUES, '      spec:\n', '      spec:\n        tagName: ocx-toast\n        technology: WEBCOMPONENTMODULE\n']
+    'the tag name, technology and type in the defaults',
+    [VALUES, '          tagName: ocx-toast\n          technology: WEBCOMPONENTMODULE\n          type: COMPONENT\n', ''],
+    [
+      VALUES,
+      '      spec:\n',
+      '      spec:\n        tagName: ocx-toast\n        technology: WEBCOMPONENTMODULE\n        type: COMPONENT\n'
+    ]
   ],
   ['an old slot name the shell still maps', [VALUES, '        search:\n', '        old-head:\n        search:\n']],
   [
@@ -28,6 +32,7 @@ const MATCHES = [
   ['a constant assertion', [BUILD, "'angular_22'", "'angular_22' as const"]],
   ['a checked type', [FEDERATION, "'src/toast.main.ts' }", "'src/toast.main.ts' } satisfies Exposes"]],
   ['a quoted slot name', [VIEWPORT, 'name="extensions"', `[name]="'extensions'"`]],
+  ['an attribute called name', [VIEWPORT, 'name="extensions"', `name="extensions" [attr.name]="'x'"`]],
   ['a suffix without spaces', [GROUP, "name() + '.end'", "name()+'.end'"]],
   [
     'a property of the class of an inline template',

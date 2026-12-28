@@ -9,13 +9,13 @@ const MAY_USE_SLOTS = /ocx-(shell-)?slot|Slot(Group)?Component/
 
 /** The `name` of every `<tag>` element: `{ text }` if it is static, `{ expression }` if it is bound. */
 async function elementNames(template, file, tag) {
-  const { parseTemplate, tmplAstVisitAll, TmplAstRecursiveVisitor } = await import('@angular/compiler')
+  const { BindingType, parseTemplate, tmplAstVisitAll, TmplAstRecursiveVisitor } = await import('@angular/compiler')
   const { nodes, errors } = parseTemplate(template, file)
   if (errors?.length) throw new Error(`${file}: cannot parse the template: ${errors[0].msg}`)
   const names = []
   class ElementVisitor extends TmplAstRecursiveVisitor {
     visitElement(element) {
-      if (element.name === tag) names.push(nameOf(element, file))
+      if (element.name === tag) names.push(nameOf(element, file, BindingType.Property))
       super.visitElement(element)
     }
   }
@@ -23,9 +23,10 @@ async function elementNames(template, file, tag) {
   return names
 }
 
-function nameOf(element, file) {
+function nameOf(element, file, propertyBinding) {
   const text = element.attributes.find(({ name }) => name === 'name')?.value
-  const expression = element.inputs.find(({ name }) => name === 'name')?.value.source
+  const expression = element.inputs.find(({ name, type }) => name === 'name' && type === propertyBinding)?.value.source
+  if (text && expression) throw new Error(`${file}: <${element.name}> has two names. Accepted: name="slot" alone`)
   if (text || expression) return { text, expression }
   throw new Error(
     `${file}: <${element.name}> has no name. Accepted: name="slot"; in a text that is no template, leave out the "<"`

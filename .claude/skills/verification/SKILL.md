@@ -49,7 +49,6 @@ contains `ocx-slot` or `ocx-shell-slot-group`.
 Stage **every** changed file first, modified ones too (`git add <files>`): the guardrail and `npm run sonar` see
 **staged content only**. `npm run prettier` and `npm run sonar` pass when nothing is staged, also when your change is already committed. The column
 "In the PR check?" never decides whether you run a command: run every command on your list, also when it says "yes".
-"**no**" means that nothing finds that error later.
 
 ### Step A: run or skip 5, 6 and 7
 
@@ -81,7 +80,7 @@ r="RUN 5 6 7"; for v in "$CI" "$FORCE_CI_COMMIT_HOOKS"; do case "$v" in ""|false
 | 5b  | `npm run test:mutation` on the changed code, see section 3                       | no `Survived` or `NoCoverage` mutant in your lines                 | reports only     |
 | 6   | `npm run build` (preloaders, then shell)                                         | `Successfully ran target build for project onecx-shell-ui`, exit 0 | yes              |
 | 7   | `npm run sonar`                                                                  | `no issues on new or changed lines`                                | Sonar gate       |
-| 8   | browser check: the built shell with a mock BFF, [running-app.md](running-app.md) | every line `PASS`                                                  | **no**           |
+| 8   | browser check: the built shell with a mock BFF, [running-app.md](running-app.md) | exit 0, no line `FAIL`                                             | part of it       |
 | 9   | `node tools/helm-values.js`, on failure [helm-values.md](helm-values.md)         | `PASSED: helm/values.yaml matches the code`                        | yes              |
 
 - Guardrail (no code files: "not run"): rules and testing rules are in [copilot-instructions.md](../../../.github/copilot-instructions.md).

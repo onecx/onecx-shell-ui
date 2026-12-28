@@ -11,6 +11,7 @@ const VIEWPORT = 'src/app/viewport.html'
 const MAPPER = 'src/app/shell/utils/slot-names-mapper.ts'
 const GROUP = 'src/app/shell/components/slot-group/slot-group.component.html'
 const LIBRARY = 'node_modules/@onecx/lib/fesm2022/lib.mjs'
+const NGINX = 'nginx/locations.conf'
 const BOOTSTRAP = 'src/toast.bootstrap.ts'
 const MICROFRONTEND = 'app.operator.microfrontend'
 
@@ -60,6 +61,7 @@ export default config`,
   [GROUP]: `<ocx-slot [name]="name() + '.start'"></ocx-slot><ocx-slot [name]="name() + '.end'"></ocx-slot>`,
   [VIEWPORT]: `@if (theme) { <ocx-shell-slot-group name="head"></ocx-shell-slot-group> }<ocx-slot name="extensions"></ocx-slot>`,
   [MAPPER]: `export const slotNamesMapping: Record<string, string> = { 'old-head': 'head.start' }`,
+  [NGINX]: 'location @@APP_BASE_HREFshell-bff/ { }\nrewrite ^@@APP_BASE_HREF(.*)$ /$1 break;',
   'package.json': JSON.stringify({ dependencies: { '@onecx/lib': '1', rxjs: '7' } }),
   'package-lock.json': JSON.stringify({ packages: { 'node_modules/@angular/core': { version: '22.0.1' } } }),
   [LIBRARY]: `var A = class A {
@@ -90,4 +92,16 @@ function createShell(t, ...edits) {
   return root
 }
 
-module.exports = { createShell, VALUES, BUILD, FEDERATION, VIEWPORT, MAPPER, GROUP, LIBRARY, BOOTSTRAP, MICROFRONTEND }
+module.exports = {
+  createShell,
+  VALUES,
+  BUILD,
+  FEDERATION,
+  VIEWPORT,
+  MAPPER,
+  GROUP,
+  LIBRARY,
+  NGINX,
+  BOOTSTRAP,
+  MICROFRONTEND
+}

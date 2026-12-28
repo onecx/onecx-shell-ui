@@ -17,6 +17,7 @@ const { readSlotMapping, renderedSlots, SLOT_MAPPER } = require('./helm-values-s
 
 const BUILD_CONFIG = 'rspack.config.ts'
 const FEDERATION_CONFIG = 'module-federation.config.ts'
+const PROXY_CONFIG = 'nginx/locations.conf'
 
 function requiredProperty(properties, name, file) {
   if (!properties.has(name)) throw new Error(`${file}: found no ${name} in the federation options`)
@@ -83,10 +84,23 @@ function exposedModules(root) {
   return new Map(Object.entries(exposes).map(([name, file]) => [name, registeredTag(root, file)]))
 }
 
+// `helm-values.js` expects a path that ends with `/`. That is only right while the proxy adds no `/` of its own.
+function requireAppendedPath(root) {
+  const config = fs.readFileSync(path.join(root, PROXY_CONFIG), 'utf8')
+  const accepted = 'Accepted: `@@APP_BASE_HREF` with no `/` directly behind it'
+  if (!config.includes('@@APP_BASE_HREF')) {
+    throw new Error(`${PROXY_CONFIG}: found no \`@@APP_BASE_HREF\`. ${accepted}`)
+  }
+  if (config.includes('@@APP_BASE_HREF/')) {
+    throw new Error(`${PROXY_CONFIG}: cannot read \`@@APP_BASE_HREF/\`. ${accepted}`)
+  }
+}
+
 /** What the code says, each `value` with the `source` it was read from. */
 async function readExpected(root) {
   const options = federationOptions(root)
   requireModuleLibrary(options)
+  requireAppendedPath(root)
   return {
     shareScope: {
       value: literalValue(requiredProperty(options, 'shareScope', BUILD_CONFIG)),

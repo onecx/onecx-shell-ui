@@ -150,7 +150,8 @@ For each uncovered place:
    import of the file for code outside a function. The build runs every export and callback of the `*.config.ts` files
    in `pre_loaders/`, of `source-patch.loader.js`, and needs `loadSharedPackages`: never delete these.
 2. If something runs the code, add a test that goes through it, with an input that reaches the uncovered place, and
-   check the result. Specs run only in `src/app/` and directly in `pre_loaders/`, not in a subfolder of `pre_loaders/`.
+   check the result. Specs run only in `src/app/`, directly in `pre_loaders/` (not in a
+   subfolder of it) and in `source-patch.loader.spec.js`.
 3. If nothing runs the code, delete it. If no input can reach a branch, delete the condition and that branch, and keep
    the branch that runs. Example: the condition of `if (a) { b() }` is always true: only `b()` stays. Do not reach
    it from a test through private access (`as any`, `['name']`) or a new export.
@@ -165,7 +166,9 @@ Do not change `vitest.config.mts` and do not add a coverage ignore comment (`v8 
 
 One of these names in the list of failed tests: run
 `git diff --merge-base origin/main -- vitest.config.mts sonar-project.properties`. If it prints nothing, stop and ask a
-person. Otherwise undo your change of these files, then run command 5 again.
+person. If a person asked for the change, stop and ask that person. Otherwise run
+`git checkout "$(git merge-base HEAD origin/main)" -- vitest.config.mts sonar-project.properties`, then run command 5
+again.
 
 - `the threshold is 100%`
 - `leave out the same files`

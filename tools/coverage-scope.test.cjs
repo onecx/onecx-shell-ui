@@ -123,3 +123,15 @@ test('given this repository, when compared, then Vitest and Sonar leave out the 
   assert.deepEqual([SPECS, ...sonarList(properties, 'sonar.coverage.exclusions')].sort(), [...coverage.exclude].sort())
   assert.deepEqual(sonarList(properties, 'sonar.exclusions'), [`${GENERATED}**/*`])
 })
+
+// The shared Sonar workflows override the lists of sonar-project.properties with these inputs.
+for (const workflow of ['build.yml', 'sonar-pr.yml']) {
+  test(`given ${workflow}, when compared, then it passes the lists of sonar-project.properties`, () => {
+    const inputs = fs.readFileSync(path.join(root, '.github/workflows', workflow), 'utf8')
+    const properties = fs.readFileSync(path.join(root, 'sonar-project.properties'), 'utf8')
+    const input = (name) => inputs.match(new RegExp(`^ +${name}: '(.+)'$`, 'm'))?.[1].split(',')
+
+    assert.deepEqual(input('sonarExclusions'), sonarList(properties, 'sonar.exclusions'))
+    assert.deepEqual(input('sonarCoverageExclusions'), sonarList(properties, 'sonar.coverage.exclusions'))
+  })
+}

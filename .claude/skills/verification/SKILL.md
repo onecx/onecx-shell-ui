@@ -161,8 +161,8 @@ Do not change `vitest.config.mts` and do not add a coverage ignore comment (`v8 
 `no code escapes it` in the list of failed tests: each line below it that looks like `+   'src/…: <message>'` names a
 file and its problem. Do the fix for that message from the table in
 [vitest.md](../../../docs/testing/vitest.md#code-that-would-not-be-counted), then run command 5 again. If there is no
-such line, or if `leave out the same files` failed, undo your change of `vitest.config.mts` and
-`sonar-project.properties`.
+such line, or if `leave out the same files` or `passes the lists of` failed, undo your change of `vitest.config.mts`,
+`sonar-project.properties`, `build.yml` and `sonar-pr.yml`.
 
 A guardrail number over its limit may stay but not grow: move code into a new file, keep the test, or ask.
 **Stop and ask a person** (except for the "Known failure" in [running-app.md](running-app.md#run-your-changed-lines)) when: the same check still fails after three different fixes; it also fails on main;

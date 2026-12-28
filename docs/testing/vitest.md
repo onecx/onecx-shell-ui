@@ -80,9 +80,14 @@ microfrontends:
 | `not included by tsconfig.spec.json`                              | undo the change of `tsconfig.spec.json`                                                                                                      |
 | `no measured file found`                                          | undo the change of `measured` in `vitest.config.mts`                                                                                         |
 
-The same test compares `notMeasured` with `sonar.coverage.exclusions` in `sonar-project.properties`. Sonar gets the
-specs from `sonar.test.inclusions`, so they are not in its list. Do not change a list to make a check pass. If a person
-asks for a change, change both places in the same commit.
+The same test compares the lists of files that are left out. Do not change a list to make a check pass. If a person asks
+for a change, change all four places in the same commit:
+
+- `notMeasured` in `vitest.config.mts`
+- `sonar.coverage.exclusions` in `sonar-project.properties`, without the specs: Sonar gets them from
+  `sonar.test.inclusions`
+- `sonarCoverageExclusions` in `.github/workflows/build.yml`
+- `sonarCoverageExclusions` in `.github/workflows/sonar-pr.yml`
 
 ## CI and Sonar
 

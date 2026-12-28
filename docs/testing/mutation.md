@@ -53,6 +53,7 @@ It does not check:
 - Templates, styles, the metadata in decorators such as `@Component`, the start files (`src/main.ts`, `src/bootstrap.ts`)
   and generated code. The summary lists changed files under `src/` that are neither mutated nor tests.
 - Code in `*.harness.ts`, `*.fixtures.ts` and `*.fake.ts`: it counts as test code, also if it contains production logic.
+  `npm run test:ci` fails if production code imports such a file (`tools/coverage-scope.js`).
 - Static mutants (code that runs when a module is loaded, such as constant definitions), because each of them needs the
   whole suite. The summary shows how many were ignored. The nightly run includes them.
 - Tests without a source of the same name, such as the accessibility and stylesheet specs. The summary lists the changed

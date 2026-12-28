@@ -1,16 +1,10 @@
-import {
-  containsSupportsRule,
-  normalize,
-  findSupportsRule,
-  matchScope,
-  supportsConditionTextToScopeRuleText
-} from './utils'
+import { normalize, findSupportsRule, matchScope, supportsConditionTextToScopeRuleText } from './utils'
 
 /**
  * Deletes @supports rule from style sheet and reinserts rules at right position with matched scope as selector
  */
 export function deconstructScopeRule(styleElement: HTMLStyleElement) {
-  if (!styleElement.sheet || !containsSupportsRule(styleElement.sheet)) return
+  if (!styleElement.sheet) return
 
   const supportsRule = findSupportsRule(styleElement.sheet)
   if (!supportsRule) return
@@ -42,7 +36,6 @@ function originalCssBasedDeconstructScopeRule(
   supportsRule: CSSSupportsRule,
   fromSelector: string
 ) {
-  if (!styleElement.sheet) return
   const originalCss = (styleElement as any).onecxOriginalCss as string
 
   // Construct new style element with available selector and original css with :root replaced with & and unwrappable rules extracted from supports rule to the top of the style sheet
@@ -66,12 +59,8 @@ function originalCssBasedDeconstructScopeRule(
 }
 
 function copyAttributes(source: Element, target: Element) {
-  const attributes = source.attributes
-  for (let i = 0; i < attributes.length; i++) {
-    const attr = attributes.item(i)
-    if (attr) {
-      target.setAttribute(attr.name, attr.value)
-    }
+  for (const { name, value } of Array.from(source.attributes)) {
+    target.setAttribute(name, value)
   }
 }
 

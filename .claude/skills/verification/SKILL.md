@@ -60,8 +60,9 @@ r="RUN 5 6 7"; for v in "$CI" "$FORCE_CI_COMMIT_HOOKS"; do case "$v" in ""|false
 - Never set, change or unset `CI`, `FORCE_CI_COMMIT_HOOKS` or `HUSKY`. Never commit with `--no-verify` or `-n`,
   not for a single command either (`CI= git commit`, `env -u CI ...`), and never change `core.hooksPath`.
 - After `SKIP 5 6 7`, `git commit` takes over 30 minutes on a busy machine: run it in the background and wait.
-- If `git commit` fails in the hook: fix the cause and run `git commit` again, not the failed command by itself. If
-  the cause is a missing `SONAR_TOKEN`, you cannot fix it: do not commit, report it.
+- If `git commit` fails in the hook: fix the cause. If you changed a file, stage it and start again at the first command
+  on your list, still without 5, 6 and 7. Then run `git commit` again. Never run the failed command by itself. If the
+  cause is a missing `SONAR_TOKEN`, you cannot fix it: do not commit, report it.
 
 ### Step B: the commands
 
@@ -71,7 +72,7 @@ r="RUN 5 6 7"; for v in "$CI" "$FORCE_CI_COMMIT_HOOKS"; do case "$v" in ""|false
 | 2   | guardrail, see below                                                                     | `PASSED` with more than 0 files                                    | **no**           |
 | 3   | `npm run lint` (`src/` only)                                                             | `0 errors` (warnings exist on main)                                | yes              |
 | 4   | `npx vitest run <path to spec> --coverage.enabled=false` while working                   | `Tests  N passed`                                                  | part of 5        |
-| 5   | `npm run test:ci` (spec types, Vitest, `test:tools`; 6 GB)                               | no failed suite, `ℹ fail 0`                                        | yes              |
+| 5   | `npm run test:ci` (spec types, Vitest, `test:tools`; 6 GB)                               | no failed suite, no `ERROR: Coverage` line, `ℹ fail 0`             | yes              |
 | 5b  | `npm run test:mutation -- --ignoreStatic --mutate <changed sources>` before `git commit` | see section 3                                                      | part of 5c       |
 | 5c  | `node tools/mutation-gate.js origin/main` after `git commit`                             | exit 0, see section 3                                              | yes              |
 | 6   | `npm run build` (preloaders, then shell)                                                 | `Successfully ran target build for project onecx-shell-ui`, exit 0 | yes              |
@@ -114,11 +115,16 @@ r="RUN 5 6 7"; for v in "$CI" "$FORCE_CI_COMMIT_HOOKS"; do case "$v" in ""|false
   1. Run 5b before `git commit`. `<changed sources>` is a list with commas and without spaces:
      `src/app/path/a.ts,src/app/path/b.ts`. List only `.ts` files under `src/app/` and `src/scope-polyfill/`, but no
      file from `src/app/shared/generated/`. For a changed `*.spec.ts`, `*.harness.ts`, `*.fixtures.ts` or `*.fake.ts`,
-     list the source it tests instead. If the list is empty, skip 5b. Never run 5b without `--mutate`. If it prints
-     `No tests were executed`, no spec loads the source: add a spec. Try to kill every mutant on your lines that is
-     listed as `Survived` or `NoCoverage`. Ignore the other lines. If no test can notice a mutant and simplifying the
-     code would change the behaviour, leave it and handle the next mutant. After the last mutant: if you changed a file
-     in this step, do step 5 now, before `git commit`. If you changed none, go to step 2.
+     list the source it tests instead. If the list is empty, skip 5b. Never run 5b without `--mutate`. Handle every
+     mutant on your lines that is listed as `Survived` or `NoCoverage`. Ignore the other lines.
+     - `NoCoverage`: no test runs this code. Do numbers 1 to 4 of the list "For each uncovered place" in section 4.
+     - `Survived`: a test runs this code but does not notice the change. Add or sharpen an assertion on the behaviour. If
+       no test can notice the mutant, do step 4.
+     - `No tests were executed` instead of mutants: no spec loads the source. Treat its code like `NoCoverage`.
+
+     After the last mutant: if you changed a file in this step, do step 5 now, before `git commit`. If you changed none,
+     go to step 2.
+
   2. Run every command on your list that is still open, except 5c. After `SKIP 5 6 7`, also leave out 5, 6, 7 and 8. Then
      run `git commit`, then 5c. 5c sees committed changes only. If 5c exits 0, skip steps 3 to 6. After 5c, run 8 if it
      is still open.
@@ -128,11 +134,12 @@ r="RUN 5 6 7"; for v in "$CI" "$FORCE_CI_COMMIT_HOOKS"; do case "$v" in ""|false
      - Below `The tests noticed these mutants before`: put back the assertion or test you removed or changed. If you
        removed and changed none, run 5c again, at most twice in total. If it still fails, go to step 6.
      - Below `A Stryker comment or setting hides these mutants`: remove that comment or setting.
-     - Below `No test notices these mutants`: for `NoCoverage` add the missing test, for every other status add or
-       sharpen an assertion on the behaviour.
+     - Below `No test notices these mutants`: for `NoCoverage` do numbers 1 to 4 of the list "For each uncovered
+       place" in section 4. For every other status add or sharpen an assertion on the behaviour. If no test can notice
+       the mutant, do step 4.
      - `It could not run` instead of mutants: read the text after it and the output above it, and follow section 4.
-  4. A mutant that no test can notice usually means redundant code: simplify the code. If that would change the
-     behaviour, leave it and handle the next mutant.
+  4. A mutant that is not `NoCoverage` and that no test can notice usually means redundant code: simplify the code. If
+     that would change the behaviour, leave the mutant and handle the next one.
   5. After every change, start again at the first command on your list, with the same rules from step A (this replaces the
      first sentence of section 4).
   6. Do this step if step 3 sent you here, or if 5c exits 1 and the only mutants listed cannot be noticed by any test: do
@@ -153,6 +160,36 @@ comment, or change a configuration or baseline to get green.
 
 To show a failure is not yours, run the same command on a clean `origin/main` in a separate worktree
 (`git worktree add --detach <dir> origin/main`, then `npm ci`). Report it with both outputs.
+
+`ERROR: Coverage for … does not meet global threshold (100%)`: some code has no test. This command prints it. Under the
+line `SF:<file>`, `DA:<line>,0` is an uncovered line, `BRDA:<line>,…` an uncovered branch, `FNDA:0,<name>` an uncovered
+function (its line is in `FN:<line>,<name>` below the same `SF:` line in that report). A file with only its `SF:` line is complete.
+
+```sh
+grep -E '^SF:|^DA:[0-9]+,0|^BRDA:.*,(0|-)$|^FNDA:0,' reports/coverage/lcov.info
+```
+
+For each uncovered place:
+
+1. Find what runs the code. Callers in files are printed by `git grep -n "<function name>"`. Do not count the line that
+   defines the function, nor specs (`*.spec.*`) and test support (`*.harness.ts`, `*.fixtures.ts`, `*.fake.ts`). Also
+   count: Angular (`ng…` methods, `intercept`, guards), a template (`*.html`), the browser (event listeners), and the
+   import of the file for code outside a function.
+2. If something runs the code, add a test that goes through it, with an input that reaches the uncovered place, and
+   check the result.
+3. If nothing runs the code, or no input can reach the branch, delete that code. Do not reach it from a test through
+   private access (`as any`, `['name']`) or a new export.
+4. If you are not sure whether something runs the code, do not delete it. Stop and ask a person.
+5. Stage your changes and start again at the first command on your list, with the same rules from step A.
+
+Do not change `vitest.config.mts` and do not add a coverage ignore comment (`v8 ignore`, `c8 ignore`,
+`istanbul ignore`, `node:coverage`).
+
+`no code escapes it` in the list of failed tests: each line below it that looks like `+   'src/…: <message>'` names a
+file and its problem. Do the fix for that message from the table in
+[vitest.md](../../../docs/testing/vitest.md#code-that-would-not-be-counted), then do number 5 above. If there is no
+such line, or if `leave out the same files` failed, undo your change of `vitest.config.mts` and
+`sonar-project.properties`.
 
 A guardrail number over its limit may stay but not grow: move code into a new file, keep the test, or ask.
 **Stop and ask a person** (except for the "Known failure" in [running-app.md](running-app.md#run-your-changed-lines)) when: the same check still fails after three different fixes; it also fails on main;

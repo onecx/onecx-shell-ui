@@ -59,9 +59,14 @@ describe.each(preLoaders)('pre-loader %s', (name) => {
   it('given the shell, when it loads the pre-loader, then the module and the share scope exist', async () => {
     const { exposedModule, shareScope } = expectedByShell(name)
 
-    const { filename, library, ...options } = moduleFederationOptions(await buildConfig(name))
+    const options = moduleFederationOptions(await buildConfig(name))
 
-    expect(options).toEqual({ ...(await moduleFederationOf(name)), shareScope })
+    expect(options).toEqual({
+      ...(await moduleFederationOf(name)),
+      shareScope,
+      filename: expect.stringMatching(/^remoteEntry\.m?js$/),
+      library: options['library'] // set by React only, see react-19.spec.ts
+    })
     expect(options['exposes']).toEqual({ [`./${exposedModule}`]: 'src/main.ts' })
   })
 

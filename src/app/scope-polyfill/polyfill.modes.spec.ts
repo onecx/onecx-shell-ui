@@ -17,7 +17,7 @@ describe('scope polyfill modes', () => {
   beforeEach(() => (disconnectObservers = trackObservers()))
   afterEach(() => {
     disconnectObservers()
-    jest.restoreAllMocks()
+    vi.restoreAllMocks()
     Reflect.deleteProperty(globalThis, 'CSSScopeRule')
   })
 
@@ -34,7 +34,7 @@ describe('scope polyfill modes', () => {
   it('given native @scope, when the body changes, then scoped css is left untouched', async () => {
     Object.assign(globalThis, { CSSScopeRule: class {} })
     const sheet = createSheet(scopedCss('.a {color: red;}'))
-    jest.spyOn(document, 'styleSheets', 'get').mockReturnValue(asStyleSheetList(sheet))
+    vi.spyOn(document, 'styleSheets', 'get').mockReturnValue(asStyleSheetList(sheet))
     applyScopePolyfill()
 
     renderApp('<p class="a"></p>')
@@ -45,7 +45,7 @@ describe('scope polyfill modes', () => {
 
   it('given no native @scope, when the body changes, then scoped css is updated', async () => {
     const sheet = createSheet(scopedCss('.a {color: red;}'))
-    jest.spyOn(document, 'styleSheets', 'get').mockReturnValue(asStyleSheetList(sheet))
+    vi.spyOn(document, 'styleSheets', 'get').mockReturnValue(asStyleSheetList(sheet))
     applyScopePolyfill()
 
     renderApp('<p class="a"></p>')

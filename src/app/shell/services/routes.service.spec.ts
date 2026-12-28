@@ -1,439 +1,85 @@
-import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http'
-import { provideHttpClientTesting } from '@angular/common/http/testing'
-import { TestBed } from '@angular/core/testing'
-import { NavigationEnd, NavigationSkipped, Router, provideRouter } from '@angular/router'
-import { loadRemote } from '@module-federation/enhanced/runtime'
-import { of } from 'rxjs'
+import { PathMatch } from 'src/app/shared/generated'
+import { appRoutes, MFE_ROUTE_DATA_KEY } from 'src/app/app.routes'
+import { createBffRoute, RoutesHarness, setupRoutesService } from './routes.service.harness'
+import type { MockInstance } from 'vitest'
 
-import { updateStylesForMfeChange } from '@onecx/angular-utils/style'
-import { getLocation } from '@onecx/accelerator'
+describe('RoutesService route registration', () => {
+  let harness: RoutesHarness
+  let log: MockInstance
 
-import { DEFAULT_CATCH_ALL_ROUTE, RoutesService } from './routes.service'
-
-// External services to mock
-import { ConfigurationService, PortalMessageService } from '@onecx/angular-integration-interface'
-import { AppStateServiceMock, provideAppStateServiceMock } from '@onecx/angular-integration-interface/mocks'
-
-import { appRoutes } from 'src/app/app.routes'
-import { PathMatch, PermissionBffService, Route, Technologies } from 'src/app/shared/generated'
-import { PermissionsCacheService } from './permissions-cache.service'
-import { WebcomponentLoaderModule } from '../web-component-loader/webcomponent-loader.module'
-
-jest.mock('@module-federation/enhanced/runtime', () => ({
-  loadRemote: jest.fn(),
-  registerRemotes: jest.fn()
-}))
-
-jest.mock('@onecx/angular-utils/style', () => ({
-  updateStylesForMfeChange: jest.fn().mockResolvedValue(undefined)
-}))
-
-jest.mock('@onecx/accelerator', () => ({
-  ...jest.requireActual('@onecx/accelerator'),
-  getLocation: jest.fn().mockReturnValue({ applicationPath: '/requested/path' })
-}))
-
-describe('RoutesService', () => {
-  let routerService: RoutesService
-  let router: Router
-
-  let appStateServiceMock: AppStateServiceMock
-
-  const loadRemoteMock = loadRemote as jest.MockedFunction<typeof loadRemote>
-  const updateStylesForMfeChangeMock = updateStylesForMfeChange as jest.MockedFunction<typeof updateStylesForMfeChange>
-  const getLocationMock = getLocation as jest.MockedFunction<typeof getLocation>
-
-  const mockPortalMessageService: Partial<PortalMessageService> = {
-    error: jest.fn()
-  }
-
-  const mockConfigurationService: Partial<ConfigurationService> = {
-    getProperty: jest.fn().mockResolvedValue('')
-  }
-
-  const mockPermissionsCacheService: Partial<PermissionsCacheService> = {
-    getPermissions: jest.fn().mockImplementation((appId, productName, resolver) => resolver(appId, productName))
-  }
-
-  const mockPermissionBffService: Partial<PermissionBffService> = {
-    getPermissions: jest.fn().mockReturnValue(of({ permissions: ['P_READ'] }))
-  }
-
-  const notFoundCount = 1
-  const appRouteCount = appRoutes.length
-  const fallbackRouteCount = 1
-
-  const createBffRoute = (partial: Partial<Route> = {}): Route => ({
-    url: '/mfe/welcome/',
-    baseUrl: '/admin/welcome/',
-    remoteEntryUrl: '/mfe/welcome/remoteEntry.js',
-    appId: 'onecx-welcome-ui',
-    productName: 'onecx-welcome',
-    productVersion: '1.9.0-rc.38',
-    exposedModule: './OneCXWelcomeModule',
-    pathMatch: PathMatch.prefix,
-    displayName: 'OneCX Welcome',
-    technology: Technologies.WebComponentModule,
-    remoteName: 'onecx-welcome',
-    elementName: 'ocx-welcome-component',
-    endpoints: [],
-    ...partial
-  })
-
-  const emitRouterEvent = (event: unknown) => {
-    const routerAsAny = router as any
-    if (typeof routerAsAny.events?.next === 'function') {
-      routerAsAny.events.next(event as any)
-      return
-    }
-    if (typeof routerAsAny.eventsSubject?.next === 'function') {
-      routerAsAny.eventsSubject.next(event as any)
-      return
-    }
-    if (typeof routerAsAny._events?.next === 'function') {
-      routerAsAny._events.next(event as any)
-    }
-  }
-
-  const emitNavigationEnd = () => {
-    emitRouterEvent(new NavigationEnd(1, '/from', '/to'))
-  }
+  const workspacePaths = () => harness.router.config.slice(appRoutes.length, -1).map((route) => route.path)
 
   beforeEach(async () => {
-    jest.clearAllMocks()
-    loadRemoteMock.mockResolvedValue({ OneCXWelcomeModule: { moduleName: 'MockWelcomeModule' } })
-    ;(mockConfigurationService.getProperty as jest.Mock).mockResolvedValue('')
-
-    await TestBed.configureTestingModule({
-      providers: [
-        RoutesService,
-        provideRouter([]),
-        provideHttpClient(withInterceptorsFromDi()),
-        provideHttpClientTesting(),
-        provideAppStateServiceMock(),
-        { provide: PortalMessageService, useValue: mockPortalMessageService },
-        { provide: ConfigurationService, useValue: mockConfigurationService },
-        { provide: PermissionsCacheService, useValue: mockPermissionsCacheService },
-        { provide: PermissionBffService, useValue: mockPermissionBffService }
-      ]
-    }).compileComponents()
-
-    routerService = TestBed.inject(RoutesService)
-    router = TestBed.inject(Router)
-    appStateServiceMock = TestBed.inject(AppStateServiceMock)
-    await appStateServiceMock.currentWorkspace$.publish({ baseUrl: '/' } as any)
-    await appStateServiceMock.globalLoading$.publish(false)
+    log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
+    harness = await setupRoutesService()
   })
 
-  it('should instantiate', () => {
-    expect(routerService).toBeTruthy()
-    expect(router).toBeTruthy()
+  afterEach(() => log.mockRestore())
+
+  it('given a workspace route, when initialized, then a lazy route describing the application is registered', async () => {
+    await harness.service.init([createBffRoute()])
+
+    expect(harness.router.config).toHaveLength(appRoutes.length + 3)
+    expect(harness.findRoute('admin/welcome')).toEqual({
+      path: 'admin/welcome',
+      data: { module: './OneCXWelcomeModule', breadcrumb: 'OneCX Welcome', [MFE_ROUTE_DATA_KEY]: true },
+      pathMatch: PathMatch.prefix,
+      loadChildren: expect.any(Function),
+      canActivateChild: [expect.any(Function)],
+      title: 'OneCX Welcome'
+    })
   })
 
-  describe('init', () => {
-    it('creates a route provided route', async () => {
-      const testRoutes: Route[] = [
-        {
-          url: '/mfe/welcome/',
-          baseUrl: '/admin/welcome/',
-          remoteEntryUrl: '/mfe/welcome/remoteEntry.js',
-          appId: 'onecx-welcome-ui',
-          productName: 'onecx-welcome',
-          productVersion: '1.9.0-rc.38',
-          exposedModule: './OneCXWelcomeModule',
-          pathMatch: PathMatch.prefix,
-          displayName: 'OneCX Welcome',
-          technology: Technologies.WebComponentModule,
-          remoteName: 'onecx-welcome',
-          elementName: 'ocx-welcome-component',
-          endpoints: []
-        }
-      ]
-      await routerService.init(testRoutes)
-      expect(router.config).toHaveLength(testRoutes.length + notFoundCount + fallbackRouteCount + appRouteCount)
-      const createdRoute = router.config.find((r) => r.path === 'admin/welcome')
-      expect(createdRoute).toBeDefined()
-      expect(createdRoute?.loadChildren).toBeDefined()
-      expect(createdRoute?.canActivateChild).toBeDefined()
-      expect(createdRoute?.pathMatch).toBe(PathMatch.prefix)
-      expect(createdRoute?.data).toBeDefined()
-      expect((createdRoute?.data as any).breadcrumb).toBe('OneCX Welcome')
-      expect((createdRoute?.data as any).module).toBe('./OneCXWelcomeModule')
-      expect(createdRoute?.title).toBe('OneCX Welcome')
-    })
+  it('given a route without display name, when initialized, then the product name is the breadcrumb', async () => {
+    await harness.service.init([createBffRoute({ displayName: '' })])
 
-    it('falls back to productName for the breadcrumb when displayName is empty', async () => {
-      const testRoute = createBffRoute({ displayName: '' })
-      await routerService.init([testRoute])
+    expect(harness.findRoute('admin/welcome')?.data?.['breadcrumb']).toBe('onecx-welcome')
+  })
 
-      const createdRoute = router.config.find((r) => r.path === 'admin/welcome')
-      expect((createdRoute?.data as any).breadcrumb).toBe('onecx-welcome')
-    })
+  it('given routes of different url lengths, when initialized, then longer urls are registered first', async () => {
+    await harness.service.init([
+      createBffRoute({ url: undefined, baseUrl: '/no-url-1' }),
+      createBffRoute({ url: '/a', baseUrl: '/short' }),
+      createBffRoute({ url: undefined, baseUrl: '/no-url-2' }),
+      createBffRoute({ url: '/very/long/url', baseUrl: '/long' })
+    ])
 
-    it('does not provide a fallback welcome route when there is already a welcome route', async () => {
-      const testRoutes: Route[] = [
-        {
-          url: '/mfe/welcome/',
-          baseUrl: '', // Note: empty baseUrl makes this the welcome route
-          remoteEntryUrl: '/mfe/welcome/remoteEntry.js',
-          appId: 'onecx-welcome-ui',
-          productName: 'onecx-welcome',
-          productVersion: '1.9.0-rc.38',
-          exposedModule: './OneCXWelcomeModule',
-          pathMatch: PathMatch.prefix,
-          displayName: 'OneCX Welcome',
-          technology: Technologies.WebComponentModule,
-          remoteName: 'onecx-welcome',
-          elementName: 'ocx-welcome-component',
-          endpoints: []
-        }
-      ]
-      await routerService.init(testRoutes)
-      expect(router.config).toHaveLength(testRoutes.length + notFoundCount + appRouteCount)
-    })
+    expect(workspacePaths()).toEqual(['long', 'short', 'no-url-1', 'no-url-2', ''])
+  })
 
-    it('redirects to welcome if configured in the workspace', async () => {
-      const homePage = 'custom-welcome'
-      await appStateServiceMock.currentWorkspace$.publish({ baseUrl: '/', homePage } as any)
+  it('given workspace routes, when initialized, then the registered urls are logged', async () => {
+    await harness.service.init([createBffRoute({ url: '/u', baseUrl: '/b' })])
 
-      await routerService.init([])
-      expect(router.config).toHaveLength(notFoundCount + fallbackRouteCount + appRouteCount)
-      const welcomeRoute = router.config.find((r) => r.path === '')
-      expect(welcomeRoute).toBeDefined()
-      expect(welcomeRoute?.redirectTo).toBe(homePage)
-      expect(welcomeRoute?.pathMatch).toBe(PathMatch.full)
-    })
+    expect(log).toHaveBeenCalledWith('🧭 Adding Workspace routes:\n\t/u -> "/b"')
+  })
 
-    it('creates default routes when no routes are provided', async () => {
-      await routerService.init([])
+  it('given a base url ending with $ and no path match, when initialized, then the route matches fully', async () => {
+    harness.configurationService.getProperty.mockResolvedValue('/portal')
 
-      expect(router.config).toBeDefined()
-      expect(router.config).toHaveLength(notFoundCount + fallbackRouteCount + appRouteCount)
-      expect(router.config.find((r) => r.path === '**')).toBeDefined()
-      expect(router.config.find((r) => r.path === 'portal-initialization-error-page')).toBeDefined()
-      expect(router.config.find((r) => r.path === 'remote-loading-error-page')).toBeDefined()
+    await harness.service.init([createBffRoute({ baseUrl: '/portal/admin/exact$', pathMatch: undefined })])
 
-      const welcomeRoute = router.config.find((r) => r.path === '')
-      expect(welcomeRoute).toBeDefined()
-      expect(welcomeRoute?.redirectTo).toBeUndefined()
-      expect(welcomeRoute?.loadChildren).toBeDefined()
-      expect(welcomeRoute?.pathMatch).toBe(PathMatch.full)
-      expect(welcomeRoute?.path).toBe('')
+    expect(harness.findRoute('admin/exact')?.pathMatch).toBe(PathMatch.full)
+  })
 
-      await welcomeRoute?.loadChildren?.()
-      await DEFAULT_CATCH_ALL_ROUTE.loadChildren?.()
-    })
+  it('given a base url without $ and no path match, when initialized, then the route matches by prefix', async () => {
+    harness.configurationService.getProperty.mockResolvedValue('/portal')
 
-    it('creates provided routes and executes generated route callbacks', async () => {
-      const testRoute = createBffRoute({ technology: Technologies.Angular })
-      await routerService.init([testRoute])
+    await harness.service.init([createBffRoute({ baseUrl: '/portal/admin/prefix/', pathMatch: undefined })])
 
-      expect(router.config).toHaveLength(1 + notFoundCount + fallbackRouteCount + appRouteCount)
-      const createdRoute = router.config.find((r) => r.path === 'admin/welcome')
-      expect(createdRoute).toBeDefined()
-      expect(createdRoute?.loadChildren).toBeDefined()
-      expect(createdRoute?.canActivateChild).toBeDefined()
-      expect(createdRoute?.pathMatch).toBe(PathMatch.prefix)
-      expect((createdRoute?.data as any).breadcrumb).toBe('OneCX Welcome')
-      expect((createdRoute?.data as any).module).toBe('./OneCXWelcomeModule')
-      expect(createdRoute?.title).toBe('OneCX Welcome')
+    expect(harness.findRoute('admin/prefix')?.pathMatch).toBe(PathMatch.prefix)
+  })
 
-      const canActivate = createdRoute?.canActivateChild?.[0] as () => Promise<boolean>
-      expect(await canActivate()).toBe(true)
+  it('given no shell base href, when a base url is relative, then it is the route path', async () => {
+    await harness.service.init([createBffRoute({ baseUrl: 'admin/plain' })])
 
-      const loaded = await createdRoute?.loadChildren?.()
-      expect(loaded).toBeDefined()
-      expect(loadRemoteMock).toHaveBeenCalledWith('onecx-welcome|onecx-welcome-ui/OneCXWelcomeModule')
-      expect(updateStylesForMfeChangeMock).toHaveBeenCalledWith(
-        testRoute.productName,
-        testRoute.appId,
-        expect.anything(),
-        testRoute.url
-      )
-      expect(mockPermissionBffService.getPermissions).toHaveBeenCalledWith({
-        appId: testRoute.appId,
-        productName: testRoute.productName
-      })
+    expect(harness.findRoute('admin/plain')).toBeDefined()
+  })
 
-      const currentMfe = appStateServiceMock.currentMfe$.getValue() as any
-      expect(currentMfe.remoteBaseUrl).toBe(testRoute.url)
-      expect(currentMfe.baseHref).toBe('/admin/welcome/')
-    })
+  it('given a shell base href, when a base url does not start with it, then only the leading slash is removed', async () => {
+    harness.configurationService.getProperty.mockResolvedValue('/portal')
 
-    it('does not provide a fallback welcome route when a matching workspace route exists', async () => {
-      const testRoute = createBffRoute({ baseUrl: '' })
-      await routerService.init([testRoute])
-      expect(router.config).toHaveLength(1 + notFoundCount + appRouteCount)
-    })
+    await harness.service.init([createBffRoute({ baseUrl: '/admin/plain' })])
 
-    it('redirects to home page if configured in the workspace', async () => {
-      await appStateServiceMock.currentWorkspace$.publish({ baseUrl: '/', homePage: 'custom-welcome' } as any)
-      await routerService.init([])
-
-      expect(router.config).toHaveLength(notFoundCount + fallbackRouteCount + appRouteCount)
-      const welcomeRoute = router.config.find((r) => r.path === '')
-      expect(welcomeRoute).toBeDefined()
-      expect(welcomeRoute?.redirectTo).toBe('custom-welcome')
-      expect(welcomeRoute?.pathMatch).toBe(PathMatch.full)
-    })
-
-    it('normalizes baseHref and default pathMatch variants', async () => {
-      const getProperty = mockConfigurationService.getProperty as jest.Mock
-      getProperty.mockResolvedValue('/portal')
-      const fullMatchRoute = createBffRoute({ baseUrl: '/portal/admin/exact$', pathMatch: undefined })
-      const prefixRoute = createBffRoute({
-        appId: 'app-2',
-        productName: 'prod-2',
-        baseUrl: '/portal/admin/prefix/',
-        pathMatch: undefined,
-        url: '/mfe/prefix/',
-        technology: Technologies.WebComponentScript,
-        remoteName: 'prefix-remote'
-      })
-
-      await routerService.init([prefixRoute, fullMatchRoute])
-
-      const exactRoute = router.config.find((r) => r.path === 'admin/exact')
-      const prefRoute = router.config.find((r) => r.path === 'admin/prefix')
-      expect(exactRoute?.pathMatch).toBe(PathMatch.full)
-      expect(prefRoute?.pathMatch).toBe(PathMatch.prefix)
-
-      await prefRoute?.loadChildren?.()
-      expect(loadRemoteMock).toHaveBeenCalledWith('prefix-remote/OneCXWelcomeModule')
-    })
-
-    it('returns WebcomponentLoaderModule for non-angular routes', async () => {
-      const webComponentRoute = createBffRoute({ technology: Technologies.WebComponentModule })
-      await routerService.init([webComponentRoute])
-      const createdRoute = router.config.find((r) => r.path === 'admin/welcome')
-      expect(await createdRoute?.loadChildren?.()).toBe(WebcomponentLoaderModule)
-    })
-
-    it('skips app state update if current MFE has same remoteBaseUrl', async () => {
-      const testRoute = createBffRoute({ technology: Technologies.Angular })
-      await routerService.init([testRoute])
-      const createdRoute = router.config.find((r) => r.path === 'admin/welcome')
-      const canActivate = createdRoute?.canActivateChild?.[0] as () => Promise<boolean>
-
-      await canActivate()
-      const permissionsCallsAfterFirstActivation = (mockPermissionsCacheService.getPermissions as jest.Mock).mock.calls
-        .length
-      await canActivate()
-      const permissionsCallsAfterSecondActivation = (mockPermissionsCacheService.getPermissions as jest.Mock).mock.calls
-        .length
-
-      expect(permissionsCallsAfterSecondActivation).toBe(permissionsCallsAfterFirstActivation)
-    })
-
-    it('keeps loading state untouched when already globally loading', async () => {
-      await appStateServiceMock.globalLoading$.publish(true)
-      const publishSpy = jest.spyOn(appStateServiceMock.globalLoading$, 'publish')
-
-      const testRoute = createBffRoute({ technology: Technologies.Angular })
-      await routerService.init([testRoute])
-      const createdRoute = router.config.find((r) => r.path === 'admin/welcome')
-      const canActivate = createdRoute?.canActivateChild?.[0] as () => Promise<boolean>
-      await canActivate()
-
-      const values = publishSpy.mock.calls.map((c) => c[0])
-      expect(values.includes(false)).toBe(false)
-    })
-
-    it('handles remote loading errors', async () => {
-      const navigateSpy = jest.spyOn(router, 'navigate').mockResolvedValue(true)
-      getLocationMock.mockReturnValue({ applicationPath: '/failing-app' } as any)
-      loadRemoteMock.mockRejectedValue(new Error('boom'))
-      const testRoute = createBffRoute({ technology: Technologies.Angular })
-
-      await routerService.init([testRoute])
-      const createdRoute = router.config.find((r) => r.path === 'admin/welcome')
-
-      await expect(createdRoute?.loadChildren?.()).rejects.toThrow('boom')
-      expect(mockPortalMessageService.error).toHaveBeenCalledWith({
-        summaryKey: 'ERROR_MESSAGES.ON_REMOTE_LOAD_ERROR'
-      })
-      expect(navigateSpy).toHaveBeenCalledWith([
-        'remote-loading-error-page',
-        { requestedApplicationPath: '/failing-app' }
-      ])
-    })
-
-    it('logs app style errors without blocking app state update', async () => {
-      const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined)
-      const testRoute = createBffRoute({ technology: Technologies.Angular })
-      const styleError = new Error('style boom')
-      const updateStylesSpy = jest.spyOn(routerService as any, 'updateAppStyles').mockRejectedValue(styleError)
-      const updateAppStateSpy = jest.spyOn(routerService as any, 'updateAppState').mockResolvedValue(true)
-
-      const result = await (routerService as any).updateAppEnvironment(testRoute, '/admin/welcome/')
-
-      expect(result).toBe(true)
-      expect(updateStylesSpy).toHaveBeenCalledWith(testRoute)
-      expect(updateAppStateSpy).toHaveBeenCalledWith(testRoute, '/admin/welcome/')
-      expect(consoleErrorSpy).toHaveBeenCalledWith(styleError)
-      consoleErrorSpy.mockRestore()
-    })
-
-    it('covers direct helper logic', async () => {
-      const serviceAsAny = routerService as any
-      routerService.showContent$.next(false)
-      emitNavigationEnd()
-
-      expect(serviceAsAny.listRoutes([createBffRoute({ url: '/u', baseUrl: '/b' })])).toContain('/u')
-      expect(serviceAsAny.sortRoutes({ url: '/short' }, { url: '/very/long/url' })).toBeGreaterThan(0)
-      expect(await serviceAsAny.toRouteUrl(undefined)).toBeUndefined()
-      expect(routerService.showContent$.getValue()).toBe(true)
-    })
-
-    it('covers remaining branch-only paths', async () => {
-      const serviceAsAny = routerService as any
-
-      routerService.showContent$.next(false)
-      emitRouterEvent({})
-      expect(routerService.showContent$.getValue()).toBe(false)
-
-      emitRouterEvent(Object.create(NavigationSkipped.prototype))
-      expect(routerService.showContent$.getValue()).toBe(true)
-
-      expect(serviceAsAny.sortRoutes({ url: undefined }, { url: '/a' })).toBe(2)
-      expect(serviceAsAny.sortRoutes({ url: undefined }, { url: undefined })).toBe(0)
-      ;(mockConfigurationService.getProperty as jest.Mock).mockResolvedValue('')
-      expect(await serviceAsAny.toRouteUrl('admin/plain')).toBe('admin/plain')
-      ;(mockConfigurationService.getProperty as jest.Mock).mockResolvedValue('/portal')
-      expect(await serviceAsAny.toRouteUrl('/admin/plain')).toBe('admin/plain')
-
-      const routeWithoutDot = createBffRoute({
-        technology: Technologies.Angular,
-        exposedModule: 'OneCXWelcomeModule'
-      })
-      loadRemoteMock.mockResolvedValue({ OneCXWelcomeModule: { moduleName: 'NoDotModule' } })
-      await routerService.init([routeWithoutDot])
-      const createdRoute = router.config.find((r) => r.path === 'admin/welcome')
-      const loaded = await createdRoute?.loadChildren?.()
-      expect(loaded).toEqual({ moduleName: 'NoDotModule' })
-
-      const secondRoute = createBffRoute({
-        appId: 'onecx-second-ui',
-        productName: 'onecx-second',
-        url: '/mfe/second/',
-        baseUrl: '/admin/second/',
-        displayName: 'OneCX Second'
-      })
-      await routerService.init([routeWithoutDot, secondRoute])
-      const firstCreated = router.config.find((r) => r.path === 'admin/welcome')
-      const secondCreated = router.config.find((r) => r.path === 'admin/second')
-      const firstActivate = firstCreated?.canActivateChild?.[0] as () => Promise<boolean>
-      const secondActivate = secondCreated?.canActivateChild?.[0] as () => Promise<boolean>
-
-      await firstActivate()
-      const permissionsCallsAfterFirst = (mockPermissionsCacheService.getPermissions as jest.Mock).mock.calls.length
-      await secondActivate()
-      const permissionsCallsAfterSecond = (mockPermissionsCacheService.getPermissions as jest.Mock).mock.calls.length
-      expect(permissionsCallsAfterSecond).toBeGreaterThan(permissionsCallsAfterFirst)
-
-      serviceAsAny.isFirstLoad = false
-      await appStateServiceMock.currentMfe$.publish(undefined as any)
-      await expect(serviceAsAny.updateAppState(routeWithoutDot, routeWithoutDot.baseUrl)).resolves.toBe(true)
-    })
+    expect(harness.findRoute('admin/plain')).toBeDefined()
   })
 })

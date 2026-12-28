@@ -1,114 +1,131 @@
+import { Component } from '@angular/core'
 import { TestBed } from '@angular/core/testing'
 import { Title } from '@angular/platform-browser'
-import { RouterStateSnapshot } from '@angular/router'
+import { provideRouter, Router, Routes, TitleStrategy } from '@angular/router'
 import { TranslateService } from '@ngx-translate/core'
+import { FakeTopic } from '@onecx/accelerator'
 import { AppStateService } from '@onecx/angular-integration-interface'
-import { BehaviorSubject, NEVER, Observable } from 'rxjs'
+import { Workspace } from '@onecx/integration-interface'
+import { BehaviorSubject, map } from 'rxjs'
 import { ShellTitleStrategy } from './shell-title.strategy'
+import type { Mock } from 'vitest'
+
+@Component({ template: '' })
+class PageStubComponent {}
+
+const routes: Routes = [
+  { path: 'about', title: 'PAGE_TITLES.ABOUT', component: PageStubComponent },
+  { path: 'untitled', component: PageStubComponent },
+  {
+    path: 'themes',
+    title: 'Theme App',
+    children: [
+      { path: 'search', title: 'Theme Search', component: PageStubComponent },
+      { path: 'detail', component: PageStubComponent }
+    ]
+  }
+]
+
+const MY_WORKSPACE = { displayName: 'My Workspace', workspaceName: 'my-ws' }
 
 describe('ShellTitleStrategy', () => {
-  let strategy: ShellTitleStrategy
-  let setTitle: jest.Mock
-  let workspace$: BehaviorSubject<any>
+  let setTitle: Mock
+  let currentWorkspace$: FakeTopic<Workspace>
   let translations$: BehaviorSubject<Record<string, string>>
-  let routeTitle: string | undefined
 
-  const translateMock = {
-    stream: (key: string) =>
-      new Observable<string>((subscriber) => {
-        const sub = translations$.subscribe((t) => subscriber.next(t[key] ?? key))
-        return () => sub.unsubscribe()
-      })
+  const translate = {
+    stream: (key: string) => translations$.pipe(map((translations) => translations[key] ?? key))
   }
 
-  function update() {
-    strategy.updateTitle({} as RouterStateSnapshot)
-  }
+  const navigate = (url: string) => TestBed.inject(Router).navigateByUrl(url)
+
+  const publishWorkspace = (workspace: Partial<Workspace> | undefined) =>
+    currentWorkspace$.publish(workspace as Workspace)
 
   beforeEach(() => {
-    setTitle = jest.fn()
-    routeTitle = undefined
-    workspace$ = new BehaviorSubject<any>({ displayName: 'My Workspace', workspaceName: 'my-ws' })
+    setTitle = vi.fn()
+    currentWorkspace$ = new FakeTopic<Workspace>()
     translations$ = new BehaviorSubject<Record<string, string>>({ 'PAGE_TITLES.ABOUT': 'About Shell' })
     TestBed.configureTestingModule({
       providers: [
+        provideRouter(routes),
+        { provide: AppStateService, useValue: { currentWorkspace$ } },
+        { provide: TitleStrategy, useExisting: ShellTitleStrategy },
         { provide: Title, useValue: { setTitle } },
-        { provide: TranslateService, useValue: translateMock },
-        { provide: AppStateService, useValue: { currentWorkspace$: { asObservable: () => workspace$ } } }
+        { provide: TranslateService, useValue: translate }
       ]
     })
-    strategy = TestBed.inject(ShellTitleStrategy)
-    jest.spyOn(strategy, 'buildTitle').mockImplementation(() => routeTitle)
   })
 
-  afterEach(() => strategy.ngOnDestroy())
+  afterEach(() => TestBed.inject(ShellTitleStrategy).ngOnDestroy())
 
-  it('translates shell titles and appends the workspace', () => {
-    routeTitle = 'PAGE_TITLES.ABOUT'
-    update()
-    expect(setTitle).toHaveBeenLastCalledWith('About Shell - My Workspace')
+  it.each([
+    ['a shell page', '/about', 'About Shell - My Workspace'],
+    ['nested route titles', '/themes/search', 'Theme Search - My Workspace'],
+    ['a leaf route without title', '/themes/detail', 'Theme App - My Workspace']
+  ])('given %s, when navigating to it, then the deepest title and the workspace are shown', async (_, url, title) => {
+    await publishWorkspace(MY_WORKSPACE)
+
+    await navigate(url)
+
+    expect(setTitle).toHaveBeenLastCalledWith(title)
   })
 
-  it('updates the title on language change without a new navigation', () => {
-    routeTitle = 'PAGE_TITLES.ABOUT'
-    update()
+  it('given a shell page is open, when the language changes, then the title is translated again', async () => {
+    await publishWorkspace(MY_WORKSPACE)
+    await navigate('/about')
+
     translations$.next({ 'PAGE_TITLES.ABOUT': 'Über Shell' })
+
     expect(setTitle).toHaveBeenLastCalledWith('Über Shell - My Workspace')
   })
 
-  it('never writes a raw key while translations are loading', () => {
+  it('given translations are not loaded, when navigating to a shell page, then only the workspace is shown', async () => {
     translations$.next({})
-    routeTitle = 'PAGE_TITLES.ABOUT'
-    update()
-    expect(setTitle).toHaveBeenCalledTimes(1)
-    expect(setTitle).toHaveBeenLastCalledWith('My Workspace')
-    expect(setTitle.mock.calls.flat().join()).not.toContain('PAGE_TITLES')
+    await publishWorkspace(MY_WORKSPACE)
+
+    await navigate('/about')
+
+    expect(setTitle.mock.calls).toEqual([['My Workspace']])
+  })
+
+  it('given translations are loading, when they arrive, then the translated title is shown', async () => {
+    translations$.next({})
+    await publishWorkspace(MY_WORKSPACE)
+    await navigate('/about')
+
     translations$.next({ 'PAGE_TITLES.ABOUT': 'About Shell' })
+
     expect(setTitle).toHaveBeenLastCalledWith('About Shell - My Workspace')
   })
 
-  it('uses the (deepest) MFE route title as is', () => {
-    routeTitle = 'Themes'
-    update()
-    expect(setTitle).toHaveBeenLastCalledWith('Themes - My Workspace')
+  it('given an empty workspace, when navigating, then only the page title is shown', async () => {
+    await publishWorkspace(undefined)
+
+    await navigate('/themes/search')
+
+    expect(setTitle).toHaveBeenLastCalledWith('Theme Search')
   })
 
-  it('falls back to the app displayName when the leaf has no title', () => {
-    // run the real Angular buildTitle; only the (internal) resolved-title lookup is replaced
-    jest.mocked(strategy.buildTitle).mockRestore()
-    jest.spyOn(strategy, 'getResolvedTitleForRoute').mockImplementation((route: any) => route.data?.title)
-    const leaf = { outlet: 'primary', data: {}, children: [] }
-    const parent = { outlet: 'primary', data: { title: 'Theme App' }, children: [leaf] }
-    const root = { outlet: 'primary', data: {}, children: [parent] }
-    strategy.updateTitle({ root } as unknown as RouterStateSnapshot)
-    expect(setTitle).toHaveBeenLastCalledWith('Theme App - My Workspace')
+  it('given a workspace without displayName, when navigating, then its workspace name is shown', async () => {
+    await publishWorkspace({ workspaceName: 'my-ws' })
+
+    await navigate('/themes/search')
+
+    expect(setTitle).toHaveBeenLastCalledWith('Theme Search - my-ws')
   })
 
-  it('uses only the page title when no workspace is available', () => {
-    workspace$.next(undefined)
-    routeTitle = 'Themes'
-    update()
-    expect(setTitle).toHaveBeenLastCalledWith('Themes')
-  })
+  it('given neither route title nor workspace, when navigating, then the title is not blanked', async () => {
+    await publishWorkspace(undefined)
 
-  it('falls back to the workspace name when it has no displayName', () => {
-    workspace$.next({ workspaceName: 'my-ws' })
-    routeTitle = 'Themes'
-    update()
-    expect(setTitle).toHaveBeenLastCalledWith('Themes - my-ws')
-  })
+    await navigate('/untitled')
 
-  it('does not blank the title when neither route title nor workspace exist', () => {
-    workspace$.next(undefined)
-    update()
     expect(setTitle).not.toHaveBeenCalled()
   })
 
-  it('does not wait for the workspace to be published', () => {
-    const never = { asObservable: () => NEVER }
-    TestBed.inject(AppStateService).currentWorkspace$ = never as any
-    routeTitle = 'Themes'
-    update()
-    expect(setTitle).toHaveBeenLastCalledWith('Themes')
+  it('given no workspace is published yet, when navigating, then the page title is shown without waiting', async () => {
+    await navigate('/themes/search')
+
+    expect(setTitle).toHaveBeenLastCalledWith('Theme Search')
   })
 })

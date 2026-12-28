@@ -22,7 +22,7 @@ describe('SlotGroupComponent slot inputs and outputs', () => {
 
   afterEach(() => {
     TestBed.resetTestingModule()
-    jest.restoreAllMocks()
+    vi.restoreAllMocks()
   })
 
   it('given no slot inputs, when rendered, then every slot receives only the group name', () => {

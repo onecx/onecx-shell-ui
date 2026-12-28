@@ -40,7 +40,10 @@
                   "src/environments/**",
                   "src/app/app.module.ts",
                   "src/app/app.component.ts",
-                  "src/app/shell/utils/initialization-error-handler.utils.ts"
+                  "src/app/shell/utils/initialization-error-handler.utils.ts",
+                  "src/app/shell/utils/workspace-config-initializer.ts",
+                  "src/app/shell/initializers/**",
+                  "src/app/shell/providers/**"
                 ]
               },
               {
@@ -146,7 +149,10 @@
                   "src/app/a11y/axe-helper.ts",
                   "src/app/scope-polyfill/cssom.fake.ts",
                   "src/app/scope-polyfill/polyfill.fixtures.ts",
-                  "src/app/scope-polyfill/scoped-sheet.fixtures.ts"
+                  "src/app/scope-polyfill/scoped-sheet.fixtures.ts",
+                  "src/app/shell/services/routes.service.harness.ts",
+                  "src/app/shell/services/shell-boot.harness.ts",
+                  "src/test-setup.ts"
                 ]
               },
               {
@@ -202,6 +208,9 @@
                 "summary": "Rspack, module federation and source patches",
                 "paths": [
                   "rspack.config.ts",
+                  "rspack.angular-options.ts",
+                  "rspack.plugins.ts",
+                  "rspack.shared-map.ts",
                   "module-federation.config.ts",
                   "source-patch.loader.js",
                   "create-dummies.js",
@@ -211,15 +220,8 @@
               {
                 "id": "local-dev",
                 "name": "Local dev & tests",
-                "summary": "Dev server proxies, lint and Jest setup",
-                "paths": [
-                  "proxy.conf.js",
-                  "proxy.local-env.conf.js",
-                  "eslint.config.mjs",
-                  "jest.config.ts",
-                  "jest.preset.js",
-                  "setup-jest.ts"
-                ]
+                "summary": "Dev server proxies, lint and Vitest setup",
+                "paths": ["proxy.conf.js", "proxy.local-env.conf.js", "eslint.config.mjs", "vitest.config.mts"]
               },
               {
                 "id": "commit-checks",
@@ -298,10 +300,19 @@
     "src/main.ts": "Registers federation plugin, loads preloaders, then boots shell.",
     "src/bootstrap.ts": "Declares shell capabilities and bootstraps the Angular module.",
     "src/environments/environment.ts": "Local defaults: Keycloak client, realm and URL.",
-    "src/app/app.module.ts": "Initializers: auth, workspace config, user profile, styles.",
+    "src/app/shell/initializers/mf-container.initializer.ts": "Exposes the federation runtime under its deprecated name.",
+    "src/app/shell/initializers/style.initializer.ts": "Applies the scope polyfill and loads shell styles.",
+    "src/app/shell/initializers/theme-variables.utils.ts": "Applies the theme as CSS variables and overrides.",
+    "src/app/shell/initializers/url-change-listener.initializer.ts": "Keeps the router in step with location changes.",
+    "src/app/shell/initializers/user-profile.initializer.ts": "Loads and publishes the user profile.",
+    "src/app/shell/providers/workspace.providers.ts": "Registers the workspace initializer.",
+    "src/app/shell/utils/workspace-config-initializer.ts": "Loads the workspace and publishes its configuration.",
+    "src/app/shell/services/shell-boot.harness.ts": "Boots shell providers against fake libraries in specs.",
+    "src/app/app.module.ts": "Root module; composes the shell's startup providers.",
     "src/app/app.component.ts": "Root component: sets page language and UI translations.",
     "src/app/shell/utils/initialization-error-handler.utils.ts": "Sends failed startup calls to the initialization error page.",
     "src/app/app.routes.ts": "Shell's own routes: error pages and about page.",
+    "src/app/shell/services/routes.service.harness.ts": "Test setup of the routes service specs.",
     "src/app/shell/services/routes.service.ts": "Turns workspace routes into lazy routes loading remote apps.",
     "src/app/shell/services/shell-title.strategy.ts": "Document title as page name plus workspace name.",
     "src/app/shell/services/navigation-focus.service.ts": "Moves focus and announces the page after navigation.",
@@ -367,9 +378,8 @@
     "module-federation.config.ts": "Shell's federation config: exposes the toast component.",
     "scripts/tailwind-shell-postcss.js": "Runs Tailwind only on the shell-styles entry.",
     "eslint.config.mjs": "ESLint rules for TypeScript, JavaScript and templates.",
-    "jest.config.ts": "Jest config for the shell's unit tests.",
-    "jest.preset.js": "Nx Jest preset without transforms.",
-    "setup-jest.ts": "Angular test environment setup for Jest.",
+    "vitest.config.mts": "Vitest config for the shell's unit tests.",
+    "src/test-setup.ts": "Angular test environment setup for Vitest.",
     "tools/prettier-staged.js": "Checks formatting of staged files with Prettier.",
     "tools/sonar-staged.js": "Runs SonarCloud analysis on staged source files.",
     "tools/staged-files.js": "Lists staged files for the commit checks.",

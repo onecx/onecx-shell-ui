@@ -17,6 +17,7 @@ import {
 
 import { GetParametersResponse, Parameter, ParameterBffService } from 'src/app/shared/generated'
 import { ParametersService } from './parameters.service'
+import type { MockInstance } from 'vitest'
 
 const CACHE_KEY = 'onecx-parameters-cache'
 const NOW = new Date('2026-01-01T12:00:00Z').getTime()
@@ -41,9 +42,9 @@ const storeCache = (...parameters: ReturnType<typeof entry>[]) =>
   localStorage.setItem(CACHE_KEY, JSON.stringify({ parameters }))
 
 describe('ParametersService', () => {
-  const getParameters = jest.fn()
+  const getParameters = vi.fn()
   let published: ParametersTopicPayload[]
-  let destroyTopic: jest.SpyInstance
+  let destroyTopic: MockInstance
 
   const answer = (products: GetParametersResponse['products']) => getParameters.mockReturnValue(of({ products }))
 
@@ -53,18 +54,18 @@ describe('ParametersService', () => {
     await workspaceState.currentWorkspace$.publish({ routes } as Workspace)
     await remoteState.remoteComponents$.publish({ components: components as RemoteComponent[], slots: [] })
     TestBed.inject(ParametersService).initialize()
-    await jest.advanceTimersByTimeAsync(0)
+    await vi.advanceTimersByTimeAsync(0)
     return published[0]
   }
 
   beforeEach(() => {
-    jest.useFakeTimers({ now: NOW })
+    vi.useFakeTimers({ now: NOW })
     localStorage.clear()
     published = []
-    jest.spyOn(ParametersTopic.prototype, 'publish').mockImplementation(async (payload) => {
+    vi.spyOn(ParametersTopic.prototype, 'publish').mockImplementation(async (payload) => {
       published.push(payload)
     })
-    destroyTopic = jest.spyOn(ParametersTopic.prototype, 'destroy')
+    destroyTopic = vi.spyOn(ParametersTopic.prototype, 'destroy')
     getParameters.mockReset()
     answer({})
     TestBed.configureTestingModule({
@@ -78,8 +79,8 @@ describe('ParametersService', () => {
   })
 
   afterEach(() => {
-    jest.useRealTimers()
-    jest.restoreAllMocks()
+    vi.useRealTimers()
+    vi.restoreAllMocks()
   })
 
   it('given a service, when it is destroyed, then the parameters topic is destroyed', () => {
@@ -91,7 +92,7 @@ describe('ParametersService', () => {
   it('given the backend fails, when initialized, then the error is logged', async () => {
     const error = new Error('init failed')
     getParameters.mockReturnValue(throwError(() => error))
-    const log = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
 
     await initialize([app('product1', 'appId1')], [])
 
@@ -184,7 +185,7 @@ describe('ParametersService', () => {
 
   it('given a corrupted cache, when initialized, then the problem is logged and nothing cached is published', async () => {
     localStorage.setItem(CACHE_KEY, 'invalid json [')
-    const log = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
 
     const payload = await initialize([], [])
 

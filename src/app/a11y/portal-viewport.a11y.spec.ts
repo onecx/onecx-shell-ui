@@ -38,7 +38,7 @@ describe('Portal viewport accessibility (axe)', () => {
     microfrontendRegistrations: []
   })
   const appStateService = {
-    currentMfe$: { publish: jest.fn() },
+    currentMfe$: { publish: vi.fn() },
     currentWorkspace$: workspace$,
     globalError$: new BehaviorSubject<string | undefined>(undefined)
   }
@@ -46,9 +46,9 @@ describe('Portal viewport accessibility (axe)', () => {
   async function renderPortalViewport(): Promise<HTMLElement> {
     // the slot group needs ResizeObserver on mount; the afterEach restores the previous value
     globalThis.ResizeObserver = class {
-      observe = jest.fn()
-      unobserve = jest.fn()
-      disconnect = jest.fn()
+      observe = vi.fn()
+      unobserve = vi.fn()
+      disconnect = vi.fn()
     }
     const workspaceConfig = { getThemeFaviconByName: () => of() }
     const currentTheme$ = new ReplaySubject<Theme>(1)

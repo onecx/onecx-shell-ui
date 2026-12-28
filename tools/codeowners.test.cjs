@@ -99,6 +99,7 @@ const GATE_FILES = [
   'prettier.config.json',
   'prettier.config.ts',
   'project.json',
+  'renovate.json',
   'rspack.angular-options.ts',
   'rspack.config.js',
   'rspack.config.json',

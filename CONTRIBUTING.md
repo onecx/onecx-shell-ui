@@ -29,7 +29,7 @@ FORCE_CI_COMMIT_HOOKS=1 git commit
 
 ## Protected files
 
-[.github/CODEOWNERS](.github/CODEOWNERS) lists the files that decide whether a pull request check passes. A pull request that changes one of them needs the approval of a member of `@onecx/onecx-shell` other than its author, once "Require review from Code Owners" is turned on for `main`. GitHub reads the list from the base branch, so a pull request cannot remove its own protection.
+[.github/CODEOWNERS](.github/CODEOWNERS) lists the files that decide whether a pull request check passes, and `renovate.json`, which decides which dependency updates merge without a person. A pull request that changes one of them needs the approval of a member of `@onecx/onecx-shell` other than its author, once "Require review from Code Owners" is turned on for `main`. GitHub reads the list from the base branch, so a pull request cannot remove its own protection.
 
 - Ordinary source files in `src/` (`.ts`, `.html`, `.css`, `.scss`) have no owner on purpose, except `src/test-setup.ts`. Keep changes to protected files in a separate pull request if you can.
 - `package.json` and `package-lock.json` have no owner on purpose, so that dependency updates need no code owner. The check commands in `package.json` are therefore not protected.

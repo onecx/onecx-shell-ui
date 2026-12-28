@@ -42,8 +42,9 @@ Run commands from the repository root. **Do this, in order:**
 ## 2. Commands, fast to slow
 
 Stage **every** changed file first, modified ones too (`git add <files>`): the guardrail and `npm run sonar` see
-**staged content only**. `npm run prettier` and `npm run sonar` pass when nothing is staged, also when your change is already committed. "In the PR check? **no**" means nothing
-stops that error later, so it is yours to find; it does not make the command optional.
+**staged content only**. `npm run prettier` and `npm run sonar` pass when nothing is staged, also when your change is already committed. The column
+"In the PR check?" never decides whether you run a command: run every command on your list, also when it says "yes".
+"**no**" means that nothing finds that error later.
 
 ### Step A: run or skip 5, 6 and 7
 
@@ -66,30 +67,31 @@ r="RUN 5 6 7"; for v in "$CI" "$FORCE_CI_COMMIT_HOOKS"; do case "$v" in ""|false
 
 ### Step B: the commands
 
-| #   | Command                                                                                  | Success                                                            | In the PR check? |
-| --- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ---------------- |
-| 1   | `npm run prettier:all` (whole repository)                                                | exit 0                                                             | yes              |
-| 2   | guardrail, see below                                                                     | `PASSED` with more than 0 files                                    | **no**           |
-| 3   | `npm run lint` (`src/` only)                                                             | `0 errors` (warnings exist on main)                                | yes              |
-| 4   | `npx vitest run <path to spec> --coverage.enabled=false` while working                   | `Tests  N passed`                                                  | part of 5        |
-| 5   | `npm run test:ci` (spec types, Vitest, `test:tools`; 6 GB)                               | no failed suite, no `ERROR: Coverage` line, `ℹ fail 0`             | yes              |
-| 5b  | `npm run test:mutation -- --ignoreStatic --mutate <changed sources>` before `git commit` | see section 3                                                      | part of 5c       |
-| 5c  | `node tools/mutation-gate.js origin/main` after `git commit`                             | exit 0, see section 3                                              | yes              |
-| 6   | `npm run build` (preloaders, then shell)                                                 | `Successfully ran target build for project onecx-shell-ui`, exit 0 | yes              |
-| 7   | `npm run sonar`                                                                          | `no issues on new or changed lines`                                | Sonar gate       |
-| 8   | browser check: the built shell with a mock BFF, [running-app.md](running-app.md)         | every line `PASS`                                                  | **no**           |
+| #   | Command                                                                          | Success                                                            | In the PR check? |
+| --- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ---------------- |
+| 1   | `npm run prettier:all` (whole repository)                                        | exit 0                                                             | yes              |
+| 2   | guardrail, see below                                                             | `PASSED` with more than 0 files                                    | yes              |
+| 3   | `npm run lint` (`src/` only)                                                     | `0 errors` (warnings exist on main)                                | yes              |
+| 4   | `npx vitest run <path to spec> --coverage.enabled=false` while working           | `Tests  N passed`                                                  | part of 5        |
+| 5   | `npm run test:ci` (spec types, Vitest, `test:tools`; 6 GB)                       | no failed suite, no `ERROR: Coverage` line, `ℹ fail 0`             | yes              |
+| 5b  | `npm run test:mutation -- --mutate <changed sources>` before `git commit`        | see section 3                                                      | part of 5c       |
+| 5c  | `node tools/mutation-gate.js origin/main` after `git commit`                     | exit 0, see section 3                                              | yes              |
+| 6   | `npm run build` (preloaders, then shell)                                         | `Successfully ran target build for project onecx-shell-ui`, exit 0 | yes              |
+| 7   | `npm run sonar`                                                                  | `no issues on new or changed lines`                                | Sonar gate       |
+| 8   | browser check: the built shell with a mock BFF, [running-app.md](running-app.md) | every line `PASS`                                                  | **no**           |
 
 - Guardrail (no code files: "not run"): rules and testing rules are in [copilot-instructions.md](../../../.github/copilot-instructions.md).
   It needs a 6 GB heap, or it runs out of memory (exit 134). Allow 15 minutes. Not 0: do not commit.
+  Use exactly version `0.0.6`: the pull request check (`.github/workflows/guardrail.yml`) uses the same one.
   ```sh
-  NODE_OPTIONS=--max-old-space-size=6144 npx --prefer-offline -y @onecx/guardrail@latest --staged
+  NODE_OPTIONS=--max-old-space-size=6144 npx --prefer-offline -y @onecx/guardrail@0.0.6 --staged
   ```
   Changes that are already committed are not staged any more. Check them in a temporary worktree (under a minute,
   your checkout stays untouched):
   ```sh
   base=$(git merge-base HEAD origin/main); d=$(mktemp -d)/check && git worktree add -q --detach "$d" "$base"
   git diff --cached --binary "$base" | git -C "$d" apply --index
-  (cd "$d" && npx --prefer-offline -y @onecx/guardrail@latest --staged); rc=$?
+  (cd "$d" && npx --prefer-offline -y @onecx/guardrail@0.0.6 --staged); rc=$?
   git worktree remove --force "$d"; (exit $rc)   # not 0: do not commit
   ```
 - Sonar needs `SONAR_TOKEN`. Without it the command fails for staged `src/` files. After `RUN 5 6 7`: write
@@ -110,17 +112,20 @@ r="RUN 5 6 7"; for v in "$CI" "$FORCE_CI_COMMIT_HOOKS"; do case "$v" in ""|false
   ```
   If the test passes without the fix, it proves nothing: rewrite it. Never report the bug as covered before that.
 - **Changed code or specs:** run commands 5b and 5c and **kill every mutant** in the lines you added or changed. Never
-  edit `tools/mutation-accepted.json`. Never write a `// Stryker disable` comment. `Timeout` counts as detected but
-  depends on the machine's load, so do not rely on it for your lines. Do this, in order:
+  edit `tools/mutation-accepted.json`. Never write a `// Stryker disable` comment.
+  Never rename or delete `src/app/shell/services/permissions-cache.service.ts`: 5c needs it. If your task needs that, stop
+  and ask a person. `Timeout` counts as detected but depends on the machine's load, so do not rely on it for your lines. Do this, in order:
   1. Run 5b before `git commit`. `<changed sources>` is a list with commas and without spaces:
-     `src/app/path/a.ts,src/app/path/b.ts`. List only `.ts` files under `src/app/` and `src/scope-polyfill/`, but no
-     file from `src/app/shared/generated/`. For a changed `*.spec.ts`, `*.harness.ts`, `*.fixtures.ts` or `*.fake.ts`,
+     `src/app/path/a.ts,src/app/path/b.ts`. List only `.ts` files under `src/`. Leave out `*.d.ts`, `src/main.ts`,
+     `src/bootstrap.ts`, `src/test-setup.ts`, `src/app/a11y/axe-helper.ts` and every file in
+     `src/app/shared/generated/`. For a changed `*.spec.ts`, `*.harness.ts`, `*.fixtures.ts` or `*.fake.ts`,
      list the source it tests instead. If the list is empty, skip 5b. Never run 5b without `--mutate`. Handle every
      mutant on your lines that is listed as `Survived` or `NoCoverage`. Ignore the other lines.
      - `NoCoverage`: no test runs this code. Do numbers 1 to 4 of the list "For each uncovered place" in section 4.
      - `Survived`: a test runs this code but does not notice the change. Add or sharpen an assertion on the behaviour. If
        no test can notice the mutant, do step 4.
-     - `No tests were executed` instead of mutants: no spec loads the source. Treat its code like `NoCoverage`.
+     - `No tests were executed` instead of mutants: look for `with 0 mutant(s)` in the output. If it is there, there is
+       nothing to test: change nothing. If it is not there, no spec loads the source: treat its code like `NoCoverage`.
 
      After the last mutant: if you changed a file in this step, do step 5 now, before `git commit`. If you changed none,
      go to step 2.
@@ -128,24 +133,30 @@ r="RUN 5 6 7"; for v in "$CI" "$FORCE_CI_COMMIT_HOOKS"; do case "$v" in ""|false
   2. Run every command on your list that is still open, except 5c. After `SKIP 5 6 7`, also leave out 5, 6, 7 and 8. Then
      run `git commit`, then 5c. 5c sees committed changes only. If 5c exits 0, skip steps 3 to 6. After 5c, run 8 if it
      is still open.
-  3. If 5c exits 1, first look for `Failed to start` in its output. If it is there, change nothing and run 5c again, at
-     most twice in total. If it still is there, go to step 6. If it is not there, handle only the mutants between
+  3. If 5c exits 1, first look for `Failed to start` in its output. If it is there, change nothing and run 5c one
+     more time. If `Failed to start` is there again, go to step 6. If it is not there, handle only the mutants between
      `## Mutation check: failed` and `## Mutation testing`. Ignore those below `Accepted in` and `Entries of`.
-     - Below `The tests noticed these mutants before`: put back the assertion or test you removed or changed. If you
-       removed and changed none, run 5c again, at most twice in total. If it still fails, go to step 6.
+     - Below `The tests noticed these mutants before`: put back the assertion or test you removed or changed. If that
+       assertion fails because your task changes the behaviour, do not put it back: add an assertion on the new behaviour.
+       If you removed and changed none, change nothing for this mutant and handle the next one.
+     - Below `Remove the names of Stryker`: remove every line that contains such a name (`__stryker`, `stryMutAct_`,
+       `stryCov_`, `stryNS_`) from the files listed there.
      - Below `A Stryker comment or setting hides these mutants`: remove that comment or setting.
      - Below `No test notices these mutants`: for `NoCoverage` do numbers 1 to 4 of the list "For each uncovered
        place" in section 4. For every other status add or sharpen an assertion on the behaviour. If no test can notice
        the mutant, do step 4.
      - `It could not run` instead of mutants: read the text after it and the output above it, and follow section 4.
+
+     After the last mutant: if you changed a file in this step, do step 5 now. If you changed none, run 5c one more time.
+     If it exits 1 again, go to step 6.
+
   4. A mutant that is not `NoCoverage` and that no test can notice usually means redundant code: simplify the code. If
      that would change the behaviour, leave the mutant and handle the next one.
-  5. After every change, start again at the first command on your list, with the same rules from step A (this replaces the
-     first sentence of section 4).
-  6. Do this step if step 3 sent you here, or if 5c exits 1 and the only mutants listed cannot be noticed by any test: do
-     not change code or the list any more. Copy the lines into the pull request under "Please look at", and stop. Stop
-     means: report 5c as failed, do not run it again unless you change a file later, and go on with the next command on
-     your list. See [mutation.md](../../../docs/testing/mutation.md).
+  5. When step 1 or step 3 sends you here, start again at the first command on your list, with the same rules
+     from step A (this replaces the first sentence of section 4).
+  6. Do this step only if step 3 sent you here: do not change code or the list any more. Copy the lines into the pull
+     request under "Please look at", and stop. Stop means: report 5c as failed, do not run it again unless you change a
+     file later, and go on with the next command on your list. See [mutation.md](../../../docs/testing/mutation.md).
 - **New behaviour:** a test that fails if the behaviour is missing. Show it the same way.
 - **Refactoring:** existing tests stay unchanged. Otherwise explain every changed test.
 - **Command 8 on your list:** your changed lines must run in the browser. Follow

@@ -1,6 +1,7 @@
 // Decides which mutants of a pull request run block it, see docs/testing/mutation.md.
 const { existsSync } = require('node:fs')
 const { applyAccepted, oneLine } = require('./mutation-accepted.js')
+const { identity } = require('./mutation-place.js')
 const { allMutants, describe, isStatic, isUndetected } = require('./mutation-summary.js')
 
 // Only a Stryker comment or setting ignores a mutant that is not static.
@@ -42,21 +43,10 @@ function sortMutants(report, sources, entries) {
   }
 }
 
-const identity = (file, { location: { start, end }, mutatorName, replacement }, lineBefore) =>
-  JSON.stringify([
-    file,
-    lineBefore(start.line),
-    start.column,
-    lineBefore(end.line),
-    end.column,
-    mutatorName,
-    replacement
-  ])
-
 /** The suspects that are not undetected in the merge base too. Lines are matched through the diff. */
 function newlyUndetected(suspects, baseReport, sources) {
   const known = allMutants(baseReport).filter(isUndetected)
-  const before = new Set(known.map((mutant) => identity(mutant.file, mutant, (line) => line)))
+  const before = new Set(known.map((mutant) => identity(mutant.file, mutant)))
   return suspects.filter((mutant) => {
     const source = sources.get(mutant.file)
     return !before.has(identity(source.before, mutant, source.lines.before))
@@ -70,11 +60,13 @@ const section = (title, lines) => (lines.length > 0 ? [title, '', ...lines, ''] 
 const files = (paths) => paths.map((path) => `- ${path}`)
 
 /** The result of the check, as a flag and as Markdown. */
-function verdict({ hidden = [], changed = [], weakened = [], accepted = [], unused = [], unmatched, notMutated }) {
-  const failed = hidden.length + changed.length + weakened.length > 0
+function verdict({ unmatched, notMutated, aware = [], ...mutants }) {
+  const { hidden = [], changed = [], weakened = [], accepted = [], unused = [] } = mutants
+  const failed = aware.length + hidden.length + changed.length + weakened.length > 0
   const lines = [
     `## Mutation check: ${failed ? 'failed' : 'passed'}`,
     '',
+    ...section('Remove the names of Stryker from these files. They let a test detect the mutation run:', files(aware)),
     ...section('No test notices these mutants on lines this pull request adds or changes:', changed.map(listed)),
     ...section(
       'The tests noticed these mutants before this pull request changed the tests, and do not any more:',

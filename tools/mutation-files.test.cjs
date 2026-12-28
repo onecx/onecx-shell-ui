@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict')
 const { test } = require('node:test')
-const { mutationPlan } = require('./mutation-files.js')
+const { mutationPlan, namesStryker } = require('./mutation-files.js')
 
 const sources = [
   'src/app/a/thing.service.ts',
@@ -10,7 +10,10 @@ const sources = [
   'src/app/a/page.component.ts',
   'src/app/a/focus.service.ts',
   'src/app/a/legacy-style.utils.ts',
-  'src/main.ts'
+  'src/lib/x.ts',
+  'src/main.ts',
+  'src/bootstrap.ts',
+  'src/test-setup.ts'
 ]
 const exists = (file) => sources.includes(file)
 
@@ -40,6 +43,25 @@ test('given a changed scope polyfill spec, when planning, then the polyfill sour
   assert.deepEqual(files('src/app/scope-polyfill/utils-dom.spec.ts'), ['src/scope-polyfill/utils.ts'])
 })
 
+test('given a source in any directory under src, when it or its spec changes, then it is mutated', () => {
+  assert.deepEqual(files('src/lib/x.ts'), ['src/lib/x.ts'])
+  assert.deepEqual(files('src/app/lib/x.spec.ts'), ['src/lib/x.ts'])
+})
+
+test('given a changed file with a name of Stryker, when looking for them, then only files under src are listed', () => {
+  const contents = {
+    'src/app/a/focus.spec.ts': 'if (globalThis.__stryker__) fail()',
+    'src/app/a/focus.service.ts': 'const industryCovered = true',
+    'tools/a.js': '__stryker__'
+  }
+  const changes = [...Object.keys(contents).map(modified), { before: 'src/app/a/removed.ts' }]
+
+  assert.deepEqual(
+    namesStryker(changes, (file) => contents[file]),
+    ['src/app/a/focus.spec.ts']
+  )
+})
+
 test('given changed test helpers, when planning, then the source they help to test is mutated', () => {
   for (const kind of ['harness', 'fixtures', 'fake']) {
     assert.deepEqual(files(`src/app/a/thing.${kind}.ts`), ['src/app/a/thing.service.ts'])
@@ -53,7 +75,9 @@ test('given a spec without a source of its name, when planning, then it is repor
 })
 
 test('given files that are neither sources nor tests, when planning, then nothing is mutated', () => {
-  assert.deepEqual(files('src/app/shared/generated/api.ts', 'src/app/a/types.d.ts', 'src/main.ts', 'README.md'), [])
+  const generated = ['src/app/shared/generated/api.ts', 'src/app/a/types.d.ts']
+
+  assert.deepEqual(files(...generated, 'src/main.ts', 'src/bootstrap.ts', 'src/test-setup.ts', 'README.md'), [])
 })
 
 test('given a source whose name Stryker would misread, when planning, then it is refused', () => {

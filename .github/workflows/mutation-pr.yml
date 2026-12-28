@@ -47,7 +47,7 @@ jobs:
         if: steps.files.outputs.list != ''
         run: npm ci --ignore-scripts
 
-      # Always runs, and lists the files again itself: without files it passes at once.
+      # Always runs, and lists the files again itself: without files it does not run Stryker.
       - name: Check the mutants
         run: node tools/mutation-gate.js "$BASE"
 
@@ -56,4 +56,6 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: mutation-report
-          path: reports/mutation
+          path: |
+            reports/mutation
+            reports/mutation-first-run

@@ -2,18 +2,23 @@
 const { existsSync } = require('node:fs')
 const { mergeBase, readChanges } = require('./mutation-changes.js')
 
-// Sources are mutated, test code and generated clients are not. `stryker.config.mjs` uses the same lists.
-const SOURCE_DIRECTORIES = ['src/app', 'src/scope-polyfill']
+// Every `.ts` file under `src/` is mutated, except these. `stryker.config.mjs` uses the same lists.
 const TEST_SUFFIXES = ['spec', 'harness', 'fixtures', 'fake']
 const NOT_MUTATED_SUFFIXES = [...TEST_SUFFIXES, 'd']
 const GENERATED = 'src/app/shared/generated/'
-const SOURCE_PATH = new RegExp(`^(${SOURCE_DIRECTORIES.join('|')})/.+\\.ts$`)
+const START_FILES = ['src/main.ts', 'src/bootstrap.ts']
+// vitest.config.mts does not measure the coverage of these either.
+const TEST_SUPPORT = ['src/test-setup.ts', 'src/app/a11y/axe-helper.ts']
+const NOT_MUTATED_FILES = [...START_FILES, ...TEST_SUPPORT]
 // `--mutate` would split other names or read them as a pattern.
 const SAFE_NAME = /^[\w./-]+$/
 const NOT_MUTATED = new RegExp(`\\.(${NOT_MUTATED_SUFFIXES.join('|')})\\.ts$`)
+// The names in mutated code. With them, a spec could fail because a mutant is active, whatever the mutant does.
+const STRYKER_NAME = /__stryker|stry(MutAct|Cov|NS)_/i
 const TEST = new RegExp(`\\.(${TEST_SUFFIXES.join('|')})\\.ts$`)
 
-const isSource = (file) => SOURCE_PATH.test(file) && !NOT_MUTATED.test(file) && !file.startsWith(GENERATED)
+const isExcluded = (file) => NOT_MUTATED.test(file) || NOT_MUTATED_FILES.includes(file) || file.startsWith(GENERATED)
+const isSource = (file) => /^src\/.+\.ts$/.test(file) && !isExcluded(file)
 const isTest = (file) => file.startsWith('src/') && TEST.test(file)
 
 // The names a spec path can stand for: `a-b.c` gives `a-b.c`, `a-b` and `a`.
@@ -22,11 +27,11 @@ function stems(path) {
   return shorter === path ? [path] : [path, ...stems(shorter)]
 }
 
-// `a.b.spec.ts`, `a-b.spec.ts` and `a.harness.ts` test `a.ts`, `a.component.ts` and the like. The scope polyfill keeps
-// its specs under `src/app`.
+// `a.b.spec.ts`, `a-b.spec.ts` and `a.harness.ts` test `a.ts`, `a.component.ts` and the like. Vitest only
+// runs specs under `src/app`: `src/app/lib/a.spec.ts` can also test `src/lib/a.ts`.
 function testedSource(test, exists) {
   return stems(test.replace(TEST, ''))
-    .flatMap((stem) => [stem, stem.replace('src/app/scope-polyfill/', 'src/scope-polyfill/')])
+    .flatMap((stem) => [stem, stem.replace('src/app/', 'src/')])
     .flatMap((stem) => ['', '.component', '.service', '.utils'].map((type) => `${stem}${type}.ts`))
     .find((candidate) => isSource(candidate) && exists(candidate))
 }
@@ -88,6 +93,10 @@ function mutationPlan(changes, exists) {
   }
 }
 
+/** The changed files under `src/` that contain a name of Stryker. `read` returns the content of a file. */
+const namesStryker = (changes, read) =>
+  changes.map(({ after }) => after).filter((file) => file?.startsWith('src/') && STRYKER_NAME.test(read(file)))
+
 if (require.main === module) {
   const changes = readChanges(mergeBase(process.argv[2] ?? 'origin/main'))
   process.stdout.write(
@@ -97,4 +106,4 @@ if (require.main === module) {
   )
 }
 
-module.exports = { mutationPlan, SOURCE_DIRECTORIES, NOT_MUTATED_SUFFIXES, GENERATED }
+module.exports = { mutationPlan, namesStryker, NOT_MUTATED_FILES, NOT_MUTATED_SUFFIXES, GENERATED }

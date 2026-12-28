@@ -11,9 +11,10 @@ against each change. A mutant that no spec notices points at a missing or weak a
 | `npm run test:mutation -- --mutate src/app/path/file.ts` | the listed files                                      |
 | `node tools/mutation-gate.js origin/main`                | what the pull request check mutates, with its verdict |
 
-The HTML and JSON reports are written to `reports/mutation/`. The settings are in `stryker.config.mjs`: the sources
-under `src/app` and `src/scope-polyfill` are mutated; generated clients and test code (specs, harnesses, fixtures and
-fakes) are not.
+The HTML and JSON reports are written to `reports/mutation/`. The settings are in `stryker.config.mjs`: every `.ts`
+file under `src/` is mutated, except test code (specs, harnesses, fixtures, fakes, `src/test-setup.ts`,
+`src/app/a11y/axe-helper.ts`), type declarations, generated clients and the start files `src/main.ts` and
+`src/bootstrap.ts`. The lists are in `tools/mutation-files.js`.
 
 ## Pipelines
 
@@ -26,7 +27,8 @@ Both show the score and the undetected mutants in the run summary and upload the
 
 ## The pull request check
 
-The check is called `mutation-check`. It runs on every pull request and passes at once if there is nothing to mutate.
+The check is called `mutation-check`. It runs on every pull request and passes without running Stryker if
+there is nothing to mutate, unless rule 4 or an invalid `tools/mutation-accepted.json` applies.
 `Killed` and `Timeout` count as detected. Every other status counts as undetected: `Survived`, `NoCoverage`, and errors
 such as `RuntimeError`, for which the summary shows the reason. Ignored mutants are rule 3 and the static ones below. The
 check fails when:
@@ -39,10 +41,21 @@ check fails when:
    that the merge base detects fails the check. Moving, renaming or splitting specs passes as long as they still detect
    the same mutants. The merge base only runs if there is something to compare. If its tests fail, so does the check.
 3. **A Stryker comment or setting hides a mutant**, for example `// Stryker disable`.
-4. **Stryker crashes or writes no report**, or `tools/mutation-accepted.json` is invalid.
+4. **A changed file under `src/` contains a name that Stryker uses in mutated code**, such as `__stryker__`: a spec could
+   detect the mutation run with it.
+5. **Stryker crashes or writes no report**, or `tools/mutation-accepted.json` is invalid. For
+   every such reason, the summary shows `It could not run` and the reason.
 
 The report also contains `permissions-cache.service.ts`: Stryker reports sources without any test correctly only if it
-mutates a tested one as well. The check ignores that source unless the pull request changes it.
+mutates a tested one as well. The check ignores that source unless the pull request changes it or its tests.
+
+A mutant is static if no test runs its code itself: constants, and everything a spec calls in `beforeAll`, in a
+`describe` body or at the top of the file. Stryker cannot tell which tests such code belongs to, so each static mutant
+runs against all tests that load its file. To save time, the first run ignores them. A second run then judges those that
+can fail the check: on added or changed lines, and in sources whose tests changed. Code called in `beforeAll` is judged
+like any other, but calling it in `it` or `beforeEach` is faster. A new constant needs a test that notices its value. The
+summary shows how many static mutants on other lines were ignored; the nightly run includes them. After
+a second run, `reports/mutation/` holds its report and `reports/mutation-first-run/` that of the first.
 
 If the check fails because the machine was overloaded (a worker did not start, a timeout), rerun it. If the job takes
 longer than 120 minutes, rerun it or split the pull request.
@@ -54,8 +67,6 @@ It does not check:
   and generated code. The summary lists changed files under `src/` that are neither mutated nor tests.
 - Code in `*.harness.ts`, `*.fixtures.ts` and `*.fake.ts`: it counts as test code, also if it contains production logic.
   `npm run test:ci` fails if production code imports such a file (`tools/coverage-scope.js`).
-- Static mutants (code that runs when a module is loaded, such as constant definitions), because each of them needs the
-  whole suite. The summary shows how many were ignored. The nightly run includes them.
 - Tests without a source of the same name, such as the accessibility and stylesheet specs. The summary lists the changed
   ones. A spec that is the only one to test a differently named source is not compared for that source either.
 - Changes to the shared test setup (`src/test-setup.ts`, `vitest.config.mts`, `stryker.config.mjs`) without a changed

@@ -3,39 +3,57 @@
 const { appendFileSync, existsSync, readFileSync } = require('node:fs')
 const { parseAccepted } = require('./mutation-accepted.js')
 const { mergeBase, readChanges, readLines } = require('./mutation-changes.js')
-const { mutationPlan } = require('./mutation-files.js')
-const { runStryker, runStrykerAt } = require('./mutation-run.js')
+const { place } = require('./mutation-place.js')
+const { mutationPlan, namesStryker } = require('./mutation-files.js')
+const { mutateFiles, mutatePlaces, mutatePlacesAt } = require('./mutation-run.js')
+const { judgeStatic } = require('./mutation-static.js')
 const { mutationSummary } = require('./mutation-summary.js')
 const { newlyUndetected, sortMutants, verdict } = require('./mutation-verdict.js')
 
 const unique = (values) => [...new Set(values)]
 
+// Static mutants cost a run of all tests each, so only those that can block are judged.
+const canBlock =
+  (sources) =>
+  ({ file, location: { start, end } }) =>
+    sources.get(file).testsChanged || sources.get(file).lines.touches(start.line, end.line)
+
+const placesBefore = (mutants, sources) =>
+  mutants.map((mutant) => {
+    const { before, lines } = sources.get(mutant.file)
+    return place(before, mutant, lines.before)
+  })
+
 /**
- * `mutate` and `mutateBase` run Stryker on a list of files, in HEAD and in the merge base, and return its report. The
- * merge base is only mutated for sources whose tests changed and that have undetected mutants on untouched lines.
+ * `mutateFiles` runs Stryker on files without static mutants. `mutatePlaces` and `mutateBase` run it on places, in HEAD
+ * and in the merge base, static mutants included. All return its report. The merge base is only mutated where the tests
+ * of a source changed and a mutant on an untouched line is undetected.
  */
-function check({ plan, entries, linesOf, mutate, mutateBase }) {
+function check({ plan, entries, linesOf, ...stryker }) {
   if (plan.sources.length === 0) {
     const { failed, text } = verdict(plan)
     return { failed, text: `${text}\nNo source to mutate.\n` }
   }
   const sources = new Map(plan.sources.map((source) => [source.file, { ...source, lines: linesOf(source) }]))
-  const report = mutate([...sources.keys()])
+  const report = judgeStatic(stryker.mutateFiles([...sources.keys()]), canBlock(sources), stryker.mutatePlaces)
   const sorted = sortMutants(report, sources, entries)
-  const baseFiles = unique(sorted.suspects.map(({ file }) => sources.get(file).before))
-  const weakened = baseFiles.length > 0 ? newlyUndetected(sorted.suspects, mutateBase(baseFiles), sources) : []
+  const places = unique(placesBefore(sorted.suspects, sources))
+  const weakened = places.length > 0 ? newlyUndetected(sorted.suspects, stryker.mutateBase(places), sources) : []
   const { failed, text } = verdict({ ...plan, ...sorted, weakened })
   return { failed, text: `${text}\n${mutationSummary(report)}` }
 }
 
 function run(base) {
   const from = mergeBase(base)
+  const changes = readChanges(from)
+  const read = (file) => readFileSync(file, 'utf8')
   return check({
-    plan: mutationPlan(readChanges(from), existsSync),
-    entries: parseAccepted(readFileSync('tools/mutation-accepted.json', 'utf8')),
+    plan: { ...mutationPlan(changes, existsSync), aware: namesStryker(changes, read) },
+    entries: parseAccepted(read('tools/mutation-accepted.json')),
     linesOf: (source) => readLines(from, source),
-    mutate: (files) => runStryker('.', files),
-    mutateBase: (files) => runStrykerAt(from, files)
+    mutateFiles: (files) => mutateFiles('.', files),
+    mutatePlaces: (places) => mutatePlaces('.', places),
+    mutateBase: (places) => mutatePlacesAt(from, places)
   })
 }
 

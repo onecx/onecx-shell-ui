@@ -91,7 +91,7 @@ export default [
   },
   {
     files: ['**/*.spec.ts', '**/*.harness.ts'],
-    rules: onecxAngularLinterRules.configs.testing.rules
+    rules: { ...onecxAngularLinterRules.configs.testing.rules, '@typescript-eslint/no-explicit-any': 'error' }
   },
   ...nx.configs['flat/angular-template'],
   {

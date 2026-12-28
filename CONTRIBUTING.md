@@ -11,7 +11,7 @@ Commits are validated locally by [Husky](https://typicode.github.io/husky/) hook
 - `npm run lint` and `npm run prettier` run on every commit. `prettier` checks the staged files only; `npm run prettier:all` checks the whole repository.
 - `build`, `test:ci` and `sonar` (plus `test:arch` and `test:a11y` if defined) only run when the `CI` or `FORCE_CI_COMMIT_HOOKS` environment variable is set.
 - `test:ci` type-checks the specs, runs the Vitest unit tests with coverage (`nx test`, see [docs/testing/vitest.md](docs/testing/vitest.md)), checks that the coverage counts all code (`node tools/coverage-scope.js`) and runs the tool tests (`npm run test:tools`). It fails when the coverage is below 100%. No browser is needed.
-- The hook does not run the mutation tests. Run `npm run test:mutation` on changed code yourself, see [docs/testing/mutation.md](docs/testing/mutation.md).
+- The hook does not run the mutation tests. Run `npm run test:mutation -- --mutate <changed sources>` yourself. Section 3 of the [verification skill](.claude/skills/verification/SKILL.md#3-prove-the-behaviour) says which files go into `<changed sources>`: no specs, harnesses, fixtures or fakes. Without `--mutate` it mutates every source. See [docs/testing/mutation.md](docs/testing/mutation.md).
 - `sonar` analyses the staged source files under `src/` and needs `SONAR_TOKEN` (optionally `SONAR_HOST_URL`).
 - `EXTRA_LINT_SCRIPTS` adds more always-run scripts and `EXTRA_QA_SCRIPTS` adds more CI-gated scripts, both as space-separated script names.
 - The commit is aborted if any check fails. Fix the reported issues, for example with `npm run format` or `npx prettier --write <file>`, and commit again.

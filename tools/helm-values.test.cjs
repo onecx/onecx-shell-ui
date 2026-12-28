@@ -43,6 +43,14 @@ const MATCHES = [
     ]
   ],
   [
+    'a property of a class with a constant list of other inputs',
+    [
+      'src/app/a.component.ts',
+      null,
+      `@Component({ inputs: ['page'] as const, template: '<ocx-slot [name]="slot"/>' }) class A { slot = 'search' }`
+    ]
+  ],
+  [
     'a comparison with the property of an inline template',
     [LIBRARY, 'this.columnSlot = "columns"', 'this.columnSlot = "columns"; this.columnSlot === "x"']
   ],

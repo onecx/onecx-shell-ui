@@ -6,10 +6,10 @@
 # Workflows, their scripts, this file, copilot-instructions.md
 /.github/ @onecx/onecx-shell
 
-# Check tools, commit hooks, agent instructions
+# Check tools, commit hooks, agent instructions. Workflows also run scripts from .claude/skills/.
 /tools/ @onecx/onecx-shell
 /.husky/ @onecx/onecx-shell
-/.claude/skills/verification/ @onecx/onecx-shell
+/.claude/ @onecx/onecx-shell
 AGENTS.md @onecx/onecx-shell
 CLAUDE.md @onecx/onecx-shell
 

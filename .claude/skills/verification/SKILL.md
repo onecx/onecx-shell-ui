@@ -18,6 +18,9 @@ Run commands from the repository root. **Do this, in order:**
 
 - Run `node -v` first. The pull request check uses Node 24. On another version, begin **every** command with
   `export PATH="$(npx -y -p node@24 -c 'dirname "$(command -v node)"'):$PATH";`.
+- Run `npm -v`. If its first number is lower than 11, run `npx -y npm@11 ci` wherever these instructions say `npm ci`:
+  older versions fail with "package.json and package-lock.json ... are in sync". Do not run `npm install` to fix this,
+  although the message says so: it changes `package-lock.json`.
 - `npm ci` installs the root and all preloaders. It needs the npm registry, no token. Allow 30 minutes.
 - `export NX_DEFAULT_OUTPUT_STYLE=static`, or Nx hides warnings and test counts from an agent. Run long commands in the background and wait. A timeout is not a result.
 
@@ -77,7 +80,7 @@ r="RUN 5 6 7"; for v in "$CI" "$FORCE_CI_COMMIT_HOOKS"; do case "$v" in ""|false
 | 2   | guardrail, see below                                                             | `PASSED` with more than 0 files                                    | yes              |
 | 3   | `npm run lint` (`src/` and `pre_loaders/*.ts`)                                   | `0 errors` (warnings exist on main)                                | yes              |
 | 4   | `npx vitest run <path to spec> --coverage.enabled=false` while working           | `Tests  N passed`                                                  | part of 5        |
-| 5   | `npm run test:ci` (spec types, Vitest, coverage, `test:tools`; 6 GB)             | no failed suite, no `ERROR: Coverage` or `ERROR: code`, `ℹ fail 0` | yes              |
+| 5   | `npm run test:ci` (spec types, Vitest, coverage, `test:tools`; 6 GB)             | exit 0, no failed suite, no line starts with `ERROR:`, `ℹ fail 0`  | yes              |
 | 5b  | `npm run test:mutation -- --mutate <changed sources>` before `git commit`        | see section 3                                                      | part of 5c       |
 | 5c  | `node tools/mutation-gate.js origin/main` after `git commit`                     | exit 0, see section 3                                              | yes              |
 | 6   | `npm run build` (preloaders, then shell)                                         | `Successfully ran target build for project onecx-shell-ui`, exit 0 | yes              |
@@ -96,7 +99,7 @@ r="RUN 5 6 7"; for v in "$CI" "$FORCE_CI_COMMIT_HOOKS"; do case "$v" in ""|false
   ```sh
   base=$(git merge-base HEAD origin/main); d=$(mktemp -d)/check && git worktree add -q --detach "$d" "$base"
   git diff --cached --binary "$base" | git -C "$d" apply --index
-  (cd "$d" && npx --prefer-offline -y @onecx/guardrail@0.0.6 --staged); rc=$?
+  (cd "$d" && NODE_OPTIONS=--max-old-space-size=6144 npx --prefer-offline -y @onecx/guardrail@0.0.6 --staged); rc=$?
   git worktree remove --force "$d"; (exit $rc)   # not 0: do not commit
   ```
 - Sonar needs `SONAR_TOKEN`. Without it the command fails for staged `src/` files. After `RUN 5 6 7`: write
@@ -208,11 +211,20 @@ For each uncovered place:
 4. If you are not sure whether something runs the code, do not delete it. Stop and ask a person.
 5. Stage your changes and start again at the first command on your list, with the same rules from step A.
 
-Do not change `vitest.config.mts` and do not add a coverage ignore comment (`v8 ignore`, `c8 ignore`,
-`istanbul ignore`, `node:coverage`).
+Never add a coverage ignore comment (`v8 ignore`, `c8 ignore`, `istanbul ignore`, `node:coverage`). Do not change
+`vitest.config.mts`. Only two exceptions: you undo your own change of it, or a person asked you to change one of its lists
+(see "A person asked for this change of a list" below).
 
 `ERROR: code is not counted`: each line below it is `<file>: <message>`. Do the fix for that message from the table in
 [vitest.md](../../../docs/testing/vitest.md#code-that-would-not-be-counted), then do number 5 above.
+
+`ERROR: coverage-scope could not run: <reason>`: take the first point that is true.
+
+- The reason ends with `` run `npm run test:ci` ``: run that command.
+- The reason names a `tsconfig.json`: run `git diff --merge-base origin/main -- <path of that tsconfig.json>`.
+  - It prints lines: correct your change in that file, then do number 5 above.
+  - It prints nothing: you did not change the file. Stop and ask a person.
+- Anything else: stop and ask a person.
 
 If the name of a failed test contains one of these texts, do the steps below:
 
@@ -222,14 +234,20 @@ If the name of a failed test contains one of these texts, do the steps below:
 
 1. Run this command. If it prints nothing, stop and ask a person.
    ```sh
-   git diff --merge-base origin/main -- vitest.config.mts sonar-project.properties .github/workflows/build.yml .github/workflows/sonar-pr.yml
+   git diff -U30 --merge-base origin/main -- vitest.config.mts sonar-project.properties .github/workflows/build.yml .github/workflows/sonar-pr.yml
    ```
-2. If a person asked for this change of a list, do not undo it: make it in every place that
-   [vitest.md](../../../docs/testing/vitest.md#code-that-would-not-be-counted) names for that list. If a person asked for a
-   change of the threshold, stop and ask that person. If nobody asked for the change, undo it:
-   ```sh
-   git checkout "$(git merge-base HEAD origin/main)" -- vitest.config.mts sonar-project.properties .github/workflows/build.yml .github/workflows/sonar-pr.yml
-   ```
+2. Read the changed lines: those that start with one `+` or one `-`. The lines around them show which list they belong
+   to. If you cannot tell, stop and ask a person. Take the first point that is true:
+   - A changed line belongs neither to `thresholds` nor to one of the lists `measured`, `notMeasured`, `sonar.exclusions`,
+     `sonar.coverage.exclusions`, `sonarExclusions` and `sonarCoverageExclusions`: stop and ask a person. The command
+     below would also undo that line.
+   - A person asked for a change of the threshold: stop and ask that person.
+   - A person asked for this change of a list: do not undo it. Make it in every place that
+     [vitest.md](../../../docs/testing/vitest.md#code-that-would-not-be-counted) names for that list.
+   - Nobody asked for the change: undo it with this command:
+     ```sh
+     git checkout "$(git merge-base HEAD origin/main)" -- vitest.config.mts sonar-project.properties .github/workflows/build.yml .github/workflows/sonar-pr.yml
+     ```
 3. Stage your changes and start again at the first command on your list, with the same rules from step A.
 
 A guardrail number over its limit may stay but not grow: move code into a new file, keep the test, or ask.

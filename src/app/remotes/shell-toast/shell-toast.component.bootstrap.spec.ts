@@ -8,6 +8,7 @@ import { bootstrapRemoteComponent } from '@onecx/angular-webcomponents'
 import { NEVER, of, ReplaySubject } from 'rxjs'
 
 import { OneCXShellToastComponent } from './shell-toast.component'
+import './shell-toast.component.bootstrap'
 
 vi.mock('@onecx/angular-webcomponents', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@onecx/angular-webcomponents')>()),
@@ -23,8 +24,7 @@ const interceptor = {
 }
 
 /** The toast's own providers, for a user who prefers German over English. */
-async function configureToast() {
-  await import('./shell-toast.component.bootstrap')
+function configureToast() {
   TestBed.configureTestingModule({
     providers: [
       ...vi.mocked(bootstrapRemoteComponent).mock.calls[0][3],
@@ -45,8 +45,8 @@ function answer(language: string, texts: object) {
   })
 }
 
-it('given the toast, when bootstrapped, then its element is registered with a configuration', async () => {
-  await configureToast()
+it('given the toast, when bootstrapped, then its element is registered with a configuration', () => {
+  configureToast()
 
   expect(bootstrapRemoteComponent).toHaveBeenCalledExactlyOnceWith(
     OneCXShellToastComponent,
@@ -58,7 +58,7 @@ it('given the toast, when bootstrapped, then its element is registered with a co
 })
 
 it('given a text missing in German, when translated, then the toast loads and uses the English one', async () => {
-  await configureToast()
+  configureToast()
   let text: string | undefined
 
   TestBed.inject(TranslateService)

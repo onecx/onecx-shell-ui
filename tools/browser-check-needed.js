@@ -1,7 +1,8 @@
 // Prints `false` if the pull request changes documentation only, otherwise `true`. Used by browser-check.yml.
 const { execFileSync } = require('node:child_process')
 
-const isDocumentation = (file) => file.endsWith('.md') || file.startsWith('docs/')
+const isDocumentation = (file) =>
+  !/^(src|pre_loaders)\//.test(file) && (file.endsWith('.md') || /^docs\/.*\.(adoc|png|svg|yml)$/.test(file))
 
 /** An empty list means that the changes are unknown: check. */
 function browserCheckNeeded(changed) {

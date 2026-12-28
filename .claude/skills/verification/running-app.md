@@ -73,11 +73,13 @@ git diff --merge-base origin/main --name-only | grep -q '^src/scope-polyfill/' &
 
   Every line that starts with `PASS` or `FAIL` must start with `PASS`, including `PASS polyfill: …`.
   **Known failure:** the `PRECISION` run fails on `origin/main` with `':lang(yi)))' is not a valid selector`.
-  If you see exactly this error, write "PRECISION: not checked, known failure" under "Not checked" and go on.
+  If the first `FAIL` is `shell start` and its lines contain `':lang(yi)))' is not a valid selector`, ignore the
+  exit code, every `FAIL` and every `uncaught:` or `unexpected console:` line of the `PRECISION` run, including the
+  timeouts of the apps. Write "PRECISION: not checked, known failure" under "Not checked" and go on.
   A marker that is missing because of this failure: do not do item e for it, write it under "Not checked" with the
   reason "PRECISION known failure". This one failure does not need a person. Any other `FAIL`: see "Reading the result".
 
-d. Each marker must show up as a line that starts with `console: VERIFY <file> #<number>`. A missing marker means that
+d. Each marker must show up as a line that contains `console: VERIFY <file> #<number>`. A missing marker means that
 line did not run.
 
 e. For a missing marker, make one of these changes, and no other. Then build and run again: after an app change, the
@@ -115,9 +117,10 @@ The two results must differ: a `FAIL` line, a `console:` line or a screenshot. I
 not test the fix: change the test setup with one change of item e, then repeat item g. Still the same after three
 setups: write it under "Not checked".
 
-h. Undo your test changes in `shell-mock/` (only those: keep the changes of your task), run
+h. Undo your test changes in `shell-mock/` (only those: keep the changes of your task, and keep an answer you added to
+`bff.mjs` because of a `not mocked:` line, see "Reading the result"), run
 `rm -rf /tmp/verify-overlay /tmp/verify-overlay-apps`, build, and do the smoke run of item c once more.
-`git status --short` must show the same output as in item a.
+`git status --short` must show the same output as in item a. Only `bff.mjs` may be added, if you kept such an answer.
 
 **Never commit** a marker or a test change. A line you could not run: write file, line and reason under "Not checked" in
 the pull request. Never write that it was tested.
@@ -135,7 +138,12 @@ the pull request. Never write that it was tested.
 
 - `console:` lines do not fail the run: they are known errors, with the reason in brackets, or your markers. The list is
   [known-console-errors.mjs](shell-mock/known-console-errors.mjs).
-- `unexpected console:` lines fail the run. Fix the cause. Do not add the error to the list: only a person decides that.
+- `unexpected console:` lines fail the run. Run the same ids on a build of `origin/main`. The line is not there: fix the
+  cause. The line is also there: do not fix it, stop and ask a person. Do not add the error to the list: only a person
+  decides that. Exception: the `PRECISION` known failure above.
+- A line `not mocked: <method> <path>` for an endpoint your change calls: add an answer to `handlers` in
+  `shell-mock/bff.mjs` and repeat the run. Keep the answer and commit it with your change, after item h. This is part of
+  your change, not a test change.
 - A `FAIL`: run the same ids on a build of `origin/main` to see if it is yours.
 
 ## What it does not show

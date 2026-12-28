@@ -1,5 +1,6 @@
 // Console errors that do not fail the smoke run. Every other console error does.
-// Add an entry only for an error seen in a real run, with the narrowest pattern and its reason; remove it once fixed.
+// Only a person adds an entry: only for an error seen in a real run, with the narrowest pattern and its reason.
+// Remove it once the error is fixed.
 const KNOWN = [
   {
     pattern: /^Failed to load resource: .* 404 \(Not Found\) \[http:\/\/localhost:\d+\/apps\/ng18\/styles\.css\]$/,

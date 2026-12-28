@@ -26,6 +26,8 @@ import {
   switchMap
 } from 'rxjs'
 
+type Label = 'title' | 'description' | 'errorCode' | 'action'
+
 @Component({
   changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
@@ -76,7 +78,7 @@ export class GlobalErrorComponent implements AfterViewInit, OnDestroy, OnInit {
   }
 
   // keep the English default until a real translation arrives; an unresolvable key resolves back to itself
-  private trackLabel(key: string, field: 'title' | 'description' | 'errorCode' | 'action'): Subscription {
+  private trackLabel(key: string, field: Label): Subscription {
     const changes = merge(this.translate.onLangChange, this.translate.onFallbackLangChange).pipe(
       map(() => this.getCurrentTranslation(key))
     )
@@ -85,9 +87,11 @@ export class GlobalErrorComponent implements AfterViewInit, OnDestroy, OnInit {
       defer(() => this.translate.get(key))
     ).pipe(shareReplay({ bufferSize: 1, refCount: true }))
     const updates = merge(changes, of(initial)).pipe(switchMap((lookup) => this.logTranslationErrors(key, lookup)))
-    return merge(initial.pipe(ignoreElements()), updates).subscribe((value) => {
-      if (typeof value === 'string' && value && value !== key) this[field] = value
-    })
+    return merge(initial.pipe(ignoreElements()), updates).subscribe((value) => this.setLabel(field, { key, value }))
+  }
+
+  private setLabel(field: Label, { key, value }: { key: string; value: Translation }): void {
+    if (typeof value === 'string' && value && value !== key) this[field] = value
   }
 
   private logTranslationErrors(key: string, lookup: Observable<Translation>): Observable<Translation> {

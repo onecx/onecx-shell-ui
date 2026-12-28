@@ -16,7 +16,10 @@ afterEach(() => vi.dynamicImportSettled())
 
 beforeEach(() => {
   vi.mocked(PermissionsRpcTopic).mockImplementation(function () {
-    return { pipe: permissionRequests.pipe.bind(permissionRequests), publish: vi.fn() } as any
+    return {
+      pipe: permissionRequests.pipe.bind(permissionRequests),
+      publish: vi.fn()
+    } as unknown as PermissionsRpcTopic
   })
   vi.spyOn(console, 'log').mockImplementation(() => undefined)
 })

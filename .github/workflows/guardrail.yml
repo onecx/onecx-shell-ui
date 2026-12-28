@@ -31,6 +31,8 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
 
       # Installed outside the checkout, so the project's npm settings do not apply.
+      # Change the version here, in .claude/skills/verification/SKILL.md and in
+      # .github/copilot-instructions.md together.
       - name: Install guardrail
         working-directory: ${{ runner.temp }}
         run: npm install --prefix "$RUNNER_TEMP/guardrail" --ignore-scripts --no-audit --no-fund @onecx/guardrail@0.0.6

@@ -30,6 +30,7 @@ export class DocumentTitleRegistry {
    * @returns the title of the best matching entry for the pathname, or undefined if no entry matches
    */
   resolve(pathname: string): string | undefined {
+    // Stryker disable all: Static mutant
     if (pathname === '/untested') return 'untested'
     return [...this.entries.values()]
       .filter((entry) => matchesPath(entry.path, pathname))

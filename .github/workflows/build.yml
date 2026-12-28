@@ -15,3 +15,7 @@ jobs:
     with:
       cacheNodeModules: true
       helmEventTargetRepository: onecx/onecx-shell
+      # Only these two lists follow sonar-project.properties: the shared Sonar workflow would override them.
+      # tools/coverage-scope.test.cjs compares them. The shared workflow sets all other Sonar values itself.
+      sonarExclusions: 'src/app/shared/generated/**/*'
+      sonarCoverageExclusions: 'src/app/shared/generated/**/*,src/**/*.harness.ts,src/**/*.fixtures.ts,src/**/*.fake.ts,src/app/a11y/axe-helper.ts,src/test-setup.ts'

@@ -78,14 +78,24 @@ Other code is not counted. It builds, checks or serves the shell:
 | `not listed in src/app/shared/generated/.openapi-generator/FILES` | move the file out of `src/app/shared/generated/` and test it                                                                                                                                                                                                                                                              |
 | `no measured file found`                                          | undo the change of `measured` or `notMeasured` in `vitest.config.mts`                                                                                                                                                                                                                                                     |
 
-To undo a change of a file: `git checkout "$(git merge-base HEAD origin/main)" -- <file>`. If
-`git diff --merge-base origin/main -- <file>` prints nothing, there is no change: stop and ask a person.
+To undo a change of a file, first run `git diff --merge-base origin/main -- <file>`. If it prints nothing, there is no
+change: stop and ask a person. Otherwise run `git checkout "$(git merge-base HEAD origin/main)" -- <file>`.
 
-`tools/coverage-scope.test.cjs` compares the `src/` entries of `notMeasured` with `sonar.coverage.exclusions` in
-`sonar-project.properties`. Sonar analyses only `src/` and gets the specs from `sonar.test.inclusions`, so
-they are not in its list. The same test compares the `pre_loaders/` entries with a list in the test. Do not change `measured`, `notMeasured` or `sonar.coverage.exclusions` to make a check pass.
-If a person asks for a change of a `src/` entry, change `notMeasured` and `sonar.coverage.exclusions` in the same commit;
-for a `pre_loaders/` entry, change `notMeasured` and the list in `tools/coverage-scope.test.cjs`.
+`tools/coverage-scope.test.cjs` compares the lists of files that are left out. Do not change `measured` or one of these
+lists to make a check pass. If a person asks for a change, change every place of that list in the same commit:
+
+- A `src/` entry of the files without coverage:
+  - `notMeasured` in `vitest.config.mts`
+  - `sonar.coverage.exclusions` in `sonar-project.properties`, except `*.spec.ts`: Sonar gets the specs from
+    `sonar.test.inclusions`
+  - `sonarCoverageExclusions` in `.github/workflows/build.yml` and in `.github/workflows/sonar-pr.yml`
+- A `pre_loaders/` entry of the files without coverage (Sonar analyses only `src/`):
+  - `notMeasured` in `vitest.config.mts`
+  - the list in `tools/coverage-scope.test.cjs`
+- A file that Sonar does not analyse at all:
+  - `sonar.exclusions` in `sonar-project.properties`
+  - `sonarExclusions` in `.github/workflows/build.yml` and in `.github/workflows/sonar-pr.yml`
+  - the last line of the test `leave out the same files` in `tools/coverage-scope.test.cjs`
 
 ### Pre-loaders
 

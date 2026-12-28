@@ -49,7 +49,7 @@ export async function givenAllowedPackageGroups(allowedPackageGroups: unknown): 
   }
 }
 
-export function shareEntry(appName: string, requiredVersion?: string) {
+export function shareEntry(appName: string | undefined, requiredVersion?: string) {
   return { from: appName, shareConfig: { requiredVersion } }
 }
 

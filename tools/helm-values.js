@@ -114,9 +114,15 @@ function checkRouting(routing) {
   return [...enabled, problem('app.routing.path', found, { expected: 'a path that starts and ends with "/"', source })]
 }
 
+// Helm merges the values below `<<`. The parser keeps it as a plain key, so a wrong value in it would go unnoticed.
+function rejectMergeKey(key, value) {
+  if (key !== '<<') return value
+  throw new Error(`${VALUES}: cannot read the merge key \`<<\`. Accepted: every value written out in its place`)
+}
+
 function readValues(root) {
   try {
-    return parse(fs.readFileSync(path.join(root, VALUES), 'utf8'))?.app
+    return parse(fs.readFileSync(path.join(root, VALUES), 'utf8'), rejectMergeKey)?.app
   } catch (error) {
     if (error.name !== 'YAMLParseError') throw error
     throw new Error(`${VALUES} is not valid YAML: ${error.message}`)

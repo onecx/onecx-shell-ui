@@ -20,7 +20,7 @@ jobs:
   # The job always reports a result: a required check that is filtered by path would stay pending.
   browser-check:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 45
     env:
       APPS: ng18 ng19 ng20 ng21 ng22 react19
       PLAYWRIGHT_VERSION: 1.66.1
@@ -77,6 +77,7 @@ jobs:
 
       - name: Prepare the apps
         if: steps.changes.outputs.needed != 'false'
+        timeout-minutes: 30
         env:
           npm_config_ignore_scripts: 'true'
         run: node "$SHELL_MOCK/prepare.mjs" $APPS

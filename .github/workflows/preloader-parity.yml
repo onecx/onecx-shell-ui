@@ -1,0 +1,41 @@
+name: Pre-loader Parity
+
+# What a pre-loader built with the shell's Angular major shares through module federation,
+# from packages the shell depends on too, must be shared by the shell in the same version.
+# See tools/preloader-parity.js.
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  parity:
+    name: Shell and pre-loader parity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: |
+            package-lock.json
+            pre_loaders/*/package-lock.json
+
+      # the shared maps are read from the real build configs of the shell and of the
+      # pre-loader on the shell's Angular major, so both need their dependencies
+      - name: Install dependencies
+        run: |
+          major=$(node -p "require('./package.json').dependencies['@angular/core'].match(/\d+/)[0]")
+          npm ci --ignore-scripts
+          npm ci --ignore-scripts --prefix "pre_loaders/angular-$major"
+
+      - name: Check parity
+        run: node tools/preloader-parity.js

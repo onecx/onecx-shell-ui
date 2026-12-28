@@ -37,7 +37,7 @@ These rules apply to every new or changed `*.spec.ts` file. The Clean Code Guard
 
 - `as any`
 - `service['member']`, if `member` is private or protected
-- `service as unknown as { member: string }`, `service as unknown as Record<string, unknown>` or `service as never`, if `service` has private or protected members and the cast makes them accessible (allowed for a fake class that is declared in the same `*.spec.ts` file)
+- `service as unknown as { member: string }`, `service as unknown as Record<string, unknown>` or `service as never`, if `service` has private or protected members and the cast makes them accessible (allowed for a fake class that is declared in the same `*.spec.ts` file, and for an object that replaces an injected collaborator, for example `{ load: vi.fn() } as unknown as OtherService`; never replace the unit under test)
 - `if`, `switch`, `? :`, `for`, `while` or `do` inside the callback of `it` or `test`
 - `only`, `skip`, `todo` or `fails` on `it`, `test` or `describe`, for example `it.skip(...)`
 - `ctx.skip()` or `ctx.skip('reason')` inside the callback of `it` or `test`, also inside an `if`
@@ -46,7 +46,7 @@ Lint does not find every violation of the rules below. After lint passes, check 
 
 - **Test behavior, not implementation.** Assert only what a user or a collaborator can observe: return values, emitted values, rendered DOM, and calls to injected collaborators that belong to the unit's contract. Do not assert private state, internal call order or call counts of internal steps, or timer arithmetic of an internal debounce.
 - **Derive scenarios from intended behavior, not from the code.** Take them from the documentation, public types and JSDoc contracts, the OpenAPI contract, and how callers use the unit. Never write a test only to "cover" a line or branch, and never name a test after a line or branch (no "covers remaining branch-only paths"). If the intended behavior is unclear, ask instead of recording what the code happens to do. A test that exposes a bug must fail until the bug is fixed.
-- **Call only public API of the unit under test.** No `as any`, bracket access (`['member']`) or other access to private or protected members. If a line is only reachable through a private member, it is dead code (remove it) or the design needs a public entry point.
+- **Call only public API of the unit under test.** No `as any`, bracket access (`['member']`) or other access to private or protected members. Do not write a subclass of the unit under test to reach its private or protected members. If a line is only reachable through a private member, it is dead code (remove it) or the design needs a public entry point.
 - **Mock only other classes, never the unit itself.** Use `vi.spyOn` and mocks on injected collaborators and external modules only. Never spy on, stub or replace methods of the unit under test.
 - **Name tests as scenarios** (`given <state>, when <action>, then <outcome>`), keep one scenario per test, and structure each test as arrange, act, assert without logic (no loops or conditionals) in the test body.
 - **Coverage follows from behavior.** The target is 100% statement, branch, function and line coverage of non-generated code (`src/app/shared/generated` is excluded). Reach it by testing the scenarios above; remove unreachable code instead of testing it through private access.

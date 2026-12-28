@@ -12,8 +12,6 @@ import { UserService } from '@onecx/angular-integration-interface'
   templateUrl: './app.component.html'
 })
 export class AppComponent implements OnInit {
-  title = 'shell'
-
   private readonly translateService: TranslateService = inject(TranslateService)
   private readonly config: Optimus = inject(Optimus)
   private readonly userService: UserService = inject(UserService)

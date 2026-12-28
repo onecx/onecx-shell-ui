@@ -153,13 +153,12 @@ export function updateStyleSheets(mutationList: MutationRecord[]) {
     if (!isScopedStyleSheet(sheet)) continue
     if (!isSelectorInChangedList(sheet.ownerNode.ocxFrom, distinctStyleIdSelectors)) continue
 
-    if (!scopeSelectorsCache.has(sheet.ownerNode.ocxMatch)) {
-      scopeSelectorsCache.set(sheet.ownerNode.ocxMatch, new Map())
-    }
+    const cachedSelectors = scopeSelectorsCache.get(sheet.ownerNode.ocxMatch) ?? new Map<string, boolean>()
+    scopeSelectorsCache.set(sheet.ownerNode.ocxMatch, cachedSelectors)
     CssStyleSheetHandler.updateScopedSheet(
       sheet,
       { mutatedElements: nodesFromMutationList, skipMutationCheck: false },
-      scopeSelectorsCache.get(sheet.ownerNode.ocxMatch) ?? new Map()
+      cachedSelectors
     )
   }
 }

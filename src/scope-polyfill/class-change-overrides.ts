@@ -15,10 +15,7 @@ function overrideClassNameSetter(onClassChange: ClassChangeListener) {
 
   Object.defineProperty(HTMLElement.prototype, 'className', {
     set: function (val) {
-      let result
-      if (originalClassNameSetter) {
-        result = originalClassNameSetter.call(this, val)
-      }
+      const result = originalClassNameSetter.call(this, val)
       onClassChange(this)
       return result
     }

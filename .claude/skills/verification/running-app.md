@@ -4,6 +4,9 @@
 **built** shell, a mock BFF, and real apps as microfrontends, on port 5055 (`VERIFY_PORT` changes it). No
 backend, Keycloak or Docker.
 
+The pull request check `browser-check` (`.github/workflows/browser-check.yml`) does steps 1 to 4 with all six apps. Do
+the steps below also yourself: the check does not look at the pages and does not show that your changed lines ran.
+
 **Login:** the mock sets `AUTH_SERVICE: 'disabled'`, the provider in `@onecx/shell-auth` that never redirects.
 So all code that runs after the Keycloak login runs here: workspace, profile, permissions, routing and apps.
 
@@ -35,10 +38,10 @@ the time it takes to generate an app is no reason to leave it out.
    about, and use it. Stop the server afterwards. No such tool: the check **failed**; say so and stop.
 
 The smoke run starts the shell, opens each app by in-app navigation (no reload, so the versions share one page), then
-returns to the first. Success: every line starts with `PASS` and the exit code is 0. A PASS says the app was started by the expected
-Angular version (React: only that it shows text), not that it looks right or that its preloader works: a broken
-preloader may show only as a `console:` line or at "shell start". **Every app must show content**: `ng21` and `ng22` show
-"Hello World from …", `react19` a welcome page. A blank page is a failure.
+returns to the first. Success: the exit code is 0 and no line starts with `FAIL`. An unexpected console error is a `FAIL`.
+A PASS says the app was started by the expected Angular version (React: only that it shows text) without an unexpected
+console error, not that it looks right. **Every app must show content**: `ng21` and `ng22` show "Hello World from …",
+`react19` a welcome page. A blank page is a failure.
 On a busy machine a timeout is not a failed app: repeat with `VERIFY_TIMEOUT_MS=200000`.
 
 ## Run your changed lines
@@ -74,7 +77,8 @@ git diff --merge-base origin/main --name-only | grep -q '^src/scope-polyfill/' &
   A marker that is missing because of this failure: do not do item e for it, write it under "Not checked" with the
   reason "PRECISION known failure". This one failure does not need a person. Any other `FAIL`: see "Reading the result".
 
-d. Each marker must show up as a line `console: VERIFY <file> #<number>`. A missing marker means that line did not run.
+d. Each marker must show up as a line that starts with `console: VERIFY <file> #<number>`. A missing marker means that
+line did not run.
 
 e. For a missing marker, make one of these changes, and no other. Then build and run again: after an app change, the
 commands of that bullet; otherwise the smoke run of item c.
@@ -129,9 +133,10 @@ the pull request. Never write that it was tested.
 
 ## Reading the result
 
-- `console:` lines do not fail the run. The apps' own backends only return empty results, so some are
-  expected, such as a 404 for an app's `styles.css`.
-- A `FAIL` or a new `console:` line: run the same ids on a build of `origin/main` to see if it is yours.
+- `console:` lines do not fail the run: they are known errors, with the reason in brackets, or your markers. The list is
+  [known-console-errors.mjs](shell-mock/known-console-errors.mjs).
+- `unexpected console:` lines fail the run. Fix the cause. Do not add the error to the list: only a person decides that.
+- A `FAIL`: run the same ids on a build of `origin/main` to see if it is yours.
 
 ## What it does not show
 

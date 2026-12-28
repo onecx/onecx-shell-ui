@@ -92,11 +92,10 @@ export default [
   {
     files: ['**/*.ts'],
     plugins: { '@onecx/angular-linter-rules': onecxAngularLinterRules },
-    rules: {
-      '@onecx/angular-linter-rules/no-translate-instant': 'error',
-      '@onecx/angular-linter-rules/prefer-translate-params': 'error',
-      '@onecx/angular-linter-rules/no-subscribe-assignment': 'error'
-    }
+    // Every recommended rule, as an error: warnings do not fail lint
+    rules: Object.fromEntries(
+      Object.keys(onecxAngularLinterRules.configs.recommended.rules).map((rule) => [rule, 'error'])
+    )
   },
   {
     files: ['**/*.spec.ts'],

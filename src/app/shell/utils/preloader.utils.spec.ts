@@ -99,6 +99,14 @@ describe('preloader definitions', () => {
 })
 
 describe('loading ready or in-flight preloaders', () => {
+  it('given no preloader registry yet, when loaded, then it is created', async () => {
+    delete (window as Partial<Window>).onecxPreloaders
+
+    await loadPreloaderModule(mockPreloader)
+
+    expect(window.onecxPreloaders).toEqual({ 'mock-key': true })
+  })
+
   it('given a ready preloader, when loaded, then it is not requested again', async () => {
     window.onecxPreloaders['mock-key'] = true
 

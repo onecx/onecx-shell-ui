@@ -6,6 +6,7 @@ import { of } from 'rxjs'
 
 import { ConfigurationService, PortalMessageService } from '@onecx/angular-integration-interface'
 import { AppStateServiceMock, provideAppStateServiceMock } from '@onecx/angular-integration-interface/mocks'
+import type { Workspace } from '@onecx/integration-interface'
 
 import { PathMatch, PermissionBffService, Route, Technologies } from 'src/app/shared/generated'
 import { PermissionsCacheService } from './permissions-cache.service'
@@ -27,6 +28,13 @@ export const createBffRoute = (partial: Partial<Route> = {}): Route => ({
   endpoints: [],
   ...partial
 })
+
+const ROOT_WORKSPACE: Workspace = {
+  baseUrl: '/',
+  workspaceName: 'workspace',
+  portalName: 'workspace',
+  microfrontendRegistrations: []
+}
 
 const createCollaborators = () => ({
   portalMessageService: { error: vi.fn() },
@@ -57,7 +65,7 @@ export async function setupRoutesService() {
   const service = TestBed.inject(RoutesService)
   const router = TestBed.inject(Router)
   const appState = TestBed.inject(AppStateServiceMock)
-  await appState.currentWorkspace$.publish({ baseUrl: '/' } as any)
+  await appState.currentWorkspace$.publish(ROOT_WORKSPACE)
   await appState.globalLoading$.publish(false)
 
   const findRoute = (path: string) => router.config.find((route) => route.path === path)

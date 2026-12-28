@@ -119,7 +119,7 @@
     "lint": {
       "executor": "@nx/eslint:lint",
       "options": {
-        "lintFilePatterns": ["./src"]
+        "lintFilePatterns": ["./src", "./pre_loaders/*.ts"]
       }
     }
   }

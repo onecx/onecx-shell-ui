@@ -115,7 +115,7 @@
     "@nx/web": "23.3.0",
     "@nx/webpack": "23.3.0",
     "@nx/workspace": "23.3.0",
-    "@onecx/angular-linter-rules": "^9.5.1",
+    "@onecx/angular-linter-rules": "^9.6.0",
     "@onecx/build-utils": "^9.5.1",
     "@openapitools/openapi-generator-cli": "^2.25.0",
     "@rspack/cli": "1.6.8",

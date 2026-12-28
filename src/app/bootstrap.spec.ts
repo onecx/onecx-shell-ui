@@ -1,3 +1,4 @@
+import { NgModuleRef } from '@angular/core'
 import { Capability, ShellCapabilityService } from '@onecx/angular-integration-interface'
 import { bootstrapModule } from '@onecx/angular-webcomponents'
 
@@ -20,7 +21,7 @@ it('given the shell, when bootstrapped, then the app starts after its capabiliti
         Capability.DOCUMENT_TITLE_TOPIC
       ].map((capability) => capabilities.hasCapability(capability))
     )
-    return {} as any
+    return {} as NgModuleRef<unknown>
   })
 
   await import('../bootstrap')

@@ -75,7 +75,7 @@ r="RUN 5 6 7"; for v in "$CI" "$FORCE_CI_COMMIT_HOOKS"; do case "$v" in ""|false
 | --- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ---------------- |
 | 1   | `npm run prettier:all` (whole repository)                                        | exit 0                                                             | yes              |
 | 2   | guardrail, see below                                                             | `PASSED` with more than 0 files                                    | yes              |
-| 3   | `npm run lint` (`src/` only)                                                     | `0 errors` (warnings exist on main)                                | yes              |
+| 3   | `npm run lint` (`src/` and `pre_loaders/*.ts`)                                   | `0 errors` (warnings exist on main)                                | yes              |
 | 4   | `npx vitest run <path to spec> --coverage.enabled=false` while working           | `Tests  N passed`                                                  | part of 5        |
 | 5   | `npm run test:ci` (spec types, Vitest, coverage, `test:tools`; 6 GB)             | no failed suite, no `ERROR: Coverage` or `ERROR: code`, `ℹ fail 0` | yes              |
 | 5b  | `npm run test:mutation -- --mutate <changed sources>` before `git commit`        | see section 3                                                      | part of 5c       |

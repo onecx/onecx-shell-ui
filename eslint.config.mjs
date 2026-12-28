@@ -89,6 +89,10 @@ export default [
       Object.keys(onecxAngularLinterRules.configs.recommended.rules).map((rule) => [rule, 'error'])
     )
   },
+  {
+    files: ['**/*.spec.ts', '**/*.harness.ts'],
+    rules: onecxAngularLinterRules.configs.testing.rules
+  },
   ...nx.configs['flat/angular-template'],
   {
     files: ['**/*.html'],

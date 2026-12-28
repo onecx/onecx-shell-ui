@@ -163,4 +163,38 @@ describe('NavigationFocusService focus and scroll', () => {
 
     expect(document.activeElement).toBe(h.menuLink)
   })
+
+  it('given a main region with a tabindex, when it takes focus, then the tabindex is kept', () => {
+    h.main.setAttribute('tabindex', '0')
+    interact()
+
+    h.navigateTo('/workspace/app-b')
+    flushRender()
+
+    expect(h.main.getAttribute('tabindex')).toBe('0')
+  })
+
+  it('given a path change, when the main region takes focus, then focusing does not scroll', () => {
+    const focus = vi.spyOn(h.main, 'focus')
+    interact()
+
+    h.navigateTo('/workspace/app-b')
+    flushRender()
+
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true })
+  })
+
+  it.each(['keydown', 'pointerdown'])(
+    'given a widget that stops propagation, when the user causes %s on it, then the interaction still counts',
+    (type) => {
+      h.menuLink.addEventListener(type, (event) => event.stopPropagation())
+      h.menuLink.dispatchEvent(new Event(type, { bubbles: true }))
+      h.menuLink.focus()
+
+      h.navigateTo('/workspace/app-b')
+      flushRender()
+
+      expect(document.activeElement).toBe(h.main)
+    }
+  )
 })

@@ -109,4 +109,34 @@ describe('mfRuntimePlugin initialization', () => {
     expect(result).toBe(args)
     expect(console.error).toHaveBeenCalledWith('[ModuleFederationPlugin] errorLoadShare error: ', args)
   })
+
+  it.each([
+    ['no arguments', undefined],
+    ['arguments naming no app', { userOptions: {} }]
+  ])('given %s, when an app initializes, then no error is logged', (_label, args) => {
+    createPlugin().beforeInit(args as object)
+
+    expect(console.error).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['without any registration', undefined],
+    ['registered only by another app', [shareEntry('other-app', '^1.0.0')]],
+    ['with an empty registration', [undefined]]
+  ])('given a package %s, when an app initializes, then its other packages are still aligned', (_label, entries) => {
+    const plugin = createPlugin()
+    const shareInfo = { '@onecx/bar': entries, '@onecx/foo': shareEntry('app2', '^1.0.0') }
+
+    plugin.beforeInit({ userOptions: { name: 'app2' }, shareInfo })
+
+    expect(alignedVersion(plugin, { scope: loadedScope(['1.2.0']) })).toBe('1.2.0')
+    expect(console.error).not.toHaveBeenCalled()
+  })
+
+  it('given a registration without shareConfig, when an app initializes, then only a caret warning is logged', () => {
+    createPlugin().beforeInit({ userOptions: { name: 'app2' }, shareInfo: { '@onecx/foo': { from: 'app2' } } })
+
+    expect(console.warn).toHaveBeenCalledTimes(1)
+    expect(console.error).not.toHaveBeenCalled()
+  })
 })

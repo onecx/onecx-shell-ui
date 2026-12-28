@@ -1,7 +1,17 @@
 const assert = require('node:assert/strict')
 const { test } = require('node:test')
 const { findProblems } = require('./helm-values.js')
-const { createShell, BUILD, FEDERATION, VIEWPORT, GROUP, LIBRARY, BOOTSTRAP } = require('./helm-values.fixture.cjs')
+const {
+  createShell,
+  VALUES,
+  BUILD,
+  FEDERATION,
+  VIEWPORT,
+  GROUP,
+  LIBRARY,
+  NGINX,
+  BOOTSTRAP
+} = require('./helm-values.fixture.cjs')
 
 const INLINE = 'src/app/inline.component.ts'
 const inline = (template) => [INLINE, null, `@Component({ template: ${template} }) class A {}`]
@@ -11,10 +21,10 @@ const inlineProperty = (body) => [
   `@Component({ template: '<ocx-slot [name]="slot"/>' }) class A { ${body} }`
 ]
 
-const listedInput = (input) => [
+const withInputs = (inputs) => [
   INLINE,
   null,
-  `@Component({ inputs: [${input}], template: '<ocx-slot [name]="slot"/>' }) class A { slot = 'search' }`
+  `@Component({ ${inputs}, template: '<ocx-slot [name]="slot"/>' }) class A { slot = 'search' }`
 ]
 
 // code the check cannot read must not count as a match
@@ -71,11 +81,41 @@ const UNREADABLE = [
   ],
   ['a slot name that is only computed', inlineProperty('slot = g()'), /property slot/],
   ['a slot name of another class', inlineProperty(`} class B { slot = 'search'`), /property slot/],
-  ['a slot name from a listed input', listedInput("'slot'"), /property slot/],
-  ['a slot name from a renamed input', listedInput("'slot: title'"), /property slot/],
+  ['a slot name from a listed input', withInputs("inputs: ['slot']"), /property slot/],
+  ['a slot name from a renamed input', withInputs("inputs: ['slot: title']"), /property slot/],
+  ['a slot name from an input written as an object', withInputs("inputs: [{ name: 'slot' }]"), /property slot/],
+  ['a slot name with inputs from a constant', withInputs('inputs: INPUTS'), /property slot/],
+  ['a slot name with inputs from a variable called inputs', withInputs('inputs'), /property slot/],
+  ['a slot name with spread inputs', withInputs('inputs: [...INPUTS]'), /property slot/],
   ['a slot with two names', [VIEWPORT, 'name="extensions"', `name="extensions" [name]="'x'"`], /two names/],
   ['a slot with a name attribute only', [VIEWPORT, 'name="extensions"', `[attr.name]="'extensions'"`], /has no name/],
   ['a slot name from a compiled input', [LIBRARY, 'page: "page"', 'columnSlot: "columnSlot"'], /property columnSlot/],
+  [
+    'a merge key with a value of its own',
+    [VALUES, '        toast:\n', '        toast:\n          <<: { remoteEntry: /x/remoteEntry.js }\n'],
+    /helm\/values\.yaml: cannot read the merge key `<<`\. Accepted: /
+  ],
+  [
+    'a merge key with an alias',
+    [
+      VALUES,
+      "spec:\n        shareScope: 'angular_22'\n      specs:\n        toast:\n",
+      "spec: &x\n        shareScope: 'angular_22'\n      specs:\n        toast:\n          <<: *x\n"
+    ],
+    /cannot read the merge key/
+  ],
+  [
+    'a key that is written twice',
+    [VALUES, 'path: /shell/', 'path: /x\n    path: /shell/'],
+    /is not valid YAML: Map keys/
+  ],
+  ['a second YAML document', [VALUES, '\napp:', '\napp: {}\n---\napp:'], /is not valid YAML: .*multiple documents/],
+  ['an nginx file with its own slash', [NGINX, 'HREFshell-bff', 'HREF/shell-bff'], /cannot read `@@APP_BASE_HREF\/`/],
+  [
+    'an nginx file without the path',
+    [NGINX, '@@APP_BASE_HREF', '/shell/'],
+    /locations\.conf: found no `@@APP_BASE_HREF`/
+  ],
   ['no Angular version', ['package-lock.json', '@angular/core', 'other'], /version of @angular\/core/]
 ]
 

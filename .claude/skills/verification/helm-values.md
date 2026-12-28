@@ -12,7 +12,8 @@ Two rules hold for everything below:
 Do this, in order:
 
 1. Run `git add` for every file you changed.
-2. Look at the output and go to the first section below whose title is in the output.
+2. Look at the output and go to the first section below whose title is in the output. No title is in the output: stop and
+   ask a person.
 3. Do what the section says, then run `node tools/helm-values.js` again. It prints `PASSED`: done. Otherwise go back to
    step 2. After ten runs without `PASSED`: stop and ask a person.
 
@@ -61,12 +62,12 @@ text is in the output, do it for one line, and run the command again. Do not wor
 
 ### Who wrote the value
 
-Three sections below use this command. Put the expected value into the first line, without its quotes. For a slot, also
-leave out `.start`, `.center` or `.end` at its end. Example: `onecx-shell-header`.
+Three sections below use this command. It ignores `helm/` and `*.spec.ts`. Put the expected value into the first line,
+without its quotes. For a slot, also leave out `.start`, `.center` or `.end` at its end. Example: `onecx-shell-header`.
 
 ```sh
 v='onecx-shell-header'
-changed() { git diff --merge-base origin/main -- . ':!helm' | grep "^$1" | grep -qE "[\"'\`]$v(\.start|\.center|\.end)?[\"'\`]"; }
+changed() { git diff --merge-base origin/main -- . ':!helm' ':!*.spec.ts' | grep "^$1" | grep -qE "[\"'\`]$v(\.start|\.center|\.end)?[\"'\`]"; }
 if changed + && ! changed -; then echo MINE; else echo MAIN; fi
 ```
 
@@ -75,14 +76,31 @@ if changed + && ! changed -; then echo MINE; else echo MAIN; fi
 "Your task contains the value" means below: the text of your task contains exactly what you wrote into `v`, without `./`
 at its start, and no letter, digit or `-` stands directly before or after it.
 
+### Restore the old name
+
+Two sections below send you here with an old name. Put it into the first line, without its quotes and without `.start`,
+`.center` or `.end` at its end.
+
+```sh
+old='onecx-shell-header'
+changed() { git diff --merge-base origin/main -- . ':!helm' ':!*.spec.ts' | grep "^$1" | grep -qE "[\"'\`]$old(\.start|\.center|\.end)?[\"'\`]"; }
+if changed - && ! changed +; then echo RESTORE; else echo ASK; fi
+```
+
+- It prints `RESTORE`: in the code, replace the value in `v` with the old name. Do not change `helm/values.yaml`. Write
+  this line into the pull request under "Please look at": `Restored <old name>, was <value in v>`.
+- It prints `ASK`: change nothing, stop and ask a person.
+
 ### A tag or a module name
 
 1. The line offers two values with `or`: stop and ask a person.
 2. Run the command of "Who wrote the value".
    - It prints `MAIN`: write the expected value at the path in `helm/values.yaml`.
    - It prints `MINE` and your task contains the value: write the expected value at the path in `helm/values.yaml`.
-   - It prints `MINE` and your task does not contain the value: put the value from main back into the code. Do not change
-     `helm/values.yaml`.
+   - It prints `MINE`, your task does not contain the value, and your task asks for another name of a tag or a module:
+     stop and ask a person.
+   - It prints `MINE`, and none of the points above is true: the old name is the value after `found`. See "Restore the
+     old name".
 
 ### A module without an entry
 
@@ -97,16 +115,18 @@ Run the command of "Who wrote the value".
 ### A slot without an entry
 
 1. Run the command of "Who wrote the value". It prints `MAIN`: add the slot, see "Add a slot".
-2. It prints `MINE`: look for the text `the name of a slot in use` in the output of `node tools/helm-values.js`.
-   - The output does not contain it: the slot is new. Add it, see "Add a slot".
-   - The output contains it, and your task contains the value: add the slot, see "Add a slot".
-   - The output contains it, and your task does not contain the value: run `git diff --merge-base origin/main -- . ':!helm'`
-     and find the `+` line with the value. The block is this line and all `-` and `+` lines directly above and below it,
-     up to the next line without `-` or `+`. Take the first point that is true:
-     - No `-` line in the block contains a slot name: add the slot, see "Add a slot".
-     - Exactly one `-` line and exactly one `+` line in the block contain a slot name: put the name from the `-` line back
-       into the code. Do not change `helm/values.yaml`.
-     - Anything else: stop and ask a person.
+2. It prints `MINE`: take the first point that is true.
+   - Your task contains the value: add the slot, see "Add a slot".
+   - Your task asks for another name of a slot: stop and ask a person.
+   - Your task contains a name for a new slot: stop and ask a person.
+   - None of the points above is true: do number 3.
+3. Run `git diff --merge-base origin/main -- . ':!helm' ':!*.spec.ts'` and find the `+` line with the value. The block is
+   this line and all `-` and `+` lines directly above and below it, up to the next line without `-` or `+`. Take the
+   first point that is true:
+   - No `-` line in the whole output of this command contains a slot name: add the slot, see "Add a slot".
+   - Exactly one `-` line and exactly one `+` line in the block contain a slot name: the old name is the name in the `-`
+     line. See "Restore the old name".
+   - Anything else: stop and ask a person.
 
 ### Add a slot
 

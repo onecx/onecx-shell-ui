@@ -65,17 +65,17 @@ r="RUN 5 6 7"; for v in "$CI" "$FORCE_CI_COMMIT_HOOKS"; do case "$v" in ""|false
 
 ### Step B: the commands
 
-| #   | Command                                                                          | Success                                                            | In the PR check? |
-| --- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ---------------- |
-| 1   | `npm run prettier:all` (whole repository)                                        | exit 0                                                             | yes              |
-| 2   | guardrail, see below                                                             | `PASSED` with more than 0 files                                    | **no**           |
-| 3   | `npm run lint` (`src/` only)                                                     | `0 errors` (warnings exist on main)                                | yes              |
-| 4   | `npx vitest run <path to spec> --coverage.enabled=false` while working           | `Tests  N passed`                                                  | part of 5        |
-| 5   | `npm run test:ci` (spec types, Vitest, `test:tools`; 6 GB)                       | no failed suite, no `ERROR: Coverage` line, `ℹ fail 0`             | yes              |
-| 5b  | `npm run test:mutation` on the changed code, see section 3                       | no `Survived` or `NoCoverage` mutant in your lines                 | reports only     |
-| 6   | `npm run build` (preloaders, then shell)                                         | `Successfully ran target build for project onecx-shell-ui`, exit 0 | yes              |
-| 7   | `npm run sonar`                                                                  | `no issues on new or changed lines`                                | Sonar gate       |
-| 8   | browser check: the built shell with a mock BFF, [running-app.md](running-app.md) | every line `PASS`                                                  | **no**           |
+| #   | Command                                                                          | Success                                                                 | In the PR check? |
+| --- | -------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ---------------- |
+| 1   | `npm run prettier:all` (whole repository)                                        | exit 0                                                                  | yes              |
+| 2   | guardrail, see below                                                             | `PASSED` with more than 0 files                                         | **no**           |
+| 3   | `npm run lint` (`src/` only)                                                     | `0 errors` (warnings exist on main)                                     | yes              |
+| 4   | `npx vitest run <path to spec> --coverage.enabled=false` while working           | `Tests  N passed`                                                       | part of 5        |
+| 5   | `npm run test:ci` (spec types, Vitest, coverage, `test:tools`; 6 GB)             | no failed suite, no `ERROR: Coverage` or `ERROR: code` line, `ℹ fail 0` | yes              |
+| 5b  | `npm run test:mutation` on the changed code, see section 3                       | no `Survived` or `NoCoverage` mutant in your lines                      | reports only     |
+| 6   | `npm run build` (preloaders, then shell)                                         | `Successfully ran target build for project onecx-shell-ui`, exit 0      | yes              |
+| 7   | `npm run sonar`                                                                  | `no issues on new or changed lines`                                     | Sonar gate       |
+| 8   | browser check: the built shell with a mock BFF, [running-app.md](running-app.md) | every line `PASS`                                                       | **no**           |
 
 - Guardrail (no code files: "not run"): rules and testing rules are in [copilot-instructions.md](../../../.github/copilot-instructions.md).
   It needs a 6 GB heap, or it runs out of memory (exit 134). Allow 15 minutes. Not 0: do not commit.
@@ -150,19 +150,23 @@ For each uncovered place:
    import of the file for code outside a function.
 2. If something runs the code, add a test that goes through it, with an input that reaches the uncovered place, and
    check the result.
-3. If nothing runs the code, or no input can reach the branch, delete that code. Do not reach it from a test through
-   private access (`as any`, `['name']`) or a new export.
+3. If nothing runs the code, delete it. If no input can reach a branch, delete the condition and that branch, and keep
+   the branch that runs. Example: the condition of `if (a) { b() }` is always true: only `b()` stays. Do not reach
+   it from a test through private access (`as any`, `['name']`) or a new export.
 4. If you are not sure whether something runs the code, do not delete it. Stop and ask a person.
 5. Run command 5 of section 2 again.
 
 Do not change `vitest.config.mts` and do not add a coverage ignore comment (`v8 ignore`, `c8 ignore`,
 `istanbul ignore`, `node:coverage`).
 
-`no code escapes it` in the list of failed tests: each line below it that looks like `+   'src/…: <message>'` names a
-file and its problem. Do the fix for that message from the table in
-[vitest.md](../../../docs/testing/vitest.md#code-that-would-not-be-counted), then run command 5 again. If there is no
-such line, or if `leave out the same files` failed, undo your change of `vitest.config.mts` and
-`sonar-project.properties`.
+`ERROR: code is not counted`: each line below it is `<file>: <message>`. Do the fix for that message from the table in
+[vitest.md](../../../docs/testing/vitest.md#code-that-would-not-be-counted), then run command 5 again.
+
+One of these names in the list of failed tests: undo your change of `vitest.config.mts` and `sonar-project.properties`,
+then run command 5 again.
+
+- `the threshold is 100%`
+- `leave out the same files`
 
 A guardrail number over its limit may stay but not grow: move code into a new file, keep the test, or ask.
 **Stop and ask a person** (except for the "Known failure" in [running-app.md](running-app.md#run-your-changed-lines)) when: the same check still fails after three different fixes; it also fails on main;

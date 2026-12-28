@@ -1,4 +1,4 @@
-const PRIMENG_THEME_LISTENER_REPLACEMENTS = [
+export const PRIMENG_THEME_LISTENER_REPLACEMENTS = [
   {
     search: "ThemeService\\.off\\('theme:change',\\s*this\\._themeScopedListener\\)",
     replace: 'this._offThemeChangeListener?.(this._themeScopedListener)'
@@ -31,15 +31,3 @@ const PRIMENG_THEME_LISTENER_REPLACEMENTS = [
       '}'
   }
 ]
-
-function patchPrimeNgBaseComponentSource(source) {
-  return PRIMENG_THEME_LISTENER_REPLACEMENTS.reduce(
-    (current, { search, replace }) => current.replace(new RegExp(search, 'g'), replace),
-    source
-  )
-}
-
-module.exports = {
-  PRIMENG_THEME_LISTENER_REPLACEMENTS,
-  patchPrimeNgBaseComponentSource
-}

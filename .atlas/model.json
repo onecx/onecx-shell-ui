@@ -177,7 +177,7 @@
                 "paths": [
                   "pre_loaders/angular-*/**",
                   "pre_loaders/angular-preloader-webpack.config.ts",
-                  "pre_loaders/primeng-theme-listener-patch.js"
+                  "pre_loaders/primeng-theme-listener-patch.ts"
                 ]
               },
               {
@@ -287,7 +287,7 @@
   ],
   "notes": {
     "pre_loaders/angular-preloader-webpack.config.ts": "Shared webpack setup of the Angular preloaders.",
-    "pre_loaders/primeng-theme-listener-patch.js": "Patches PrimeNG so theme listeners can be removed.",
+    "pre_loaders/primeng-theme-listener-patch.ts": "Patches PrimeNG so theme listeners can be removed.",
     "src/app/remotes/shell-toast/shell-toast.component.harness.ts": "Test setup and helpers of the toast specs.",
     "src/app/scope-polyfill/scoped-sheet.fixtures.ts": "Scoped stylesheet fixtures for polyfill specs.",
     "src/app/scope-polyfill/polyfill.fixtures.ts": "Sheet, DOM and observer helpers for the polyfill mode specs.",

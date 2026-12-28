@@ -48,41 +48,47 @@ generates do not work with `@angular/build` 22.3. Vite handles the ESM-only depe
 
 Do not lower a threshold, add a coverage ignore comment or leave out a file.
 
-Counted are all TypeScript files in `src/`, also those that no spec loads, and `source-patch.loader.js` (`measured` in
-`vitest.config.mts`). Left out are (`notMeasured`):
+Counted are all TypeScript files in `src/` and `pre_loaders/`, also those that no spec loads, and
+`source-patch.loader.js` (`measured` in `vitest.config.mts`). Left out are (`notMeasured`):
 
-- generated code: `src/app/shared/generated/`
+- generated code: `src/app/shared/generated/` and `pre_loaders/*/src/dummy.ts`
 - test support: `*.spec.ts`, `*.harness.ts`, `*.fixtures.ts`, `*.fake.ts`, `axe-helper.ts` and `test-setup.ts`
 
-Other code outside `src/` is not counted. It builds, checks or serves the shell, or preloads the libraries of
-microfrontends:
+Other code is not counted. It builds, checks or serves the shell:
 
-| Files                                                                      | Checked by                                                                                                                                        |
-| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pre_loaders/`                                                             | the build, tool tests of the webpack configurations and the theme listener patch, and for the shell's Angular version the pre-loader parity check |
-| `rspack.*.ts`, `module-federation.config.ts`                               | the build, the pre-loader parity check                                                                                                            |
-| `scripts/`, `*.sh`                                                         | the build                                                                                                                                         |
-| `create-dummies.js`, `tools/`, `.github/scripts/`, `.claude/skills/atlas/` | tool tests (`npm run test:tools`), without a coverage threshold                                                                                   |
-| `vitest.config.mts`                                                        | `tools/coverage-scope.test.cjs`                                                                                                                   |
-| `proxy*.js`, `eslint.config.mjs`, `stryker.config.mjs`                     | no test, only by using them                                                                                                                       |
+| Files                                                                      | Checked by                                                      |
+| -------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `rspack.*.ts`, `module-federation.config.ts`                               | the build, the pre-loader parity check                          |
+| `scripts/`, `*.sh`                                                         | the build                                                       |
+| `create-dummies.js`, `tools/`, `.github/scripts/`, `.claude/skills/atlas/` | tool tests (`npm run test:tools`), without a coverage threshold |
+| `vitest.config.mts`                                                        | `tools/coverage-scope.test.cjs`                                 |
+| `proxy*.js`, `eslint.config.mjs`, `stryker.config.mjs`                     | no test, only by using them                                     |
 
 ### Code that would not be counted
 
-`tools/coverage-scope.test.cjs` (part of `npm run test:ci`) fails when code escapes the threshold:
+`npm run test:ci` runs `node tools/coverage-scope.js` after the specs. It prints `ERROR: code is not counted` and one line
+`<file>: <message>` for each way in which code escapes the threshold:
 
-| Message                                                           | Fix                                                                                                                                          |
-| ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `contains a coverage ignore comment`                              | delete the comment, then test or delete the code                                                                                             |
-| `not measured, code in src/ has to be a .ts file`                 | code: rename the file to `.ts`; font, image or text: add its extension to `RESOURCE` in `tools/coverage-scope.js`                            |
-| `is test support and not measured`                                | move the imported code into a new `.ts` file whose name does not end in `.spec.ts`, `.harness.ts`, `.fixtures.ts` or `.fake.ts`, and test it |
-| `is outside src/ and not measured`                                | move the imported code into `src/` and test it                                                                                               |
-| `not listed in src/app/shared/generated/.openapi-generator/FILES` | move the file out of `src/app/shared/generated/` and test it                                                                                 |
-| `not included by tsconfig.spec.json`                              | undo the change of `tsconfig.spec.json`                                                                                                      |
-| `no measured file found`                                          | undo the change of `measured` in `vitest.config.mts`                                                                                         |
+| Message                                                           | Fix                                                                                                                                                    |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `contains a coverage ignore comment`                              | delete the comment, then test or delete the code                                                                                                       |
+| `not measured, code has to be a .ts file`                         | code: rename the file to `.ts`; font, image or text: add its extension to `RESOURCE` in `tools/coverage-scope.js`                                      |
+| `not matched by measured in vitest.config.mts`                    | undo the change of `measured` in `vitest.config.mts`                                                                                                   |
+| `imports <other file>, which is not measured`                     | move the imported code into a new `.ts` file in `src/` whose name does not end in `.spec.ts`, `.harness.ts`, `.fixtures.ts` or `.fake.ts`, and test it |
+| `missing in the coverage report, Vitest did not count it`         | rename the file if its path contains `vite.config.` or `vitest.config.`; otherwise undo the change of `tsconfig.spec.json` or `vitest.config.mts`      |
+| `not listed in src/app/shared/generated/.openapi-generator/FILES` | move the file out of `src/app/shared/generated/` and test it                                                                                           |
+| `no measured file found`                                          | undo the change of `measured` in `vitest.config.mts`                                                                                                   |
 
-The same test compares `notMeasured` with `sonar.coverage.exclusions` in `sonar-project.properties`. Sonar gets the
-specs from `sonar.test.inclusions`, so they are not in its list. Do not change a list to make a check pass. If a person
+`tools/coverage-scope.test.cjs` compares the `src/` entries of `notMeasured` with `sonar.coverage.exclusions` in
+`sonar-project.properties`. Sonar analyses only `src/` and gets the specs from `sonar.test.inclusions`, so they are not in its list. Do not change a list to make a check pass. If a person
 asks for a change, change both places in the same commit.
+
+### Pre-loaders
+
+The specs in `pre_loaders/*.spec.ts` need the packages of the pre-loaders: run `npm ci` without `--ignore-scripts`. They
+load the real configurations. Only what exists inside the webpack build is replaced (`preLoaderBuild` in
+`vitest.config.mts`): the Nx and module federation packages by `build-packages.fake.ts`, the generated `dummy.ts` by
+`dummy.fake.ts`. A new pre-loader folder is tested without a change of `pre-loaders.spec.ts`, except its devtool.
 
 ## CI and Sonar
 

@@ -150,3 +150,29 @@ describe('GlobalErrorComponent translation load errors', () => {
     error.mockRestore()
   })
 })
+
+describe('GlobalErrorComponent unusable translations', () => {
+  it('given an empty heading translation, when the page renders, then the English default heading stays', () => {
+    configureRenderTestBed()
+    const translate = TestBed.inject(TranslateService)
+    translate.setTranslation('de', { GLOBAL_ERROR: { ...DE_TRANSLATIONS.GLOBAL_ERROR, TITLE: '' } })
+    translate.use('de')
+
+    const fixture = mountRendered()
+    fixture.detectChanges()
+
+    expect(fixture.nativeElement.querySelector('h1').textContent.trim()).toBe('Something went wrong')
+  })
+
+  it('given the heading key holds a group of texts, when the page renders, then the English default heading stays', () => {
+    configureRenderTestBed()
+    const translate = TestBed.inject(TranslateService)
+    translate.setTranslation('de', { GLOBAL_ERROR: { ...DE_TRANSLATIONS.GLOBAL_ERROR, TITLE: { SHORT: 'Fehler' } } })
+    translate.use('de')
+
+    const fixture = mountRendered()
+    fixture.detectChanges()
+
+    expect(fixture.nativeElement.querySelector('h1').textContent.trim()).toBe('Something went wrong')
+  })
+})

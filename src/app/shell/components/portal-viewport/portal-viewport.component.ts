@@ -7,6 +7,7 @@ import { TranslatePipe } from '@ngx-translate/core'
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy'
 import { AppStateService, Theme, ThemeService, UserService } from '@onecx/angular-integration-interface'
 import { AngularRemoteComponentsModule, SLOT_SERVICE } from '@onecx/angular-remote-components'
+import type { UserProfile } from '@onecx/integration-interface'
 import { combineLatest, filter, first, from, map, mergeMap, Observable, of, shareReplay } from 'rxjs'
 import { WorkspaceConfigBffService } from 'src/app/shared/generated/api/workspaceConfig.service'
 import { RoutesService } from '../../services/routes.service'
@@ -90,7 +91,7 @@ export class PortalViewportComponent implements OnInit {
   }
 
   constructor() {
-    this.applyUserLayoutSettings()
+    this.trackUserLayoutSettings()
     this.linkThemeFavicon()
     this.currentTheme$ = this.themeService.currentTheme$.asObservable()
     this.trackLogoLoadingFailure()
@@ -112,13 +113,14 @@ export class PortalViewportComponent implements OnInit {
     )
   }
 
-  private applyUserLayoutSettings(): void {
-    this.userService.profile$.pipe(untilDestroyed(this)).subscribe((profile) => {
-      const settings = profile?.accountSettings?.layoutAndThemeSettings
-      this.menuMode = (settings?.menuMode?.toLowerCase() as typeof this.menuMode | undefined) ?? this.menuMode
-      this.colorScheme =
-        (settings?.colorScheme?.toLowerCase() as typeof this.colorScheme | undefined) ?? this.colorScheme
-    })
+  private trackUserLayoutSettings(): void {
+    this.userService.profile$.pipe(untilDestroyed(this)).subscribe((profile) => this.applyUserLayoutSettings(profile))
+  }
+
+  private applyUserLayoutSettings(profile: UserProfile): void {
+    const settings = profile?.accountSettings?.layoutAndThemeSettings
+    this.menuMode = (settings?.menuMode?.toLowerCase() as typeof this.menuMode | undefined) ?? this.menuMode
+    this.colorScheme = (settings?.colorScheme?.toLowerCase() as typeof this.colorScheme | undefined) ?? this.colorScheme
   }
 
   private linkThemeFavicon(): void {
@@ -153,9 +155,11 @@ export class PortalViewportComponent implements OnInit {
   }
 
   private trackLogoLoadingFailure(): void {
-    this.logoLoadingEmitter.subscribe((loadingFailed) => {
-      this.themeLogoLoadingFailed = loadingFailed
-    })
+    this.logoLoadingEmitter.subscribe((loadingFailed) => this.setLogoLoadingFailed(loadingFailed))
+  }
+
+  private setLogoLoadingFailed(loadingFailed: boolean): void {
+    this.themeLogoLoadingFailed = loadingFailed
   }
 
   private readBlobAsDataURL(blob: Blob): Promise<FaviconDataUrl> {
@@ -170,9 +174,11 @@ export class PortalViewportComponent implements OnInit {
     this.appStateService.globalError$
       .pipe(untilDestroyed(this))
       .pipe(filter((i) => i !== undefined))
-      .subscribe((err: string | undefined) => {
-        console.error('global error')
-        this.globalErrMsg = err
-      })
+      .subscribe((err: string | undefined) => this.showGlobalError(err))
+  }
+
+  private showGlobalError(err: string | undefined): void {
+    console.error('global error')
+    this.globalErrMsg = err
   }
 }

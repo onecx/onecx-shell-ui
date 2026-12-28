@@ -98,6 +98,10 @@ export default [
       '@onecx/angular-linter-rules/no-subscribe-assignment': 'error'
     }
   },
+  {
+    files: ['**/*.spec.ts'],
+    rules: onecxAngularLinterRules.configs.testing.rules
+  },
   ...nx.configs['flat/angular-template'],
   {
     files: ['**/*.html'],

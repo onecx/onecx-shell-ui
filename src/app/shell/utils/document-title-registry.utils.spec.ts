@@ -4,7 +4,7 @@ describe('DocumentTitleRegistry', () => {
   let registry: DocumentTitleRegistry
   beforeEach(() => (registry = new DocumentTitleRegistry()))
 
-  it('given no entries, when resolving a location, then there is no title', () => {
+  it('given no entries, when resolving a location, then no title is found', () => {
     expect(registry.resolve('/admin/theme')).toBeUndefined()
   })
 

@@ -34,10 +34,19 @@ Run commands from the repository root. **Do this, in order:**
 | Preloaders (`pre_loaders/`)                                     | 1–3, 5, 6, 8         | use that version in 8                 |
 | Build and dependency files (`package*.json`, bundler, tsconfig) | all                  | use all versions in 8                 |
 | Scripts and workflows (`tools/`, `.github/`)                    | 1, 2, `test:tools`   | workflows: not run, not formatted     |
+| Deployment values (`helm/`)                                     | 1, `helm-values`     | see below the table                   |
 | **Anything else, or in doubt**                                  | all                  | section 3                             |
 
 **8 is also required** for changes to loading, routing or sharing: `src/app/shell/`, `src/main.ts`,
 `src/bootstrap.ts`, `src/app/app.module.ts`, `module-federation.config.ts`, `src/scope-polyfill/`. Several rows apply: take all. Added, moved or deleted a source file: follow the Atlas instructions in [AGENTS.md](../../../AGENTS.md).
+
+**`helm-values` is also required** for changes to `helm/`, `module-federation.config.ts`, `rspack.config.ts`,
+`src/app/remotes/`, the `@angular/core` or `@onecx/*` versions, or the name of a slot. Run `node tools/helm-values.js`:
+
+- `PASSED: helm/values.yaml matches the code`: done.
+- `FAILED: helm/values.yaml does not match the code`: each line names a path, the found and the expected value. Correct
+  that path, then run it again. Do not change `tools/helm-values*.js` to get green.
+- `FAILED: the check could not read what it compares`: stop and ask a person.
 
 ## 2. Commands, fast to slow
 

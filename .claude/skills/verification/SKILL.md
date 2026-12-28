@@ -65,18 +65,18 @@ r="RUN 5 6 7"; for v in "$CI" "$FORCE_CI_COMMIT_HOOKS"; do case "$v" in ""|false
 
 ### Step B: the commands
 
-| #   | Command                                                                          | Success                                                            | In the PR check? |
-| --- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ---------------- |
-| 1   | `npm run prettier:all` (whole repository)                                        | exit 0                                                             | yes              |
-| 2   | guardrail, see below                                                             | `PASSED` with more than 0 files                                    | **no**           |
-| 3   | `npm run lint` (`src/` only)                                                     | `0 errors` (warnings exist on main)                                | yes              |
-| 4   | `npx vitest run <path to spec> --coverage.enabled=false` while working           | `Tests  N passed`                                                  | part of 5        |
-| 5   | `npm run test:ci` (spec types, Vitest, `test:tools`; 6 GB)                       | no failed suite, `ℹ fail 0`                                        | yes              |
-| 5b  | `npm run test:mutation -- --mutate <changed sources>` before `git commit`        | see section 3                                                      | part of 5c       |
-| 5c  | `node tools/mutation-gate.js origin/main` after `git commit`                     | exit 0, see section 3                                              | yes              |
-| 6   | `npm run build` (preloaders, then shell)                                         | `Successfully ran target build for project onecx-shell-ui`, exit 0 | yes              |
-| 7   | `npm run sonar`                                                                  | `no issues on new or changed lines`                                | Sonar gate       |
-| 8   | browser check: the built shell with a mock BFF, [running-app.md](running-app.md) | every line `PASS`                                                  | **no**           |
+| #   | Command                                                                                  | Success                                                            | In the PR check? |
+| --- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ---------------- |
+| 1   | `npm run prettier:all` (whole repository)                                                | exit 0                                                             | yes              |
+| 2   | guardrail, see below                                                                     | `PASSED` with more than 0 files                                    | **no**           |
+| 3   | `npm run lint` (`src/` only)                                                             | `0 errors` (warnings exist on main)                                | yes              |
+| 4   | `npx vitest run <path to spec> --coverage.enabled=false` while working                   | `Tests  N passed`                                                  | part of 5        |
+| 5   | `npm run test:ci` (spec types, Vitest, `test:tools`; 6 GB)                               | no failed suite, `ℹ fail 0`                                        | yes              |
+| 5b  | `npm run test:mutation -- --ignoreStatic --mutate <changed sources>` before `git commit` | see section 3                                                      | part of 5c       |
+| 5c  | `node tools/mutation-gate.js origin/main` after `git commit`                             | exit 0, see section 3                                              | yes              |
+| 6   | `npm run build` (preloaders, then shell)                                                 | `Successfully ran target build for project onecx-shell-ui`, exit 0 | yes              |
+| 7   | `npm run sonar`                                                                          | `no issues on new or changed lines`                                | Sonar gate       |
+| 8   | browser check: the built shell with a mock BFF, [running-app.md](running-app.md)         | every line `PASS`                                                  | **no**           |
 
 - Guardrail (no code files: "not run"): rules and testing rules are in [copilot-instructions.md](../../../.github/copilot-instructions.md).
   It needs a 6 GB heap, or it runs out of memory (exit 134). Allow 15 minutes. Not 0: do not commit.
@@ -115,23 +115,30 @@ r="RUN 5 6 7"; for v in "$CI" "$FORCE_CI_COMMIT_HOOKS"; do case "$v" in ""|false
      `src/app/path/a.ts,src/app/path/b.ts`. List only `.ts` files under `src/app/` and `src/scope-polyfill/`, but no
      file from `src/app/shared/generated/`. For a changed `*.spec.ts`, `*.harness.ts`, `*.fixtures.ts` or `*.fake.ts`,
      list the source it tests instead. If the list is empty, skip 5b. Never run 5b without `--mutate`. If it prints
-     `No tests were executed`, no spec loads the source: add a spec. Kill every `Survived` and `NoCoverage` mutant on
-     your lines before `git commit`. Ignore the other lines.
-  2. Run `git commit`, then 5c, then 8 if it is still open. 5c sees committed changes only. Exit 0: skip steps 3 to 6.
-  3. Exit 1: handle only the mutants between `## Mutation check: failed` and `## Mutation testing`. Ignore those below
-     `Accepted in` and `Entries of`.
-     - Below `The tests noticed these mutants before`: put back the assertion or test you removed.
+     `No tests were executed`, no spec loads the source: add a spec. Try to kill every mutant on your lines that is
+     listed as `Survived` or `NoCoverage`. Ignore the other lines. If no test can notice a mutant and simplifying the
+     code would change the behaviour, leave it and handle the next mutant. After the last mutant: if you changed a file
+     in this step, do step 5 now, before `git commit`. If you changed none, go to step 2.
+  2. Run every command on your list that is still open, except 5c. After `SKIP 5 6 7`, also leave out 5, 6, 7 and 8. Then
+     run `git commit`, then 5c. 5c sees committed changes only. If 5c exits 0, skip steps 3 to 6. After 5c, run 8 if it
+     is still open.
+  3. If 5c exits 1, first look for `Failed to start` in its output. If it is there, change nothing and run 5c again, at
+     most twice in total. If it still is there, go to step 6. If it is not there, handle only the mutants between
+     `## Mutation check: failed` and `## Mutation testing`. Ignore those below `Accepted in` and `Entries of`.
+     - Below `The tests noticed these mutants before`: put back the assertion or test you removed or changed. If you
+       removed and changed none, run 5c again, at most twice in total. If it still fails, go to step 6.
      - Below `A Stryker comment or setting hides these mutants`: remove that comment or setting.
      - Below `No test notices these mutants`: for `NoCoverage` add the missing test, for every other status add or
        sharpen an assertion on the behaviour.
-     - `It could not run` instead of mutants: read the text after it and the output above it. If that contains
-       `Failed to start`, run 5c again, at most twice. Otherwise, or if it still fails, follow section 4.
+     - `It could not run` instead of mutants: read the text after it and the output above it, and follow section 4.
   4. A mutant that no test can notice usually means redundant code: simplify the code. If that would change the
-     behaviour, go to step 6.
-  5. After every change, start again at the first command on your list, with the same rules from step A.
-  6. Exit 1 and the only mutants listed cannot be noticed by any test: do not change code or the list any more. Copy the
-     lines into the pull request under "Please look at", and stop. Stop means: report 5c as failed, do not run it again,
-     and go on with the next command on your list. See [mutation.md](../../../docs/testing/mutation.md).
+     behaviour, leave it and handle the next mutant.
+  5. After every change, start again at the first command on your list, with the same rules from step A (this replaces the
+     first sentence of section 4).
+  6. Do this step if step 3 sent you here, or if 5c exits 1 and the only mutants listed cannot be noticed by any test: do
+     not change code or the list any more. Copy the lines into the pull request under "Please look at", and stop. Stop
+     means: report 5c as failed, do not run it again unless you change a file later, and go on with the next command on
+     your list. See [mutation.md](../../../docs/testing/mutation.md).
 - **New behaviour:** a test that fails if the behaviour is missing. Show it the same way.
 - **Refactoring:** existing tests stay unchanged. Otherwise explain every changed test.
 - **Command 8 on your list:** your changed lines must run in the browser. Follow

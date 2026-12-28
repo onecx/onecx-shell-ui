@@ -129,3 +129,17 @@ test('given a mutant that spans lines, when checking, then the whole lines are s
 
   assert.ok(text.includes('`first() second()` became `first{}`'))
 })
+
+test('given a source with a line break that git does not count, when checking, then it is refused', () => {
+  for (const lineBreak of ['\u2028', '\u2029', '\r']) {
+    const files = { [FILE]: { source: `first()${lineBreak}second()`, mutants: [mutant('Killed', 1)] } }
+
+    assert.throws(() => check(options({ mutate: () => ({ files }) })), /a\.ts contains a line break/)
+  }
+})
+
+test('given a source with Windows line breaks, when checking, then it is accepted', () => {
+  const files = { [FILE]: { source: 'first()\r\nsecond()', mutants: [mutant('Killed', 1)] } }
+
+  assert.equal(check(options({ mutate: () => ({ files }) })).failed, false)
+})

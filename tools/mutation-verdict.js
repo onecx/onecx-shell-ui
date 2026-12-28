@@ -6,10 +6,17 @@ const { allMutants, describe, isStatic, isUndetected } = require('./mutation-sum
 // Only a Stryker comment or setting ignores a mutant that is not static.
 const isHidden = (mutant) => mutant.status === 'Ignored' && !isStatic(mutant)
 
+// The parser of Stryker ends a line at these characters, git does not: the line numbers of the two would differ.
+const OTHER_LINE_BREAK = /\r(?!\n)|\u2028|\u2029/
+
 // `original` is the text of the whole lines the mutant is on, `mutated` the same lines with the mutant.
 function withText(report, mutant) {
   const { start, end } = mutant.location
-  const lines = report.files[mutant.file].source.split('\n').slice(start.line - 1, end.line)
+  const { source } = report.files[mutant.file]
+  if (OTHER_LINE_BREAK.test(source)) {
+    throw new Error(`${mutant.file} contains a line break other than LF or CRLF, remove or escape it`)
+  }
+  const lines = source.split('\n').slice(start.line - 1, end.line)
   const text = lines.join('\n')
   const rest = lines.at(-1).slice(end.column - 1)
   const mutated = `${text.slice(0, start.column - 1)}${mutant.replacement}${rest}`

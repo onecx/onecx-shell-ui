@@ -52,7 +52,7 @@ function existedBefore(changes, exists) {
 // that time: they may have moved, or a new source may have a name that fits the test better.
 function changedTests(changes, exists) {
   const existed = existedBefore(changes, exists)
-  const moved = new Map(changes.map(({ before, after }) => [before, after]))
+  const moved = new Map(changes.filter(({ before }) => before).map(({ before, after }) => [before, after]))
   const nowAt = (source) => (moved.has(source) ? moved.get(source) : source)
   return changes
     .filter(({ before, after }) => [before, after].some((file) => file && isTest(file)))

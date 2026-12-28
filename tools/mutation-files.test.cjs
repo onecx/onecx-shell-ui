@@ -119,3 +119,9 @@ test('given changed files that are neither mutated nor tests, when planning, the
 
   assert.deepEqual(plan(...changes).notMutated, [template, 'src/main.ts'])
 })
+
+test('given a changed spec without a source and a new source, when planning, then the spec is unmatched', () => {
+  const spec = 'src/app/a/zzz.spec.ts'
+
+  assert.deepEqual(plan({ after: 'src/app/a/focus.service.ts' }, modified(spec)).unmatched, [spec])
+})

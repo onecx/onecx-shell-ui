@@ -22,3 +22,15 @@ test('given a timed out and an uncovered mutant, when summarised, then only the 
 test('given no valid mutant, when summarised, then that is said', () => {
   assert.equal(mutationSummary(report()), '## Mutation testing\n\nNo mutants to test.\n')
 })
+
+test('given ignored static mutants, when summarised, then their number is shown', () => {
+  const ignored = { ...mutant('Ignored', 1), static: true, coveredBy: [] }
+
+  assert.match(mutationSummary(report(ignored, mutant('Killed', 2))), /Static mutants on unchanged lines ignored: 1\./)
+})
+
+test('given a mutant that crashed the tests, when summarised, then it is undetected and its reason is shown', () => {
+  const crashed = { ...mutant('RuntimeError', 1), statusReason: 'worker\n  exited' }
+
+  assert.match(mutationSummary(report(crashed)), /- RuntimeError: src\/app\/a\.ts:1 StringLiteral \(worker exited\)\n$/)
+})

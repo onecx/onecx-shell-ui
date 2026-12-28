@@ -1,82 +1,84 @@
-// Finds code that the coverage threshold would silently not count. `npm run test:ci` runs it on this repository
-// through coverage-scope.test.cjs, see docs/testing/vitest.md.
+// Finds code that the coverage threshold would silently not count. `npm run test:ci` runs it on this repository after
+// the specs, because it also reads their coverage report. See docs/testing/vitest.md.
 const { execFileSync } = require('node:child_process')
 const fs = require('node:fs')
 const path = require('node:path')
 const ts = require('typescript')
 
 const GENERATED = 'src/app/shared/generated/'
-const RESOURCE = /(\.(css|gif|html|ico|jpg|json|md|png|scss|svg|webp|woff2|yaml)|\/\.gitkeep)$/
+const REPORT = 'reports/coverage/coverage-final.json'
+const RESOURCE = /(\.(css|gif|html|ico|jpg|json|md|npmrc|png|scss|svg|webp|woff2|yaml)|\/\.gitkeep)$/
 const IGNORE_COMMENT = /(istanbul|[cv]8|node:coverage)\s+(ignore|disable|enable)/i
 
 const matchesAny = (file, patterns) => patterns.some((pattern) => path.matchesGlob(file, pattern))
+const isInScope = (file, { measured }) => /^(src|pre_loaders)\//.test(file) || matchesAny(file, measured)
+const isCounted = (file, { measured, notMeasured }) => matchesAny(file, measured) && !matchesAny(file, notMeasured)
 
-/** The repository path of an import, or undefined for a package. */
-function importedPath(file, specifier, topLevel) {
-  const name = specifier.replace(/\?.*$/, '')
-  if (name.startsWith('.')) return path.posix.join(path.posix.dirname(file), name)
-  return topLevel.has(name.split('/')[0]) ? path.posix.normalize(name) : undefined
-}
-
-function localImports(file, { files, read }) {
-  const topLevel = new Set(files.filter((name) => name.includes('/')).map((name) => name.split('/')[0]))
+/** The code files of the repository that a file imports, resolved with its tsconfig.json. */
+function localImports(file, { root, files, read, compilerOptions }) {
+  const inRepository = (name) => path.relative(root, name)
+  const host = {
+    fileExists: (name) => files.includes(inRepository(name)),
+    readFile: (name) => read(inRepository(name))
+  }
+  const options = { ...compilerOptions(file), allowJs: true }
   return ts
     .preProcessFile(read(file), true, true)
-    .importedFiles.map(({ fileName }) => importedPath(file, fileName, topLevel))
+    .importedFiles.map(({ fileName }) => fileName.replace(/\?.*$/, ''))
+    .map((name) => ts.resolveModuleName(name, path.join(root, file), options, host).resolvedModule)
     .filter(Boolean)
-}
-
-function resolveSource(imported, files) {
-  const candidates = [imported, `${imported}.ts`, `${imported}/index.ts`, imported.replace(/\.[cm]?js$/, '.ts')]
-  return candidates.find((candidate) => files.includes(candidate)) ?? imported
+    .map(({ resolvedFileName }) => inRepository(resolvedFileName))
 }
 
 function importProblems(file, scope) {
   return localImports(file, scope)
-    .map((imported) => resolveSource(imported, scope.files))
-    .flatMap((imported) => {
-      if (!imported.startsWith('src/')) return [`${file}: imports ${imported}, which is outside src/ and not measured`]
-      if (imported.startsWith(GENERATED) || !matchesAny(imported, scope.notMeasured)) return []
-      return [`${file}: imports ${imported}, which is test support and not measured`]
-    })
+    .filter((imported) => !RESOURCE.test(imported) && !imported.startsWith(GENERATED) && !isCounted(imported, scope))
+    .map((imported) => `${file}: imports ${imported}, which is not measured`)
 }
 
-function generatedProblems(file, { generated }) {
-  return generated.includes(file)
-    ? []
-    : [`${file}: not listed in ${GENERATED}.openapi-generator/FILES, so it is not generated`]
-}
-
-function measuredProblems(file, { compiled, read }) {
+function measuredProblems(file, scope) {
   return [
-    ...(file.endsWith('.ts') && !compiled.includes(file) ? [`${file}: not included by tsconfig.spec.json`] : []),
-    ...(IGNORE_COMMENT.test(read(file)) ? [`${file}: contains a coverage ignore comment`] : [])
+    ...(scope.reported.includes(file) ? [] : [`${file}: missing in the coverage report, Vitest did not count it`]),
+    ...(IGNORE_COMMENT.test(scope.read(file)) ? [`${file}: contains a coverage ignore comment`] : []),
+    ...importProblems(file, scope)
   ]
 }
 
+function notMatchedProblem(file) {
+  return file.endsWith('.ts')
+    ? `${file}: not matched by measured in vitest.config.mts`
+    : `${file}: not measured, code has to be a .ts file`
+}
+
 function sourceProblems(file, scope) {
-  if (file.startsWith(GENERATED)) return generatedProblems(file, scope)
-  if (RESOURCE.test(file)) return []
-  if (matchesAny(file, scope.notMeasured)) return []
-  if (!matchesAny(file, scope.measured)) return [`${file}: not measured, code in src/ has to be a .ts file`]
-  return [...measuredProblems(file, scope), ...importProblems(file, scope)]
+  if (file.startsWith(GENERATED)) {
+    return scope.generated.includes(file) ? [] : [`${file}: not listed in ${GENERATED}.openapi-generator/FILES`]
+  }
+  if (RESOURCE.test(file) || matchesAny(file, scope.notMeasured)) return []
+  return matchesAny(file, scope.measured) ? measuredProblems(file, scope) : [notMatchedProblem(file)]
 }
 
 /** One message for each way in which code escapes the coverage threshold. */
 function coverageScopeProblems(scope) {
-  const sources = scope.files.filter((file) => file.startsWith('src/') || matchesAny(file, scope.measured))
-  if (!sources.some((file) => matchesAny(file, scope.measured))) return ['no measured file found']
-  return sources.flatMap((file) => sourceProblems(file, scope))
+  if (!scope.files.some((file) => isCounted(file, scope))) return ['no measured file found']
+  return scope.files.filter((file) => isInScope(file, scope)).flatMap((file) => sourceProblems(file, scope))
 }
 
-function failOnConfig(message) {
-  throw new Error(`tsconfig.spec.json: ${JSON.stringify(message)}`)
+/** The options of the nearest tsconfig.json, which are the ones the build of the file uses. */
+function readCompilerOptions(file) {
+  const config = ts.findConfigFile(path.dirname(file), ts.sys.fileExists)
+  const fail = ({ messageText }) => {
+    throw new Error(`${config}: ${ts.flattenDiagnosticMessageText(messageText, '\n')}`)
+  }
+  return ts.getParsedCommandLineOfConfigFile(config, {}, { ...ts.sys, onUnRecoverableConfigFileDiagnostic: fail })
+    .options
 }
 
-function compiledFiles(root) {
-  const host = { ...ts.sys, onUnRecoverableConfigFileDiagnostic: ({ messageText }) => failOnConfig(messageText) }
-  const { fileNames } = ts.getParsedCommandLineOfConfigFile(path.join(root, 'tsconfig.spec.json'), {}, host)
-  return fileNames.map((file) => path.relative(root, file))
+/** The files that Vitest counted. */
+function readReport(root) {
+  const file = path.join(root, REPORT)
+  if (!fs.existsSync(file)) throw new Error(`${REPORT} is missing: run \`npm run test:ci\``)
+  return Object.keys(JSON.parse(fs.readFileSync(file, 'utf8'))).map((source) => path.relative(root, source))
 }
 
 /** Reads what `coverageScopeProblems` needs from the repository. `coverage` is the one of vitest.config.mts. */
@@ -87,11 +89,13 @@ function readScope(root, coverage) {
     encoding: 'utf8'
   })
   return {
+    root,
     files: listed.split('\0').filter((file) => file && fs.existsSync(path.join(root, file))),
     read,
+    compilerOptions: (file) => readCompilerOptions(path.join(root, file)),
     measured: coverage.include,
     notMeasured: coverage.exclude,
-    compiled: compiledFiles(root),
+    reported: readReport(root),
     generated: ['.openapi-generator/FILES', '.openapi-generator/VERSION']
       .concat(read(`${GENERATED}.openapi-generator/FILES`).split('\n').filter(Boolean))
       .map((file) => GENERATED + file)
@@ -105,4 +109,21 @@ function sonarList(properties, name) {
   return line.slice(name.length + 1).split(',')
 }
 
-module.exports = { coverageScopeProblems, readScope, sonarList, GENERATED }
+async function main() {
+  const root = path.join(__dirname, '..')
+  const { coverage } = (await import('../vitest.config.mts')).default.test
+  const problems = coverageScopeProblems(readScope(root, coverage))
+  if (problems.length === 0) return console.log('coverage-scope: all code is counted')
+  console.error(['ERROR: code is not counted', ...problems].join('\n'))
+  console.error('What to do: docs/testing/vitest.md, "Code that would not be counted"')
+  process.exitCode = 1
+}
+
+if (require.main === module) {
+  main().catch((error) => {
+    console.error(`ERROR: coverage-scope could not run: ${error.message}`)
+    process.exitCode = 1
+  })
+}
+
+module.exports = { coverageScopeProblems, readReport, sonarList, GENERATED }

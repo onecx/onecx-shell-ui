@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended"],
+  "extends": ["config:recommended", ":semanticCommitTypeAll(chore)"],
   "minimumReleaseAge": "30 days",
   "includePaths": ["package.json", "pre_loaders/**/package.json"],
   "separateMultipleMajor": true,
@@ -545,7 +545,6 @@
   "prConcurrentLimit": 5,
   "prHourlyLimit": 8,
   "semanticCommits": "enabled",
-  "commitMessagePrefix": "chore(deps):",
   "labels": ["dependencies"],
   "assigneesFromCodeOwners": true,
   "enabledManagers": ["npm"],

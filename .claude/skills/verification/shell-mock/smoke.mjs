@@ -6,6 +6,7 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { catalogue, preparedApps } from './apps.mjs'
+import { consoleLine, knownReason } from './known-console-errors.mjs'
 import { startServer } from './server.mjs'
 
 // Raise VERIFY_TIMEOUT_MS on a slow or busy machine.
@@ -41,7 +42,7 @@ function isBrokenFile(response) {
 function watch(page) {
   const seen = { errors: [], console: [] }
   page.on('pageerror', (error) => seen.errors.push(`uncaught: ${error.message}`))
-  page.on('console', (message) => message.type() === 'error' && seen.console.push(message.text()))
+  page.on('console', (message) => message.type() === 'error' && seen.console.push(consoleLine(message)))
   page.on('requestfailed', (request) => seen.errors.push(`request failed: ${request.url()}`))
   page.on('response', (response) => {
     if (isBrokenFile(response)) seen.errors.push(`${response.status()} ${response.url()}`)
@@ -49,8 +50,19 @@ function watch(page) {
   return seen
 }
 
-function take(seen) {
-  return { errors: seen.errors.splice(0), console: seen.console.splice(0) }
+function describe(line) {
+  const reason = knownReason(line)
+  return reason ? `console: ${line.slice(0, 200)} (known: ${reason})` : `unexpected console: ${line.slice(0, 1000)}`
+}
+
+// Prints and forgets what was seen since the last report. Errors and unknown console errors fail the step.
+function report(label, seen, failure) {
+  const errors = [failure, ...seen.errors.splice(0)].filter(Boolean)
+  const logged = [...new Set(seen.console.splice(0))]
+  const passed = errors.length === 0 && logged.every(knownReason)
+  console.log(`${passed ? 'PASS' : 'FAIL'} ${label}`)
+  for (const line of [...errors, ...logged.map(describe)]) console.log(`  ${line}`)
+  return passed
 }
 
 // Runs in the browser: the app element was bootstrapped by the expected Angular version and shows its page.
@@ -78,12 +90,7 @@ async function visit({ page, seen }, app, label) {
   let failure
   await openApp(page, app).catch((error) => (failure = error.message.split('\n')[0]))
   await page.screenshot({ path: join(SHOTS, `${label}.png`) })
-  const { errors, console: logged } = take(seen)
-  if (failure) errors.unshift(failure)
-  console.log(`${errors.length ? 'FAIL' : 'PASS'} ${label}: ${app.framework}`)
-  for (const line of errors) console.log(`  ${line}`)
-  for (const line of new Set(logged)) console.log(`  console: ${line.slice(0, 200)}`)
-  return errors.length === 0
+  return report(`${label}: ${app.framework}`, seen, failure)
 }
 
 async function startShell(page, origin, seen) {
@@ -94,12 +101,7 @@ async function startShell(page, origin, seen) {
     .catch(() => (failure = `the shell did not render, the browser is at ${page.url()}`))
   await page.waitForTimeout(3000)
   await page.screenshot({ path: join(SHOTS, 'shell.png') })
-  const { errors, console: logged } = take(seen)
-  if (failure) errors.unshift(failure)
-  console.log(`${errors.length ? 'FAIL' : 'PASS'} shell start`)
-  for (const line of [...errors, ...[...new Set(logged)].map((text) => `console: ${text.slice(0, 200)}`)])
-    console.log(`  ${line}`)
-  return errors.length === 0
+  return report('shell start', seen, failure)
 }
 
 function selectApps(ids) {

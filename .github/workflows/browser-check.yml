@@ -1,0 +1,119 @@
+name: Browser Check
+
+# Opens the built shell in a browser and navigates through one app per supported framework version, with a mock BFF.
+# See .claude/skills/verification/running-app.md.
+on:
+  pull_request:
+  # Pull requests can only read caches of main and their own: this run keeps the prepared apps cached on main.
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browser-check-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # The job always reports a result: a required check that is filtered by path would stay pending.
+  browser-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      APPS: ng18 ng19 ng20 ng21 ng22 react19
+      PLAYWRIGHT_VERSION: 1.66.1
+      PLAYWRIGHT_DIR: /tmp/browser-check/playwright
+      VERIFY_APPS_DIR: /tmp/browser-check/apps
+      VERIFY_SHOTS_DIR: /tmp/browser-check/result/screenshots
+      SHELL_MOCK: .claude/skills/verification/shell-mock
+    steps:
+      # Depth 2: the merge commit of the pull request and its base.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      # Every later step runs unless this one says `false`.
+      - name: Look for changes other than documentation
+        id: changes
+        if: github.event_name == 'pull_request'
+        run: |
+          needed="$(node tools/browser-check-needed.js)"
+          echo "needed=$needed" >> "$GITHUB_OUTPUT"
+          echo "Browser check needed: $needed"
+
+      # The smoke run accepts the markers of running-app.md, so they must not reach a pull request.
+      - name: Look for leftover VERIFY markers
+        if: steps.changes.outputs.needed != 'false'
+        run: |
+          status=0
+          git grep -n 'VERIFY ' -- src pre_loaders || status=$?
+          case "$status" in
+            0) echo '::error::Remove the VERIFY markers listed above'; exit 1 ;;
+            1) echo 'No markers' ;;
+            *) echo "::error::git grep failed with exit code $status"; exit 1 ;;
+          esac
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        if: steps.changes.outputs.needed != 'false'
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: '**/package-lock.json'
+
+      # This file is part of the key: it sets the Node version and the npm settings of the builds.
+      # An older cache is a good start: prepare.mjs rebuilds only the apps whose apps.json entry changed.
+      - name: Restore the prepared apps
+        id: apps
+        if: steps.changes.outputs.needed != 'false'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ${{ env.VERIFY_APPS_DIR }}
+          key: browser-check-apps-${{ hashFiles('.claude/skills/verification/shell-mock/prepare.mjs', '.claude/skills/verification/shell-mock/apps.mjs', '.github/workflows/browser-check.yml') }}-${{ hashFiles('.claude/skills/verification/shell-mock/apps.json') }}
+          restore-keys: |
+            browser-check-apps-${{ hashFiles('.claude/skills/verification/shell-mock/prepare.mjs', '.claude/skills/verification/shell-mock/apps.mjs', '.github/workflows/browser-check.yml') }}-
+
+      - name: Prepare the apps
+        if: steps.changes.outputs.needed != 'false'
+        env:
+          npm_config_ignore_scripts: 'true'
+        run: node "$SHELL_MOCK/prepare.mjs" $APPS
+
+      # Saved here and not at the end of the job, so that a failed check does not generate the apps again.
+      - name: Save the prepared apps
+        if: steps.changes.outputs.needed != 'false' && steps.apps.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ${{ env.VERIFY_APPS_DIR }}
+          key: ${{ steps.apps.outputs.cache-primary-key }}
+
+      - name: Install
+        if: steps.changes.outputs.needed != 'false'
+        run: npm ci
+
+      - name: Build the pre-loaders and the shell
+        if: steps.changes.outputs.needed != 'false'
+        run: npm run build
+
+      - name: Install the browser
+        if: steps.changes.outputs.needed != 'false'
+        run: |
+          npm install --ignore-scripts --prefix "$PLAYWRIGHT_DIR" "playwright@$PLAYWRIGHT_VERSION"
+          "$PLAYWRIGHT_DIR/node_modules/.bin/playwright" install --only-shell chromium
+
+      # `shell: bash` sets pipefail: a failed smoke run fails the step.
+      - name: Open the shell and every app
+        if: steps.changes.outputs.needed != 'false'
+        shell: bash
+        run: |
+          mkdir -p "$VERIFY_SHOTS_DIR"
+          node "$SHELL_MOCK/smoke.mjs" $APPS 2>&1 | tee /tmp/browser-check/result/smoke.log
+
+      - name: Upload the screenshots and the log
+        if: ${{ !cancelled() && steps.changes.outputs.needed != 'false' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: browser-check
+          path: /tmp/browser-check/result

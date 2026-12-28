@@ -38,7 +38,13 @@ describe('RoutesService default and fallback routes', () => {
   })
 
   it('given a workspace with home page, when initialized, then the root path redirects to it', async () => {
-    await harness.appState.currentWorkspace$.publish({ baseUrl: '/', homePage: 'custom-welcome' } as any)
+    await harness.appState.currentWorkspace$.publish({
+      baseUrl: '/',
+      homePage: 'custom-welcome',
+      workspaceName: 'workspace',
+      portalName: 'workspace',
+      microfrontendRegistrations: []
+    })
 
     await harness.service.init([])
 

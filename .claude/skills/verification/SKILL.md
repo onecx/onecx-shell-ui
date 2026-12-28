@@ -19,7 +19,8 @@ Run commands from the repository root. **Do this, in order:**
 - Run `node -v` first. The pull request check uses Node 24. On another version, begin **every** command with
   `export PATH="$(npx -y -p node@24 -c 'dirname "$(command -v node)"'):$PATH";`.
 - Run `npm -v`. If its first number is lower than 11, run `npx -y npm@11 ci` wherever these instructions say `npm ci`:
-  older versions reject `package-lock.json`.
+  older versions fail with "package.json and package-lock.json ... are in sync". Do not run `npm install` to fix this,
+  although the message says so: it changes `package-lock.json`.
 - `npm ci` installs the root and all preloaders. It needs the npm registry, no token. Allow 30 minutes.
 - `export NX_DEFAULT_OUTPUT_STYLE=static`, or Nx hides warnings and test counts from an agent. Run long commands in the background and wait. A timeout is not a result.
 
@@ -212,7 +213,7 @@ For each uncovered place:
 
 Never add a coverage ignore comment (`v8 ignore`, `c8 ignore`, `istanbul ignore`, `node:coverage`). Do not change
 `vitest.config.mts`. Only two exceptions: you undo your own change of it, or a person asked you to change one of its lists
-(number 2 of the last list in this section).
+(see "A person asked for this change of a list" below).
 
 `ERROR: code is not counted`: each line below it is `<file>: <message>`. Do the fix for that message from the table in
 [vitest.md](../../../docs/testing/vitest.md#code-that-would-not-be-counted), then do number 5 above.
@@ -220,7 +221,9 @@ Never add a coverage ignore comment (`v8 ignore`, `c8 ignore`, `istanbul ignore`
 `ERROR: coverage-scope could not run: <reason>`: take the first point that is true.
 
 - The reason ends with `` run `npm run test:ci` ``: run that command.
-- The reason names a `tsconfig.json` that you changed: correct your change, then do number 5 above.
+- The reason names a `tsconfig.json`: run `git diff --merge-base origin/main -- <path of that tsconfig.json>`.
+  - It prints lines: correct your change in that file, then do number 5 above.
+  - It prints nothing: you did not change the file. Stop and ask a person.
 - Anything else: stop and ask a person.
 
 If the name of a failed test contains one of these texts, do the steps below:
@@ -231,9 +234,10 @@ If the name of a failed test contains one of these texts, do the steps below:
 
 1. Run this command. If it prints nothing, stop and ask a person.
    ```sh
-   git diff --merge-base origin/main -- vitest.config.mts sonar-project.properties .github/workflows/build.yml .github/workflows/sonar-pr.yml
+   git diff -U30 --merge-base origin/main -- vitest.config.mts sonar-project.properties .github/workflows/build.yml .github/workflows/sonar-pr.yml
    ```
-2. Read the changed lines: those that start with one `+` or one `-`. Take the first point that is true:
+2. Read the changed lines: those that start with one `+` or one `-`. The lines around them show which list they belong
+   to. If you cannot tell, stop and ask a person. Take the first point that is true:
    - A changed line belongs neither to `thresholds` nor to one of the lists `measured`, `notMeasured`, `sonar.exclusions`,
      `sonar.coverage.exclusions`, `sonarExclusions` and `sonarCoverageExclusions`: stop and ask a person. The command
      below would also undo that line.

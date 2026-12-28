@@ -113,7 +113,7 @@ a subfolder does not run. For a new pre-loader folder:
 1. In `src/app/shell/utils/preloader.utils.ts`, export an entry like `angular22Preloader`. Its `windowKey` is the folder
    name. `pre-loaders.spec.ts` compares the folder with it.
 2. In `pre-loaders.spec.ts`, copy an entry of `builds`: the one of `react-19` if `pre_loaders/<folder>/webpack.config.ts`
-   contains `remoteEntry.mjs`, otherwise the one of `angular-22`. Put the copy where `ls pre_loaders` lists the new folder.
+   contains `module: true`, otherwise the one of `angular-22`. Put the copy where `ls pre_loaders` lists the new folder.
    In the copy, change three values: the folder name; as `uniqueName` the one in `pre_loaders/<folder>/webpack.config.ts`;
    as `devtool` what this command prints:
    ```sh
@@ -129,8 +129,16 @@ a subfolder does not run. For a new pre-loader folder:
    ```
    - It prints `createPreloaderWebpackConfig`: add the folder name to the list that starts with `'angular-18'` in
      `libraries` in `source-patches.spec.ts`.
-   - It prints only `new ModifySourcePlugin`: add an object like the one of `angular-22` to `libraries` in
-     `source-patches.spec.ts`, with the values from that `webpack.config.ts`.
+   - It prints only `new ModifySourcePlugin`: add this object at the end of `libraries` in `source-patches.spec.ts`, with a
+     comma before it. Its values are those of `angular-22`. Replace each one by the value for the new pre-loader:
+     ```ts
+     {
+       name: 'angular-22', // the folder name
+       library: '/node_modules/@openng/optimus-ui/button.mjs', // a path that the first `test` for a UI library accepts
+       hook: 'document.createOnecxElement', // the text before `(` in the replacement of `document\\.createElement\\(`
+       guard: 'Base.setLoadedStyleName' // a text that the operation with `setLoadedStyleName` replaces
+     }
+     ```
    - It prints nothing: you are done.
 
 ## CI and Sonar

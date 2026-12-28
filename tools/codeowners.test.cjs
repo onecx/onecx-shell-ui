@@ -58,8 +58,6 @@ const GATE_FILES = [
   'module-federation.config.ts',
   'npm-shrinkwrap.json',
   'nx.json',
-  'package-lock.json',
-  'package.json',
   'pnpm-workspace.yaml',
   'postcss.config.json',
   'pre_loaders/angular-22/src/main.ts',
@@ -101,12 +99,14 @@ function readRules() {
   return lines.filter((line) => line.trim() && !line.startsWith('#'))
 }
 
+const hasOwner = (rule) => rule.split(/\s+/).length > 1
+
 // matches the paths against the patterns with git's own .gitignore matching, in an empty repo
-function findOwned(files) {
+function findMatches(files, rules) {
   const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'codeowners-test-'))
   try {
     execFileSync('git', ['init', '-q'], { cwd: repo, env })
-    const patterns = readRules().map((rule) => rule.split(/\s+/)[0])
+    const patterns = rules.map((rule) => rule.split(/\s+/)[0])
     fs.writeFileSync(path.join(repo, '.gitignore'), patterns.join('\n'))
     const options = ['-c', 'core.excludesFile=/dev/null', '-c', 'core.ignoreCase=false']
     const result = spawnSync('git', [...options, 'check-ignore', '--no-index', '-z', '--stdin'], {
@@ -123,13 +123,37 @@ function findOwned(files) {
   }
 }
 
-test('every rule names the owning team and a pattern that git and GitHub read the same way', () => {
+// the rules without an owner come last, so they win
+function findOwned(files) {
+  const rules = readRules()
+  const released = findMatches(
+    files,
+    rules.filter((rule) => !hasOwner(rule))
+  )
+  return findMatches(files, rules.filter(hasOwner)).filter((file) => !released.includes(file))
+}
+
+test('every rule names the owning team or nobody, and a pattern that git and GitHub read the same way', () => {
   const invalid = readRules().filter((rule) => {
     const [pattern, ...owners] = rule.split(/\s+/)
-    return !PORTABLE_PATTERN.test(pattern) || owners.join(' ') !== OWNER
+    return !PORTABLE_PATTERN.test(pattern) || (owners.length > 0 && owners.join(' ') !== OWNER)
   })
 
   assert.deepEqual(invalid, [])
+})
+
+test('only package.json and package-lock.json are released from an owner, by the last rules', () => {
+  assert.deepEqual(readRules().slice(-2), ['package.json', 'package-lock.json'])
+  assert.deepEqual(
+    readRules().filter((rule) => !hasOwner(rule)),
+    ['package.json', 'package-lock.json']
+  )
+})
+
+test('package.json and package-lock.json have no owner, also in pre_loaders/', () => {
+  const files = ['package.json', 'package-lock.json']
+
+  assert.deepEqual(findOwned([...files, ...files.map((file) => `pre_loaders/angular-22/${file}`)]), [])
 })
 
 test('files that decide whether a check passes have an owner', () => {

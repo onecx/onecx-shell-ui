@@ -65,8 +65,10 @@ project.json @onecx/onecx-shell
 .env* @onecx/onecx-shell
 .*.env @onecx/onecx-shell
 
-# Check commands and tool versions
-package.json @onecx/onecx-shell
-package-lock.json @onecx/onecx-shell
+# npm: settings, and a lock file that would replace package-lock.json
 npm-shrinkwrap.json @onecx/onecx-shell
 .npmrc @onecx/onecx-shell
+
+# No owner on purpose, so that dependency updates need no code owner. The last matching rule wins: keep these rules last.
+package.json
+package-lock.json

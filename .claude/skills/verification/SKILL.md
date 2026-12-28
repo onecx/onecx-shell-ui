@@ -42,8 +42,9 @@ Run commands from the repository root. **Do this, in order:**
 ## 2. Commands, fast to slow
 
 Stage **every** changed file first, modified ones too (`git add <files>`): the guardrail and `npm run sonar` see
-**staged content only**. `npm run prettier` and `npm run sonar` pass when nothing is staged, also when your change is already committed. "In the PR check? **no**" means nothing
-stops that error later, so it is yours to find; it does not make the command optional.
+**staged content only**. `npm run prettier` and `npm run sonar` pass when nothing is staged, also when your change is already committed. The column
+"In the PR check?" never decides whether you run a command: run every command on your list, also when it says "yes".
+"**no**" means that nothing finds that error later.
 
 ### Step A: run or skip 5, 6 and 7
 
@@ -68,7 +69,7 @@ r="RUN 5 6 7"; for v in "$CI" "$FORCE_CI_COMMIT_HOOKS"; do case "$v" in ""|false
 | #   | Command                                                                          | Success                                                            | In the PR check? |
 | --- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ---------------- |
 | 1   | `npm run prettier:all` (whole repository)                                        | exit 0                                                             | yes              |
-| 2   | guardrail, see below                                                             | `PASSED` with more than 0 files                                    | **no**           |
+| 2   | guardrail, see below                                                             | `PASSED` with more than 0 files                                    | yes              |
 | 3   | `npm run lint` (`src/` only)                                                     | `0 errors` (warnings exist on main)                                | yes              |
 | 4   | `npx vitest run <path to spec> --coverage.enabled=false` while working           | `Tests  N passed`                                                  | part of 5        |
 | 5   | `npm run test:ci` (spec types, Vitest, `test:tools`; 6 GB)                       | no failed suite, `ℹ fail 0`                                        | yes              |
@@ -79,15 +80,16 @@ r="RUN 5 6 7"; for v in "$CI" "$FORCE_CI_COMMIT_HOOKS"; do case "$v" in ""|false
 
 - Guardrail (no code files: "not run"): rules and testing rules are in [copilot-instructions.md](../../../.github/copilot-instructions.md).
   It needs a 6 GB heap, or it runs out of memory (exit 134). Allow 15 minutes. Not 0: do not commit.
+  Use exactly version `0.0.6`: the pull request check (`.github/workflows/guardrail.yml`) uses the same one.
   ```sh
-  NODE_OPTIONS=--max-old-space-size=6144 npx --prefer-offline -y @onecx/guardrail@latest --staged
+  NODE_OPTIONS=--max-old-space-size=6144 npx --prefer-offline -y @onecx/guardrail@0.0.6 --staged
   ```
   Changes that are already committed are not staged any more. Check them in a temporary worktree (under a minute,
   your checkout stays untouched):
   ```sh
   base=$(git merge-base HEAD origin/main); d=$(mktemp -d)/check && git worktree add -q --detach "$d" "$base"
   git diff --cached --binary "$base" | git -C "$d" apply --index
-  (cd "$d" && npx --prefer-offline -y @onecx/guardrail@latest --staged); rc=$?
+  (cd "$d" && npx --prefer-offline -y @onecx/guardrail@0.0.6 --staged); rc=$?
   git worktree remove --force "$d"; (exit $rc)   # not 0: do not commit
   ```
 - Sonar needs `SONAR_TOKEN`. Without it the command fails for staged `src/` files. After `RUN 5 6 7`: write

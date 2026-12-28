@@ -17,18 +17,9 @@ export function updateRequiredWrappingStyles(mutationList: MutationRecord[]) {
     .filter(doesStyleRequireWrapping)
 
   newStyleNodesRequiringWrapping.forEach((styleElement) => {
-    if (!styleElement.textContent) {
-      markAsWrapped(styleElement)
-      return
-    }
-
     const markedForWrapping = styleElement.dataset[MARKED_FOR_WRAPPING]
-    if (!markedForWrapping) {
-      markAsWrapped(styleElement)
-      return
-    }
-
-    replaceAndWrapStyle(styleElement, markedForWrapping)
+    // The marker is gone if the same style was reported twice.
+    if (markedForWrapping) replaceAndWrapStyle(styleElement, markedForWrapping)
   })
 }
 

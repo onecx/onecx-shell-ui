@@ -18,16 +18,25 @@ const originalAppendChild = HTMLElement.prototype.appendChild
 const originalUrl = location.href
 let events: string[] | undefined
 
+/** The navigation focus service is the only initializer that listens to `keydown` on the document. */
+function recordNavigationFocus(recorded: string[]) {
+  const addEventListener = document.addEventListener.bind(document)
+  vi.spyOn(document, 'addEventListener').mockImplementation((type, listener, options) => {
+    if (type === 'keydown') recorded.push('navigation focus watched')
+    addEventListener(type, listener, options)
+  })
+}
+
 beforeEach(() => {
   created.length = 0
   events = undefined
   vi.mocked(ParametersTopic).mockImplementation(function () {
     created.push('parameters')
-    return { publish: vi.fn(), destroy: vi.fn() } as any
+    return { publish: vi.fn(), destroy: vi.fn() } as unknown as ParametersTopic
   })
   vi.mocked(PermissionsTopic).mockImplementation(function () {
     created.push('routes')
-    return { publish: vi.fn() } as any
+    return { publish: vi.fn() } as unknown as PermissionsTopic
   })
   vi.mocked(PermissionsRpcTopic).mockImplementation(function () {
     return {
@@ -35,7 +44,7 @@ beforeEach(() => {
         events?.push('permission requests watched')
         return EMPTY
       }
-    } as any
+    } as unknown as PermissionsRpcTopic
   })
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
 })
@@ -56,11 +65,7 @@ it('given the app, when started, then the initializers run in the order they rel
     configurable: true,
     set: () => recorded.push('federation container shared')
   })
-  const addEventListener = document.addEventListener.bind(document)
-  vi.spyOn(document, 'addEventListener').mockImplementation((type, listener, options) => {
-    if (type === 'keydown') recorded.push('navigation focus watched')
-    addEventListener(type, listener, options)
-  })
+  recordNavigationFocus(recorded)
 
   bootShell({ imports: [AppModule], events: recorded })
 

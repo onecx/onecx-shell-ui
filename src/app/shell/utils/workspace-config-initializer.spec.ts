@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing'
 import { Router } from '@angular/router'
 import { getLocation } from '@onecx/accelerator'
 import { AppStateService, RemoteComponentsService } from '@onecx/angular-integration-interface'
-import { Observable, of, throwError } from 'rxjs'
+import { defer, Observable, of, throwError } from 'rxjs'
 import { internalShellRoute } from '../../app.routes'
 import { LoadWorkspaceConfigResponse, PathMatch, WorkspaceConfigBffService } from '../../shared/generated'
 import { ParametersService } from '../services/parameters.service'
@@ -108,13 +108,10 @@ it('given an available workspace, when initialized, then it is published with ro
 })
 
 it('given a temporarily failing backend, when initialized, then the workspace is published after retrying', async () => {
-  let attempts = 0
-  const flaky$ = new Observable<LoadWorkspaceConfigResponse>((subscriber) => {
-    if (attempts++ < 3) return subscriber.error(new Error('not yet'))
-    subscriber.next(response)
-    subscriber.complete()
-  })
-  const workspace = configureWorkspace(flaky$)
+  const notYet$ = throwError(() => new Error('not yet'))
+  const attempt = vi.fn((): Observable<LoadWorkspaceConfigResponse> => of(response))
+  attempt.mockReturnValueOnce(notYet$).mockReturnValueOnce(notYet$).mockReturnValueOnce(notYet$)
+  const workspace = configureWorkspace(defer(attempt))
 
   await initialize(workspace)
 

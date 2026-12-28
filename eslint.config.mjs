@@ -1,6 +1,7 @@
 import { dirname } from 'path'
 import { fileURLToPath } from 'url'
 import nx from '@nx/eslint-plugin'
+import { plugin as onecxAngularLinterRules } from '@onecx/angular-linter-rules'
 import typescriptEslintEslintPlugin from '@typescript-eslint/eslint-plugin'
 import typescriptEslintParser from '@typescript-eslint/parser'
 
@@ -86,6 +87,15 @@ export default [
       // Newly enabled by @typescript-eslint v8 (not present in the old .eslintrc.json).
       // Held off to preserve the pre-upgrade baseline.
       '@typescript-eslint/no-unused-expressions': 'off'
+    }
+  },
+  {
+    files: ['**/*.ts'],
+    plugins: { '@onecx/angular-linter-rules': onecxAngularLinterRules },
+    rules: {
+      '@onecx/angular-linter-rules/no-translate-instant': 'error',
+      '@onecx/angular-linter-rules/prefer-translate-params': 'error',
+      '@onecx/angular-linter-rules/no-subscribe-assignment': 'error'
     }
   },
   ...nx.configs['flat/angular-template'],

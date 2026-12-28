@@ -214,14 +214,23 @@ Do not change `vitest.config.mts` and do not add a coverage ignore comment (`v8 
 `ERROR: code is not counted`: each line below it is `<file>: <message>`. Do the fix for that message from the table in
 [vitest.md](../../../docs/testing/vitest.md#code-that-would-not-be-counted), then do number 5 above.
 
-One of these names in the list of failed tests: run
-`git diff --merge-base origin/main -- vitest.config.mts sonar-project.properties`. If it prints nothing, stop and ask a
-person. If a person asked for the change, stop and ask that person. Otherwise run
-`git checkout "$(git merge-base HEAD origin/main)" -- vitest.config.mts sonar-project.properties`, then do number 5
-above.
+If the name of a failed test contains one of these texts, do the steps below:
 
 - `the threshold is 100%`
 - `leave out the same files`
+- `passes the lists of sonar-project.properties`
+
+1. Run this command. If it prints nothing, stop and ask a person.
+   ```sh
+   git diff --merge-base origin/main -- vitest.config.mts sonar-project.properties .github/workflows/build.yml .github/workflows/sonar-pr.yml
+   ```
+2. If a person asked for this change of a list, do not undo it: make it in every place that
+   [vitest.md](../../../docs/testing/vitest.md#code-that-would-not-be-counted) names for that list. If a person asked for a
+   change of the threshold, stop and ask that person. If nobody asked for the change, undo it:
+   ```sh
+   git checkout "$(git merge-base HEAD origin/main)" -- vitest.config.mts sonar-project.properties .github/workflows/build.yml .github/workflows/sonar-pr.yml
+   ```
+3. Stage your changes and start again at the first command on your list, with the same rules from step A.
 
 A guardrail number over its limit may stay but not grow: move code into a new file, keep the test, or ask.
 **Stop and ask a person** (except for the "Known failure" in [running-app.md](running-app.md#run-your-changed-lines)) when: the same check still fails after three different fixes; it also fails on main;

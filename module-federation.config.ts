@@ -10,7 +10,10 @@ const config: ModuleFederationConfig = {
       return false
     }
     const config = getOneCXSharedRecommendations(libraryName, sharedConfig)
-    // Add custom shared configurations to the config object if needed
+    // Angular packages are singletons, as in the pre-loader (checked by tools/preloader-parity.js)
+    if (libraryName.startsWith('@angular/') && config instanceof Object) {
+      config.singleton = true
+    }
     return config
   }
 }

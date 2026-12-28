@@ -60,7 +60,7 @@ function toPreloaderConfig(webpackConfig: any, options: PreloaderWebpackOptions,
   return {
     ...webpackConfig,
     ...(devtool === 'inherit' ? {} : { devtool }),
-    plugins: [...(webpackConfig.plugins ?? []), ...modifyPlugins],
+    plugins: [...webpackConfig.plugins, ...modifyPlugins],
     output: {
       ...webpackConfig.output,
       publicPath: 'auto',

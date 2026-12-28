@@ -77,7 +77,7 @@ r="RUN 5 6 7"; for v in "$CI" "$FORCE_CI_COMMIT_HOOKS"; do case "$v" in ""|false
 | 2   | guardrail, see below                                                             | `PASSED` with more than 0 files                                    | yes              |
 | 3   | `npm run lint` (`src/` only)                                                     | `0 errors` (warnings exist on main)                                | yes              |
 | 4   | `npx vitest run <path to spec> --coverage.enabled=false` while working           | `Tests  N passed`                                                  | part of 5        |
-| 5   | `npm run test:ci` (spec types, Vitest, `test:tools`; 6 GB)                       | no failed suite, no `ERROR: Coverage` line, `ℹ fail 0`             | yes              |
+| 5   | `npm run test:ci` (spec types, Vitest, coverage, `test:tools`; 6 GB)             | no failed suite, no `ERROR: Coverage` or `ERROR: code`, `ℹ fail 0` | yes              |
 | 5b  | `npm run test:mutation -- --mutate <changed sources>` before `git commit`        | see section 3                                                      | part of 5c       |
 | 5c  | `node tools/mutation-gate.js origin/main` after `git commit`                     | exit 0, see section 3                                              | yes              |
 | 6   | `npm run build` (preloaders, then shell)                                         | `Successfully ran target build for project onecx-shell-ui`, exit 0 | yes              |
@@ -197,22 +197,31 @@ For each uncovered place:
 1. Find what runs the code. Callers in files are printed by `git grep -n "<function name>"`. Do not count the line that
    defines the function, nor specs (`*.spec.*`) and test support (`*.harness.ts`, `*.fixtures.ts`, `*.fake.ts`). Also
    count: Angular (`ng…` methods, `intercept`, guards), a template (`*.html`), the browser (event listeners), and the
-   import of the file for code outside a function.
+   import of the file for code outside a function. The build runs every export and callback of the `*.config.ts` files
+   in `pre_loaders/`, of `source-patch.loader.js`, and needs `loadSharedPackages`: never delete these.
 2. If something runs the code, add a test that goes through it, with an input that reaches the uncovered place, and
-   check the result.
-3. If nothing runs the code, or no input can reach the branch, delete that code. Do not reach it from a test through
-   private access (`as any`, `['name']`) or a new export.
+   check the result. Specs run only in `src/app/`, directly in `pre_loaders/` (not in a
+   subfolder of it) and in `source-patch.loader.spec.js`.
+3. If nothing runs the code, delete it. If no input can reach a branch, delete the condition and that branch, and keep
+   the branch that runs. Example: the condition of `if (a) { b() }` is always true: only `b()` stays. Do not reach
+   it from a test through private access (`as any`, `['name']`) or a new export.
 4. If you are not sure whether something runs the code, do not delete it. Stop and ask a person.
 5. Stage your changes and start again at the first command on your list, with the same rules from step A.
 
 Do not change `vitest.config.mts` and do not add a coverage ignore comment (`v8 ignore`, `c8 ignore`,
 `istanbul ignore`, `node:coverage`).
 
-`no code escapes it` in the list of failed tests: each line below it that looks like `+   'src/…: <message>'` names a
-file and its problem. Do the fix for that message from the table in
-[vitest.md](../../../docs/testing/vitest.md#code-that-would-not-be-counted), then do number 5 above. If there is no
-such line, or if `leave out the same files` failed, undo your change of `vitest.config.mts` and
-`sonar-project.properties`.
+`ERROR: code is not counted`: each line below it is `<file>: <message>`. Do the fix for that message from the table in
+[vitest.md](../../../docs/testing/vitest.md#code-that-would-not-be-counted), then do number 5 above.
+
+One of these names in the list of failed tests: run
+`git diff --merge-base origin/main -- vitest.config.mts sonar-project.properties`. If it prints nothing, stop and ask a
+person. If a person asked for the change, stop and ask that person. Otherwise run
+`git checkout "$(git merge-base HEAD origin/main)" -- vitest.config.mts sonar-project.properties`, then do number 5
+above.
+
+- `the threshold is 100%`
+- `leave out the same files`
 
 A guardrail number over its limit may stay but not grow: move code into a new file, keep the test, or ask.
 **Stop and ask a person** (except for the "Known failure" in [running-app.md](running-app.md#run-your-changed-lines)) when: the same check still fails after three different fixes; it also fails on main;

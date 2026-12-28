@@ -1,6 +1,6 @@
-const test = require('node:test')
-const assert = require('node:assert/strict')
-const { patchPrimeNgBaseComponentSource } = require('../pre_loaders/primeng-theme-listener-patch.js')
+import { buildConfig, patched } from './build.harness'
+
+type Listener = () => void
 
 const PRIMENG_20_4_0_BASE_COMPONENT_SNIPPET = `
 class BaseComponent {
@@ -51,72 +51,73 @@ return BaseComponent
 `
 
 function createFakeThemeService() {
-  const listeners = new Map()
+  const listeners = new Map<string, Listener[]>()
   return {
     listeners,
-    on(event, fn) {
+    on(event: string, fn: Listener) {
       const list = listeners.get(event) ?? []
       list.push(fn)
       listeners.set(event, list)
     },
-    off(event, fn) {
+    off(event: string, fn: Listener) {
       const list = listeners.get(event)
       if (!list) return
       const index = list.indexOf(fn)
       if (index !== -1) list.splice(index, 1)
     },
-    emit(event) {
+    emit(event: string) {
       for (const fn of [...(listeners.get(event) ?? [])]) fn()
     }
   }
 }
 
-function buildPatchedClass(ThemeService) {
-  const Base = { clearLoadedStyleNames() {} }
-  const patched = patchPrimeNgBaseComponentSource(PRIMENG_20_4_0_BASE_COMPONENT_SNIPPET)
-  return new Function('ThemeService', 'Base', patched)(ThemeService, Base)
+async function buildPatchedClass(ThemeService: ReturnType<typeof createFakeThemeService>) {
+  const Base = { clearLoadedStyleNames: () => undefined }
+  const file = '/node_modules/primeng/fesm2022/primeng-basecomponent.mjs'
+  const source = patched(await buildConfig('angular-20'), file, PRIMENG_20_4_0_BASE_COMPONENT_SNIPPET)
+  return new Function('ThemeService', 'Base', source)(ThemeService, Base)
 }
 
-test('given a patched BaseComponent, when destroyed, then all theme:change listeners are removed', () => {
+it('given a patched BaseComponent, when destroyed, then all theme:change listeners are removed', async () => {
   const themeService = createFakeThemeService()
-  const BaseComponent = buildPatchedClass(themeService)
+  const BaseComponent = await buildPatchedClass(themeService)
   const component = new BaseComponent()
   component.runUnstyledEffect()
   component.runScopedEffect()
   component._loadStyles()
 
   themeService.emit('theme:change')
-  assert.equal(component.coreCalls, 1)
-  assert.equal(component.scopedCalls, 1)
-  assert.equal(component.loadCalls, 2)
-  assert.equal(themeService.listeners.get('theme:change').length, 3)
+  expect(component.coreCalls).toBe(1)
+  expect(component.scopedCalls).toBe(1)
+  expect(component.loadCalls).toBe(2)
+  expect(themeService.listeners.get('theme:change')).toHaveLength(3)
 
   component.ngOnDestroy()
 
-  assert.equal(themeService.listeners.get('theme:change').length, 0)
+  expect(themeService.listeners.get('theme:change')).toHaveLength(0)
 })
 
-test('given a patched BaseComponent, when effect cleanup runs, then its bound listener is removed', () => {
+it('given a patched BaseComponent, when effect cleanup runs, then its bound listener is removed', async () => {
   const themeService = createFakeThemeService()
-  const BaseComponent = buildPatchedClass(themeService)
+  const BaseComponent = await buildPatchedClass(themeService)
   const component = new BaseComponent()
   const cleanupUnstyled = component.runUnstyledEffect()
   const cleanupScoped = component.runScopedEffect()
-  assert.equal(themeService.listeners.get('theme:change').length, 2)
+  expect(themeService.listeners.get('theme:change')).toHaveLength(2)
 
   cleanupUnstyled()
   cleanupScoped()
 
-  assert.equal(themeService.listeners.get('theme:change').length, 0)
+  expect(themeService.listeners.get('theme:change')).toHaveLength(0)
 })
 
-test('given a patched BaseComponent, when the same listener is registered twice, then no duplicate listener remains', () => {
+it('given a patched BaseComponent, when the same listener is registered twice, then no duplicate listener remains', async () => {
   const themeService = createFakeThemeService()
-  const BaseComponent = buildPatchedClass(themeService)
+  const BaseComponent = await buildPatchedClass(themeService)
   const component = new BaseComponent()
 
   component._themeChangeListener(component._loadCoreStyles)
   component._themeChangeListener(component._loadCoreStyles)
 
-  assert.equal(themeService.listeners.get('theme:change').length, 1)
+  expect(themeService.listeners.get('theme:change')).toHaveLength(1)
 })

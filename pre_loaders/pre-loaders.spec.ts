@@ -10,13 +10,18 @@ import {
 } from './build.harness'
 
 // The prefix of the unique name decides which pre-loader provides a package that several share in the same version.
-const builds: Record<string, { uniqueName: string; devtool: string; module?: boolean }> = {
+const builds: Record<string, { uniqueName: string; devtool: string; module?: boolean; library?: object }> = {
   'angular-18': { uniqueName: '\u{10FFFF}onecx-angular-18-loader', devtool: 'source-map' },
   'angular-19': { uniqueName: '\u{10FFFF}onecx-angular-19-loader', devtool: 'source-map' },
   'angular-20': { uniqueName: 'zzz_onecx-angular-20-loader', devtool: 'source-map' },
   'angular-21': { uniqueName: 'zzz_onecx-angular-21-loader', devtool: 'eval' },
   'angular-22': { uniqueName: 'zzz_onecx-angular-22-loader', devtool: 'eval' },
-  'react-19': { uniqueName: 'zzz_onecx-react-19-loader', devtool: 'source-map', module: true }
+  'react-19': {
+    uniqueName: 'zzz_onecx-react-19-loader',
+    devtool: 'source-map',
+    module: true,
+    library: { type: 'module' }
+  }
 }
 
 const baseConfig = () => ({
@@ -61,10 +66,12 @@ describe.each(preLoaders)('pre-loader %s', (name) => {
 
     const options = moduleFederationOptions(await buildConfig(name))
 
-    expect(options).toMatchObject({
+    expect(options).toEqual({
       ...(await moduleFederationOf(name)),
       name: builds[name].uniqueName,
-      shareScope
+      shareScope,
+      filename: expect.any(String),
+      library: builds[name].library
     })
     expect(options['exposes']).toEqual({ [`./${exposedModule}`]: 'src/main.ts' })
   })

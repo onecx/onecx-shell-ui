@@ -33,7 +33,16 @@ Rules:
 
 These rules apply to every new or changed `*.spec.ts` file. The Clean Code Guardrail rules above apply to tests as well (test functions up to 50 lines, files up to 250 lines: split by scenario, share setup through small factory functions).
 
-`npm run lint` fails on `as any`, bracket access to private or protected members, loops and conditionals in a test body, and focused or skipped tests (`only`, `skip`, `todo`).
+`npm run lint` fails if a `*.spec.ts` file contains one of these:
+
+- `as any`
+- `service['member']`, if `member` is private or protected
+- `service as unknown as { member: string }`, `service as unknown as Record<string, unknown>` or `service as never`, if `service` has private or protected members and the cast makes them accessible (allowed for a fake class that is declared in the same `*.spec.ts` file)
+- `if`, `switch`, `? :`, `for`, `while` or `do` inside the callback of `it` or `test`
+- `only`, `skip`, `todo` or `fails` on `it`, `test` or `describe`, for example `it.skip(...)`
+- `ctx.skip()` or `ctx.skip('reason')` inside the callback of `it` or `test`, also inside an `if`
+
+Lint does not find every violation of the rules below. After lint passes, check your test against each rule below. If the test breaks a rule, change the test and run `npm run lint` again.
 
 - **Test behavior, not implementation.** Assert only what a user or a collaborator can observe: return values, emitted values, rendered DOM, and calls to injected collaborators that belong to the unit's contract. Do not assert private state, internal call order or call counts of internal steps, or timer arithmetic of an internal debounce.
 - **Derive scenarios from intended behavior, not from the code.** Take them from the documentation, public types and JSDoc contracts, the OpenAPI contract, and how callers use the unit. Never write a test only to "cover" a line or branch, and never name a test after a line or branch (no "covers remaining branch-only paths"). If the intended behavior is unclear, ask instead of recording what the code happens to do. A test that exposes a bug must fail until the bug is fixed.

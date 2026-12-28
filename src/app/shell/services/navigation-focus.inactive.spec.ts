@@ -131,6 +131,16 @@ describe('NavigationFocusService without a relevant navigation', () => {
     expect(removed.mock.calls).toEqual(added.mock.calls)
   })
 
+  it('given an initialised service, when the user first interacts, then its document listeners are removed', () => {
+    const added = vi.spyOn(document, 'addEventListener')
+    const removed = vi.spyOn(document, 'removeEventListener')
+    h = startNavigationFocus(announcer())
+
+    interact()
+
+    expect(removed.mock.calls).toEqual(added.mock.calls)
+  })
+
   it('given a service that was never initialised, when destroyed, then nothing fails', () => {
     h = startNavigationFocus(announcer())
     const service = TestBed.runInInjectionContext(() => new NavigationFocusService())

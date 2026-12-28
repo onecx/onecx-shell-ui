@@ -97,7 +97,7 @@ interface ResolveBestCandidateOptions {
 function resolveBestCandidate(options: ResolveBestCandidateOptions): ResolvedSection | undefined {
   const { appName, pkgName, thisApp, sharedScope, origin, appProvidedVersion } = options
   // Global, cross-app state for this share scope: { [pkgName]: { [version]: SharedEntry } }.
-  const shareScopeMap = origin.shareScopeMap ?? {}
+  const shareScopeMap = origin?.shareScopeMap ?? {}
   const sharedScopeState = shareScopeMap[sharedScope] ?? {}
 
   const bestCandidate = findBestLoadedCandidate(sharedScopeState, pkgName, thisApp)
@@ -220,11 +220,11 @@ function alignRequiredVersion(args: any): void {
   const section = getSection(pkgName)
   const store = getStore()
   const thisApp = store.sections[section]?.apps[appName]
+  const sharedScope = args.shareInfo?.scope[0] ?? ''
   const requiredVersion = args.shareInfo?.shareConfig?.requiredVersion
 
   if (!thisApp || !hasCaretRequiredVersion(requiredVersion)) return
 
-  const sharedScope: string = args.shareInfo.scope[0]
   store.resolved[appName] ??= {}
   // args.shareInfo.version is the CONCRETE version this app provides for pkgName.
   const resolution = getOrResolveSection(store.resolved[appName], section, () =>

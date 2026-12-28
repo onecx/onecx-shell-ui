@@ -1,5 +1,4 @@
 import { isPartOfAllowedPackageOrPackageGroupMFPlugin, loadAllowedPackageGroupsForMFPlugin } from './mf-runtime-plugin'
-import { getStore } from './mf-share-store'
 import { environmentResponse, givenAllowedPackageGroups, resetShareStore } from './mf-runtime-plugin.fixtures'
 
 const originalFetch = global.fetch
@@ -43,22 +42,24 @@ describe('mf runtime plugin allowlist', () => {
   it.each([
     ['undefined', undefined],
     ['a number', 42]
-  ])(
-    'given %s as setting, when the allowlist is loaded, then it is empty without a warning',
-    async (_label, setting) => {
-      await givenAllowedPackageGroups(setting)
+  ])('given %s as setting, when loaded twice, then nothing is allowed or warned', async (_label, setting) => {
+    global.fetch = vi.fn().mockResolvedValue(environmentResponse(setting))
+    await loadAllowedPackageGroupsForMFPlugin()
 
-      expect(getStore().allowedPackageGroups).toEqual([])
-      expect(console.warn).not.toHaveBeenCalled()
-    }
-  )
+    await loadAllowedPackageGroupsForMFPlugin()
+
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(isAllowed('@onecx/foo')).toBe(false)
+    expect(console.warn).not.toHaveBeenCalled()
+  })
 
   it('given an error response, when the allowlist is loaded, then nothing is allowed and it warns', async () => {
     global.fetch = vi.fn().mockResolvedValue({ ...environmentResponse('@onecx'), ok: false, status: 500 })
 
     await loadAllowedPackageGroupsForMFPlugin()
 
-    expect(getStore().allowedPackageGroups).toEqual([])
+    expect(isAllowed('@onecx/foo')).toBe(false)
+    expect(console.warn).toHaveBeenCalledTimes(1)
     expect(console.warn).toHaveBeenCalledWith(
       '[MF][VersionResolver] Could not load allowed package groups from runtime config; no packages will be processed by this plugin until the page is reloaded.',
       new Error('Failed to load runtime environment: 500')

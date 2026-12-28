@@ -6,7 +6,8 @@ import {
   givenInitializedApp,
   loadedScope,
   loadRequest,
-  resetShareStore
+  resetShareStore,
+  shareEntry
 } from './mf-runtime-plugin.fixtures'
 
 describe('mfRuntimePlugin beforeLoadShare', () => {
@@ -191,6 +192,26 @@ describe('mfRuntimePlugin beforeLoadShare', () => {
 
   it('given a section no app declared, when its package is loaded, then nothing fails', () => {
     alignedVersion(createPlugin(), { scope: loadedScope(['1.2.0']) })
+
+    expect(console.error).not.toHaveBeenCalled()
+  })
+
+  it('given no share scope name, when a package is loaded, then the unnamed share scope is used', () => {
+    const args = loadRequest()
+    args.shareInfo.scope = []
+    args.origin.shareScopeMap = Object.fromEntries([['', loadedScope(['1.2.0'])]]) as typeof args.origin.shareScopeMap
+
+    givenFooAndBarApp().beforeLoadShare(args)
+
+    expect(args.shareInfo.shareConfig.requiredVersion).toBe('1.2.0')
+  })
+
+  it('given an app without a name, when a package is loaded without an origin, then nothing fails', () => {
+    const plugin = createPlugin()
+    plugin.beforeInit({ shareInfo: { '@onecx/foo': shareEntry(undefined, '^1.0.0') } })
+    const { pkgName, shareInfo } = loadRequest()
+
+    plugin.beforeLoadShare({ pkgName, shareInfo })
 
     expect(console.error).not.toHaveBeenCalled()
   })

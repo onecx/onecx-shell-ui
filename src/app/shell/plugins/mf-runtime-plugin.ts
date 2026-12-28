@@ -208,7 +208,7 @@ function getOrResolveSection(
 }
 
 function forceRequiredVersion(shareConfig: any, exactVersion: string | undefined): void {
-  if (exactVersion && exactVersion !== shareConfig.requiredVersion) shareConfig.requiredVersion = exactVersion
+  if (exactVersion) shareConfig.requiredVersion = exactVersion
 }
 
 // Forces this app's requiredVersion for the package being loaded to the section's best candidate.
@@ -216,10 +216,10 @@ function alignRequiredVersion(args: any): void {
   if (!isPartOfAllowedPackageOrPackageGroupMFPlugin(args, args.pkgName)) return
 
   const pkgName: string = args.pkgName
-  const appName: string = args?.origin?.options?.name ?? args?.origin?.name
+  const appName: string = args.origin?.options?.name ?? args.origin?.name
   const section = getSection(pkgName)
   const store = getStore()
-  const thisApp = store.sections[section]?.apps?.[appName]
+  const thisApp = store.sections[section]?.apps[appName]
   const sharedScope = args.shareInfo?.scope[0] ?? ''
   const requiredVersion = args.shareInfo?.shareConfig?.requiredVersion
 

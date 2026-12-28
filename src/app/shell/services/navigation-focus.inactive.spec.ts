@@ -1,3 +1,4 @@
+import { TestBed } from '@angular/core/testing'
 import { NavigationSkipped, NavigationSkippedCode } from '@angular/router'
 
 import {
@@ -8,6 +9,7 @@ import {
   startNavigationFocus,
   teardownNavigationFocus
 } from './navigation-focus.harness'
+import { NavigationFocusService } from './navigation-focus.service'
 import type { Mock } from 'vitest'
 
 describe('NavigationFocusService without a relevant navigation', () => {
@@ -19,6 +21,7 @@ describe('NavigationFocusService without a relevant navigation', () => {
 
   afterEach(() => {
     teardownNavigationFocus(h)
+    vi.restoreAllMocks()
     vi.useRealTimers()
   })
 
@@ -115,5 +118,33 @@ describe('NavigationFocusService without a relevant navigation', () => {
     settle()
 
     expectUntouched()
+  })
+
+  it('given an initialised service, when destroyed, then every document listener it added is removed', () => {
+    const added = vi.spyOn(document, 'addEventListener')
+    const removed = vi.spyOn(document, 'removeEventListener')
+    h = startNavigationFocus(announcer())
+
+    h.service.ngOnDestroy()
+
+    expect(added.mock.calls.map(([type]) => type)).toEqual(['keydown', 'pointerdown'])
+    expect(removed.mock.calls).toEqual(added.mock.calls)
+  })
+
+  it('given an initialised service, when the user first interacts, then its document listeners are removed', () => {
+    const added = vi.spyOn(document, 'addEventListener')
+    const removed = vi.spyOn(document, 'removeEventListener')
+    h = startNavigationFocus(announcer())
+
+    interact()
+
+    expect(removed.mock.calls).toEqual(added.mock.calls)
+  })
+
+  it('given a service that was never initialised, when destroyed, then nothing fails', () => {
+    h = startNavigationFocus(announcer())
+    const service = TestBed.runInInjectionContext(() => new NavigationFocusService())
+
+    expect(() => service.ngOnDestroy()).not.toThrow()
   })
 })

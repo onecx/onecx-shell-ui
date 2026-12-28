@@ -84,6 +84,25 @@ describe('CssStyleSheetHandler.updateScopedSheet', () => {
     ])
   })
 
+  it('given a font face rule, when updated, then it is left as it is', () => {
+    renderApp('<p class="a"></p>')
+    const sheet = createScopedSheet('@font-face {font-family: x;} .a {color: red;}')
+
+    updateSheet(sheet)
+
+    expect(sheet.texts()).toEqual(['@font-face {font-family: x;}', `.a:where(${firstChild}) {color: red;}`])
+  })
+
+  it('given a rule added after the sheet was scoped, when updated, then it is left as it is', () => {
+    renderApp('<p class="a"></p>')
+    const sheet = createScopedSheet('.a {color: red;}')
+    sheet.insertRule('.a {color: blue;}', 1)
+
+    updateSheet(sheet)
+
+    expect(sheet.texts()).toEqual([`.a:where(${firstChild}) {color: red;}`, '.a {color: blue;}'])
+  })
+
   it('given a mutation that does not contain the selector, when updated, then the rule is left as it is', () => {
     const app = renderApp('<p class="a"></p><section></section>')
     const sheet = createScopedSheet('.a {color: red;}')

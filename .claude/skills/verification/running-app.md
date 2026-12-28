@@ -40,7 +40,7 @@ the time it takes to generate an app is no reason to leave it out.
 The smoke run starts the shell, opens each app by in-app navigation (no reload, so the versions share one page), then
 returns to the first. Success: the exit code is 0 and no line starts with `FAIL`. An unexpected console error is a `FAIL`.
 A PASS says the app was started by the expected Angular version (React: only that it shows text) without an unexpected
-console error, not that it looks right. **Every app must show content**: `ng21` and `ng22` show "Hello World from …",
+console error. It does not say that the page looks right, and not that the preloader shares anything. **Every app must show content**: `ng21` and `ng22` show "Hello World from …",
 `react19` a welcome page. A blank page is a failure.
 On a busy machine a timeout is not a failed app: repeat with `VERIFY_TIMEOUT_MS=200000`.
 
@@ -144,6 +144,7 @@ the pull request. Never write that it was tested.
 - A line `not mocked: <method> <path>` for an endpoint your change calls: add an answer to `handlers` in
   `shell-mock/bff.mjs` and repeat the run. Keep the answer and commit it with your change, after item h. This is part of
   your change, not a test change.
+  `bff.mjs` is a protected file: write under "Please look at" in the pull request that a code owner must approve it.
 - A `FAIL`: run the same ids on a build of `origin/main` to see if it is yours.
 
 ## What it does not show

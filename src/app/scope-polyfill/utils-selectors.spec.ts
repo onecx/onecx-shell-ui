@@ -48,6 +48,7 @@ describe('scope polyfill selector utils', () => {
       ['a trailing pseudo element', '.icon-right::before', '.icon-right'],
       ['several pseudo elements', '.a::before, .b::after', '.a, .b'],
       ['a hyphenated pseudo element', '.a::-webkit-scrollbar', '.a'],
+      ['a pseudo class after a pseudo element', '.a::before:hover', '.a:hover'],
       ['a hyphenated pseudo element in a list', '.a::first-line, .b', '.a, .b']
     ])('given %s, when removed, then returns the remaining selector', (_name, selector, expected) => {
       expect(removePseudoElements(selector)).toBe(expected)

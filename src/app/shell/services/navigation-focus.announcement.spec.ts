@@ -125,4 +125,62 @@ describe('NavigationFocusService title announcement', () => {
 
     expect(h.announce).not.toHaveBeenCalled()
   })
+
+  it('given a title of non-breaking spaces, when the path changes, then nothing is announced', () => {
+    document.title = '\u00a0\u00a0'
+
+    visit('/workspace/app-b')
+
+    expect(h.announce).not.toHaveBeenCalled()
+  })
+
+  it('given a second navigation, when the first wait would end, then the second one is still settling', () => {
+    h.navigateTo('/workspace/app-b')
+    vi.advanceTimersByTime(TITLE_SETTLE_MS - 100)
+    h.navigateTo('/workspace/app-c')
+
+    vi.advanceTimersByTime(100)
+
+    expect(h.announce).not.toHaveBeenCalled()
+  })
+
+  it('given a title edited in place, when it settles, then the wait starts again', async () => {
+    h.navigateTo('/workspace/app-b')
+    vi.advanceTimersByTime(TITLE_SETTLE_MS - 100)
+    const text = document.querySelector('title')?.firstChild as Text
+    text.data = 'Edited - Workspace'
+    await Promise.resolve()
+
+    vi.advanceTimersByTime(100)
+
+    expect(h.announce).not.toHaveBeenCalled()
+  })
+
+  it('given an announced page, when the title changes without a navigation, then it is not announced', async () => {
+    visit('/workspace/app-b')
+
+    await setTitle('Later - Workspace')
+    vi.advanceTimersByTime(TITLE_MAX_WAIT_MS)
+
+    expect(h.announce).toHaveBeenCalledTimes(1)
+  })
+
+  it('given a settled title, when the maximum wait passes, then a newer title is not announced', () => {
+    visit('/workspace/app-b')
+    document.title = 'Later - Workspace'
+
+    vi.advanceTimersByTime(TITLE_MAX_WAIT_MS)
+
+    expect(h.announce).toHaveBeenCalledTimes(1)
+  })
+
+  it('given the maximum wait was reached, when the last settle time passes, then nothing more is announced', async () => {
+    h.navigateTo('/workspace/app-b')
+    await keepChangingTitle(TITLE_MAX_WAIT_MS)
+    document.title = 'Later - Workspace'
+
+    vi.advanceTimersByTime(TITLE_SETTLE_MS)
+
+    expect(h.announce).toHaveBeenCalledTimes(1)
+  })
 })

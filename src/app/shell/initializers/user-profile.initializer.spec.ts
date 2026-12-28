@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http'
 import { Observable, of, throwError } from 'rxjs'
 
 import { userProfileInitializer } from './user-profile.initializer'
@@ -37,6 +38,7 @@ it('given an available user profile, when initialized, then it is published', as
 
   expect(userService.profile$.publish).toHaveBeenCalledWith(response.userProfile)
   expect(router.navigate).not.toHaveBeenCalled()
+  expect(console.log).toHaveBeenCalledWith('ORGANIZATION : ', 'onecx')
 })
 
 it('given a temporarily failing backend, when initialized, then the profile is published after retrying', async () => {
@@ -53,13 +55,26 @@ it('given a temporarily failing backend, when initialized, then the profile is p
   expect(userService.profile$.publish).toHaveBeenCalledWith(response.userProfile)
 })
 
+it.each([{ settings: undefined }, { settings: {} }, { settings: { locales: ['de-DE'] } }])(
+  'given a profile with settings $settings, when initialized, then it is published as received',
+  async (given) => {
+    const userProfile = { userId: 'jane', ...given }
+    const { dependencies, userService } = setup(of({ userProfile: structuredClone(userProfile) }))
+
+    await initialize(dependencies)
+
+    expect(userService.profile$.publish).toHaveBeenCalledWith(userProfile)
+  }
+)
+
 it('given an unavailable backend, when initialized, then the error page is opened and nothing is published', async () => {
-  const { dependencies, userService, router } = setup(throwError(() => new Error('Profile unavailable')))
+  const unavailable = new HttpErrorResponse({ status: 503, statusText: 'Unavailable', url: '/userProfile' })
+  const { dependencies, userService, router } = setup(throwError(() => unavailable))
 
   await initialize(dependencies)
 
   expect(router.navigate).toHaveBeenCalledWith(['portal-initialization-error-page'], {
-    fragment: expect.stringContaining('message=Profile+unavailable')
+    fragment: expect.stringContaining('503+Unavailable')
   })
   expect(userService.profile$.publish).not.toHaveBeenCalled()
 })

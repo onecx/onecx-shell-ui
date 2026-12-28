@@ -1,5 +1,7 @@
 import type { Router } from '@angular/router'
+import { getNormalizedBrowserLocales, normalizeLocales } from '@onecx/accelerator'
 import type { AppStateService, UserService } from '@onecx/angular-integration-interface'
+import type { UserProfile } from '@onecx/integration-interface'
 import { catchError, firstValueFrom, retry } from 'rxjs'
 
 import type { UserProfileBffService } from '../../shared/generated'
@@ -10,6 +12,14 @@ export interface UserProfileInitializerDependencies {
   userService: UserService
   appStateService: AppStateService
   router: Router
+}
+
+// The normalized locales are discarded: the profile is published as received
+function normalizeProfileLocales(userProfile: UserProfile) {
+  const profile: UserProfile = { ...userProfile }
+  profile.settings ??= {}
+  if (profile.settings.locales) normalizeLocales(profile.settings.locales)
+  else getNormalizedBrowserLocales()
 }
 
 export async function userProfileInitializer({
@@ -28,5 +38,6 @@ export async function userProfileInitializer({
   if (!response) return
 
   console.log('ORGANIZATION : ', response.userProfile.organization)
+  normalizeProfileLocales(response.userProfile)
   await userService.profile$.publish(response.userProfile)
 }

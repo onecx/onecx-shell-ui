@@ -25,10 +25,16 @@ function publishCurrentWorkspace(service: AppStateService, { workspace, routes }
   })
 }
 
-async function loadWorkspaceConfig(path: string) {
-  const bff = inject(WorkspaceConfigBffService)
-  const router = inject(Router)
-  await inject(AppStateService).isAuthenticated$.isInitialized
+interface LoadDependencies {
+  bff: WorkspaceConfigBffService
+  appState: AppStateService
+  router: Router
+}
+
+async function loadWorkspaceConfig({ bff, appState, router }: LoadDependencies) {
+  await appState.isAuthenticated$.isInitialized
+  // Read after authentication, which removes its parameters from the URL
+  const path = getLocation().applicationPath
   return firstValueFrom(
     bff.loadWorkspaceConfig({ path }).pipe(
       retry({ delay: 500, count: 3 }),
@@ -51,15 +57,17 @@ export async function workspaceConfigInitializer(
   onRoutesReady: () => Promise<void>,
   applyTheme: (theme: Theme) => Promise<void>
 ) {
-  const { applicationPath } = getLocation()
-  if (applicationPath.startsWith(`/${internalShellRoute}/`)) return
-
-  const router = inject(Router)
-  const appState = inject(AppStateService)
+  // Resolved before the route check, so that internal shell routes create these services too
+  const bff = inject(WorkspaceConfigBffService)
   const routesService = inject(RoutesService)
+  const appState = inject(AppStateService)
   const remoteComponents = inject(RemoteComponentsService)
   const parameters = inject(ParametersService)
-  const config = await loadWorkspaceConfig(applicationPath)
+  const router = inject(Router)
+
+  if (getLocation().applicationPath.startsWith(`/${internalShellRoute}/`)) return
+
+  const config = await loadWorkspaceConfig({ bff, appState, router })
   if (!config) return
 
   const { routes, components, slots, theme } = config

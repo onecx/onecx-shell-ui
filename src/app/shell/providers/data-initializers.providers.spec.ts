@@ -1,51 +1,59 @@
-import { ApplicationInitStatus } from '@angular/core'
-import { TestBed } from '@angular/core/testing'
-import { Router } from '@angular/router'
-import { AppStateService, ConfigurationService, UserService } from '@onecx/angular-integration-interface'
+import { PermissionsRpcTopic } from '@onecx/integration-interface'
+import { Subject } from 'rxjs'
 
-import { UserProfileBffService } from '../../shared/generated'
-import { userProfileInitializer } from '../initializers/user-profile.initializer'
-import { PermissionProxyService } from '../services/permission-proxy.service'
-import { dynamicContentInitializer } from '../utils/styles/dynamic-content-initializer.utils'
 import { provideDataInitializers } from './data-initializers.providers'
+import { bootShell, settle } from '../services/shell-boot.harness'
 
-vi.mock('../initializers/user-profile.initializer', () => ({ userProfileInitializer: vi.fn() }))
-vi.mock('../utils/styles/dynamic-content-initializer.utils', () => ({ dynamicContentInitializer: vi.fn() }))
+const permissionRequests = new Subject<{ appId: string; productName: string }>()
 
-const permissionProxy = { init: vi.fn() }
-const configuration = { init: vi.fn() }
-const router = { events: {} }
-const userProfileBffService = {}
-const userService = {}
-const appState = {}
+vi.mock('@onecx/integration-interface', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@onecx/integration-interface')>()),
+  PermissionsRpcTopic: vi.fn()
+}))
 
-beforeEach(async () => {
-  vi.clearAllMocks()
-  TestBed.configureTestingModule({
-    providers: [
-      provideDataInitializers(),
-      { provide: PermissionProxyService, useValue: permissionProxy },
-      { provide: ConfigurationService, useValue: configuration },
-      { provide: Router, useValue: router },
-      { provide: UserProfileBffService, useValue: userProfileBffService },
-      { provide: UserService, useValue: userService },
-      { provide: AppStateService, useValue: appState }
-    ]
+// lazily imported initializer code must not run after the test environment is gone
+afterEach(() => vi.dynamicImportSettled())
+
+beforeEach(() => {
+  vi.mocked(PermissionsRpcTopic).mockImplementation(function () {
+    return { pipe: permissionRequests.pipe.bind(permissionRequests), publish: vi.fn() } as any
   })
-  await TestBed.inject(ApplicationInitStatus).donePromise
+  vi.spyOn(console, 'log').mockImplementation(() => undefined)
 })
 
-it('given the shell, when started, then permissions and configuration are initialized', () => {
-  expect(permissionProxy.init).toHaveBeenCalled()
-  expect(configuration.init).toHaveBeenCalled()
-  expect(dynamicContentInitializer).toHaveBeenCalledWith(configuration, router.events)
+afterEach(() => vi.restoreAllMocks())
+
+const boot = (isAuthenticated?: Promise<void>) => bootShell({ providers: [provideDataInitializers()], isAuthenticated })
+
+it('given the shell, when started, then configuration and dynamic content are initialized', async () => {
+  const shell = boot()
+
+  expect(shell.configuration.init).toHaveBeenCalled()
+  await vi.waitFor(() => expect(document).toHaveProperty('createOnecxElement'))
 })
 
-it('given the shell, when started, then the user profile is initialized with its collaborators', () => {
-  expect(userProfileInitializer).toHaveBeenCalledWith({
-    userProfileBffService,
-    userService,
-    appStateService: appState,
-    router
-  })
+it('given the shell, when permissions are requested, then they are loaded from the backend', async () => {
+  const shell = boot()
+
+  permissionRequests.next({ appId: 'app', productName: 'product' })
+  await settle()
+
+  expect(shell.requests('permissions')).toHaveLength(1)
+})
+
+it('given an authenticated user, when started, then the user profile is published', async () => {
+  const shell = boot()
+  await settle()
+
+  shell.requests('userProfile')[0].flush({ userProfile: { userId: 'jane' } })
+  await shell.done
+
+  expect(shell.userService.profile$.publish).toHaveBeenCalledWith({ userId: 'jane' })
+})
+
+it('given a pending authentication, when started, then the user profile is not requested', async () => {
+  const shell = boot(new Promise<void>(() => undefined))
+  await settle()
+
+  expect(shell.requests('userProfile')).toEqual([])
 })

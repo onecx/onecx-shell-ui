@@ -1,61 +1,71 @@
-import { POLYFILL_SCOPE_MODE } from '@onecx/angular-integration-interface'
-import { applyPerformancePolyfill, applyPrecisionPolyfill } from 'src/scope-polyfill/polyfill'
+import { HttpClient, provideHttpClient } from '@angular/common/http'
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing'
+import { TestBed } from '@angular/core/testing'
+import { AppStateService, ConfigurationService, POLYFILL_SCOPE_MODE } from '@onecx/angular-integration-interface'
 
-import { fetchPortalLayoutStyles, loadPortalLayoutStyles } from '../utils/styles/legacy-style.utils'
-import { fetchShellStyles, loadShellStyles } from '../utils/styles/shell-styles.utils'
 import { styleInitializer } from './style.initializer'
 
-vi.mock('src/scope-polyfill/polyfill', () => ({
-  applyPrecisionPolyfill: vi.fn(),
-  applyPerformancePolyfill: vi.fn()
-}))
-vi.mock('../utils/styles/shell-styles.utils', () => ({
-  fetchShellStyles: vi.fn().mockResolvedValue('shell-css'),
-  loadShellStyles: vi.fn()
-}))
-vi.mock('../utils/styles/legacy-style.utils', () => ({
-  fetchPortalLayoutStyles: vi.fn().mockResolvedValue('layout-css'),
-  loadPortalLayoutStyles: vi.fn()
-}))
+const originalAppendChild = HTMLElement.prototype.appendChild
+const patience = { timeout: 20_000 }
 
-beforeEach(() => vi.clearAllMocks())
-
-const http = {} as any
-
-function initialize(mode: string, isInitialized: Promise<void> = Promise.resolve()) {
-  const configService = { getProperty: vi.fn().mockResolvedValue(mode) }
-  const appState = { isAuthenticated$: { isInitialized } }
-  return styleInitializer(configService as any, http, appState as any)
-}
-
-it('given the precision mode, when initialized, then only the precision polyfill is applied', async () => {
-  await initialize(POLYFILL_SCOPE_MODE.PRECISION)
-
-  expect(applyPrecisionPolyfill).toHaveBeenCalled()
-  expect(applyPerformancePolyfill).not.toHaveBeenCalled()
+beforeEach(() => {
+  // jsdom lacks this browser API, which the scope polyfill uses on every added style
+  vi.stubGlobal('CSSSupportsRule', class {})
+  TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] })
 })
 
-it('given another mode, when initialized, then only the performance polyfill is applied', async () => {
-  await initialize(POLYFILL_SCOPE_MODE.PERFORMANCE)
+afterEach(() => {
+  HTMLElement.prototype.appendChild = originalAppendChild
+  document.head.querySelectorAll('style').forEach((style) => style.remove())
+  vi.restoreAllMocks()
+})
 
-  expect(applyPerformancePolyfill).toHaveBeenCalled()
-  expect(applyPrecisionPolyfill).not.toHaveBeenCalled()
+// registered after the cleanup, so it runs before it: lazily imported initializer code must not patch what was restored
+afterEach(() => vi.dynamicImportSettled())
+
+function initialize(mode: string, isInitialized = Promise.resolve()) {
+  const configService = { getProperty: () => Promise.resolve(mode) } as unknown as ConfigurationService
+  const appState = { isAuthenticated$: { isInitialized } } as unknown as AppStateService
+  return styleInitializer(configService, TestBed.inject(HttpClient), appState)
+}
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 50))
+const stylesheetRequests = () => TestBed.inject(HttpTestingController).match(() => true)
+
+async function requested(count: number) {
+  const requests = stylesheetRequests()
+  await vi.waitFor(() => expect(requests.push(...stylesheetRequests())).toBeGreaterThanOrEqual(count), patience)
+  return requests
+}
+
+it.each([
+  { mode: POLYFILL_SCOPE_MODE.PRECISION, observed: 'body' as const, ignored: 'head' as const },
+  { mode: POLYFILL_SCOPE_MODE.PERFORMANCE, observed: 'head' as const, ignored: 'body' as const }
+])('given the $mode mode, when initialized, then the $observed is polyfilled', async ({ mode, observed, ignored }) => {
+  const observe = vi.spyOn(MutationObserver.prototype, 'observe')
+
+  void initialize(mode, new Promise<void>(() => undefined))
+
+  // the polyfill is imported lazily, which takes long on the first use
+  await vi.waitFor(() => expect(observe).toHaveBeenCalledWith(document[observed], expect.anything()), patience)
+  expect(observe).not.toHaveBeenCalledWith(document[ignored], expect.anything())
 })
 
 it('given an authenticated user, when initialized, then the shell and portal layout styles are loaded', async () => {
-  await initialize(POLYFILL_SCOPE_MODE.PERFORMANCE)
+  const initialization = initialize(POLYFILL_SCOPE_MODE.PERFORMANCE)
+  const manifests = await requested(2)
+  manifests.forEach((request) => request.flush({}))
+  const stylesheets = await requested(2)
+  stylesheets.forEach((request) => request.flush(`.from-${request.request.url.slice(2, -4)} {}`))
+  await initialization
 
-  expect(fetchShellStyles).toHaveBeenCalledWith(http)
-  expect(loadShellStyles).toHaveBeenCalledWith('shell-css')
-  expect(fetchPortalLayoutStyles).toHaveBeenCalledWith(http)
-  expect(loadPortalLayoutStyles).toHaveBeenCalledWith('layout-css')
+  expect(document.head.textContent).toContain('.from-shell-styles')
+  expect(document.head.textContent).toContain('.from-portal-layout-styles')
 })
 
 it('given a pending authentication, when initialized, then no styles are requested', async () => {
   void initialize(POLYFILL_SCOPE_MODE.PERFORMANCE, new Promise<void>(() => undefined))
+  await settle()
 
-  await new Promise((resolve) => setTimeout(resolve))
-
-  expect(fetchShellStyles).not.toHaveBeenCalled()
-  expect(fetchPortalLayoutStyles).not.toHaveBeenCalled()
+  expect(stylesheetRequests()).toEqual([])
 })

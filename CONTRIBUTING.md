@@ -10,7 +10,7 @@ Commits are validated locally by [Husky](https://typicode.github.io/husky/) hook
 
 - `npm run lint` and `npm run prettier` run on every commit. `prettier` checks the staged files only; `npm run prettier:all` checks the whole repository.
 - `build`, `test:ci` and `sonar` (plus `test:arch` and `test:a11y` if defined) only run when the `CI` or `FORCE_CI_COMMIT_HOOKS` environment variable is set.
-- `test:ci` type-checks the specs, runs the Vitest unit tests with coverage (`nx test`, see [docs/testing/vitest.md](docs/testing/vitest.md)) and the tool tests (`npm run test:tools`); no browser is needed.
+- `test:ci` type-checks the specs, runs the Vitest unit tests with coverage (`nx test`, see [docs/testing/vitest.md](docs/testing/vitest.md)) and the tool tests (`npm run test:tools`). It fails when the coverage is below 100%. No browser is needed.
 - Changed code is also mutation tested (`npm run test:mutation`, see [docs/testing/mutation.md](docs/testing/mutation.md)).
 - `sonar` analyses the staged source files under `src/` and needs `SONAR_TOKEN` (optionally `SONAR_HOST_URL`).
 - `EXTRA_LINT_SCRIPTS` adds more always-run scripts and `EXTRA_QA_SCRIPTS` adds more CI-gated scripts, both as space-separated script names.
@@ -24,5 +24,5 @@ FORCE_CI_COMMIT_HOOKS=1 git commit
 
 ### commit-msg
 
-- The commit message is linted with [commitlint](https://commitlint.js.org/) against `.commitlintrc.json` ([Conventional Commits](https://www.conventionalcommits.org/)). Allowed types: `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`, `revert`, `style`, `test`. The `title` check of a pull request allows the same types. The subject must be at least 5 characters long. Example: `fix: correct menu item ordering`.
+- The commit message is linted with [commitlint](https://commitlint.js.org/) against `.commitlintrc.json` (Conventional Commits). Allowed types: `chore`, `ci`, `docs`, `feat`, `fix`, `refactor`. The subject must be at least 5 characters long. Example: `fix: correct menu item ordering`. The title of a pull request has to follow the same rules: the `title` check uses the same file.
 - If `WORKFLOW_FORBIDDEN_TERMS` is set (comma- or newline-separated, case-insensitive), a commit whose message, author or committer contains one of those terms is rejected. If it is not set, the hook prints a note and skips this check.

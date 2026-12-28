@@ -132,6 +132,9 @@ r="RUN 5 6 7"; for v in "$CI" "$FORCE_CI_COMMIT_HOOKS"; do case "$v" in ""|false
        no test can notice the mutant, do step 4.
      - `No tests were executed` instead of mutants: look for `with 0 mutant(s)` in the output. If it is there, there is
        nothing to test: change nothing. If it is not there, no spec loads the source: treat its code like `NoCoverage`.
+     - `Failed to start` in the output and no mutants: change nothing and run 5b one more time. If `Failed to start` is
+       there again, report 5b as failed and go to step 2.
+     - `There were failed tests` or another error instead of mutants: follow section 4.
 
      After the last mutant: if you changed a file in this step, do step 5 now, before `git commit`. If you changed none,
      go to step 2.
@@ -159,7 +162,9 @@ r="RUN 5 6 7"; for v in "$CI" "$FORCE_CI_COMMIT_HOOKS"; do case "$v" in ""|false
   4. A mutant that is not `NoCoverage` and that no test can notice usually means redundant code: simplify the code. If
      that would change the behaviour, leave the mutant and handle the next one.
   5. When step 1 or step 3 sends you here, start again at the first command on your list, with the same rules
-     from step A (this replaces the first sentence of section 4).
+     from step A (this replaces the first sentence of section 4). If you already changed files three times for the same
+     mutant (same file, same mutator, same code) and it is still listed, change nothing more for it and handle the next
+     one. For mutants, this replaces "the same check still fails after three different fixes" in section 4.
   6. Do this step only if step 3 sent you here: do not change code or the list any more. Copy the lines into the pull
      request under "Please look at", and stop. Stop means: report 5c as failed, do not run it again unless you change a
      file later, and go on with the next command on your list. See [mutation.md](../../../docs/testing/mutation.md).

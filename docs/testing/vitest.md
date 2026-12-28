@@ -4,14 +4,14 @@ All specs run on [Vitest](https://vitest.dev) with `jsdom`.
 
 ## Commands
 
-| Command                 | Runs                                                                     |
-| ----------------------- | ------------------------------------------------------------------------ |
-| `npm test` (`nx test`)  | all specs with coverage and the Sonar report                             |
-| `npx vitest run <path>` | the specs matching `<path>`                                              |
-| `npx vitest watch`      | watch mode                                                               |
-| `npm run test:ci`       | the spec type check, `nx test` and the tool tests (`npm run test:tools`) |
+| Command                                          | Runs                                                                                                     |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| `npm test` (`nx test`)                           | all specs with coverage and the Sonar report                                                             |
+| `npx vitest run <path> --coverage.enabled=false` | the specs matching `<path>`                                                                              |
+| `npx vitest watch --coverage.enabled=false`      | watch mode                                                                                               |
+| `npm run test:ci`                                | the spec type check, `nx test`, `node tools/coverage-scope.js` and the tool tests (`npm run test:tools`) |
 
-When running a subset, add `--coverage.enabled=false` to skip the coverage report.
+A subset of the specs never reaches the coverage thresholds. Without `--coverage.enabled=false` its run fails.
 
 ## Setup
 
@@ -36,6 +36,87 @@ generates do not work with `@angular/build` 22.3. Vite handles the ESM-only depe
   The OneCX libraries are therefore processed by Vite (`server.deps.inline`).
 - The test timeout is 30 s, because a lazily imported module is transformed while the importing test runs.
 - Console interception is off, so that specs can spy on the `console.error` that receives jsdom errors.
+
+## Coverage
+
+`npm test` and `npm run test:ci` fail when statements, branches, functions or lines are below 100% (`thresholds` in
+`vitest.config.mts`). The table above the summary names the uncovered lines. Test the missing behaviour, or
+delete code that nothing runs: follow the steps for `ERROR: Coverage` in
+[section 4 of the verification skill](../../.claude/skills/verification/SKILL.md#4-when-something-fails).
+
+Do not lower a threshold, add a coverage ignore comment or leave out a file, unless a person asks for it.
+
+Counted are all TypeScript files in `src/` and `pre_loaders/`, also those that no spec loads, and
+`source-patch.loader.js` (`measured` in `vitest.config.mts`). Left out are (`notMeasured`):
+
+- generated code: `src/app/shared/generated/` and `pre_loaders/*/src/dummy.ts`
+- test support in `src/`: `*.spec.ts`, `*.harness.ts`, `*.fixtures.ts`, `*.fake.ts`, `axe-helper.ts`, `test-setup.ts`
+- test support directly in `pre_loaders/`, not in a subfolder: `*.spec.ts`, `*.harness.ts`, `*.fake.ts`
+
+Other code is not counted. It builds, checks or serves the shell:
+
+| Files                                                                                  | Checked by                                                      |
+| -------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `rspack.*.ts`, `module-federation.config.ts` (only those in the root)                  | the build, the pre-loader parity check                          |
+| `scripts/`, `*.sh`                                                                     | the build                                                       |
+| `create-dummies.js`, `tools/`, `.github/scripts/*.mjs`, `.claude/skills/atlas/`        | tool tests (`npm run test:tools`), without a coverage threshold |
+| `vitest.config.mts`                                                                    | `tools/coverage-scope.test.cjs`                                 |
+| `proxy*.js`, `eslint.config.mjs`, `stryker.config.mjs`, `.claude/skills/verification/` | no test, only by using them                                     |
+
+### Code that would not be counted
+
+`npm run test:ci` runs `node tools/coverage-scope.js` after the specs. It prints `ERROR: code is not counted` and one line
+`<file>: <message>` for each way in which code escapes the threshold:
+
+| Message                                                           | Fix                                                                                                                                                                                                                                                                                                                       |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `contains a coverage ignore comment`                              | delete the comment, then test or delete the code                                                                                                                                                                                                                                                                          |
+| `not measured, code has to be a .ts file`                         | `.tsx` or `.jsx` file: stop and ask a person; other code: rename the file to `.ts`; font, image or text: add its extension to `RESOURCE` in `tools/coverage-scope.js`                                                                                                                                                     |
+| `not matched by measured in vitest.config.mts`                    | undo the change of `measured` in `vitest.config.mts`                                                                                                                                                                                                                                                                      |
+| `imports <other file>, which is not measured`                     | move the imported code into a new `.ts` file, in `src/` if `<file>` is in `src/`, in `pre_loaders/` if `<file>` is in `pre_loaders/`; for any other `<file>`, ask a person. The name of the new file must not end in `.spec.ts`, `.harness.ts`, `.fixtures.ts` or `.fake.ts`. Import the new file in `<file>` and test it |
+| `missing in the coverage report, Vitest did not count it`         | rename the file if its path contains `vite.config.` or `vitest.config.`; otherwise undo the change of `tsconfig.spec.json` or `vitest.config.mts`                                                                                                                                                                         |
+| `not listed in src/app/shared/generated/.openapi-generator/FILES` | move the file out of `src/app/shared/generated/` and test it                                                                                                                                                                                                                                                              |
+| `no measured file found`                                          | undo the change of `measured` or `notMeasured` in `vitest.config.mts`                                                                                                                                                                                                                                                     |
+
+To undo a change of a file, first run `git diff --merge-base origin/main -- <file>`. If it prints nothing, there is no
+change: stop and ask a person. Otherwise run `git checkout "$(git merge-base HEAD origin/main)" -- <file>`.
+
+`tools/coverage-scope.test.cjs` compares the lists of files that are left out. Do not change `measured` or one of these
+lists to make a check pass. If a person asks for a change, change every place of that list in the same commit:
+
+- A `src/` entry of the files without coverage:
+  - `notMeasured` in `vitest.config.mts`
+  - `sonar.coverage.exclusions` in `sonar-project.properties`, except `*.spec.ts`: Sonar gets the specs from
+    `sonar.test.inclusions`
+  - `sonarCoverageExclusions` in `.github/workflows/build.yml` and in `.github/workflows/sonar-pr.yml`
+- A `pre_loaders/` entry of the files without coverage (Sonar analyses only `src/`):
+  - `notMeasured` in `vitest.config.mts`
+  - the list in `tools/coverage-scope.test.cjs`
+- A file that Sonar does not analyse at all:
+  - `sonar.exclusions` in `sonar-project.properties`
+  - `sonarExclusions` in `.github/workflows/build.yml` and in `.github/workflows/sonar-pr.yml`
+  - the last line of the test `leave out the same files` in `tools/coverage-scope.test.cjs`
+
+### Pre-loaders
+
+The specs in `pre_loaders/*.spec.ts` need the packages of the pre-loaders: run `npm ci` without `--ignore-scripts`. They
+load the real configurations. Only what exists inside the webpack build is replaced (`preLoaderBuild` in
+`vitest.config.mts`): the Nx and module federation packages by `build-packages.fake.ts`, the generated `dummy.ts` by
+`dummy.fake.ts`.
+
+Every folder in `pre_loaders/` is treated as a pre-loader: put shared code and specs directly in `pre_loaders/`. A spec in
+a subfolder does not run. For a new pre-loader folder:
+
+1. In `src/app/shell/utils/preloader.utils.ts`, export an entry like `angular22Preloader`. Its `windowKey` is the folder
+   name. `pre-loaders.spec.ts` compares the folder with it.
+2. In `pre-loaders.spec.ts`, add its unique name and devtool to `builds`. Keep the order of `ls pre_loaders`.
+3. Run `grep "singleton = true" pre_loaders/<folder>/module-federation.config.ts`. If it prints nothing, stop and ask a
+   person. If it prints lines, change `sharing.spec.ts`:
+   - add a line like `['angular-22', '@angular/core', '22.']` to the list of `then there is a single instance`
+   - add the folder name to the list of `when rxjs is shared`
+4. Run `grep -c ModifySourcePlugin pre_loaders/<folder>/webpack.config.ts`. If it prints `0`, you are done. Otherwise add
+   an object like the one of `angular-22` to `libraries` in `source-patches.spec.ts`, with the values from that
+   `webpack.config.ts`.
 
 ## CI and Sonar
 

@@ -20,18 +20,12 @@ export function updateAngularComponentsStyles(mutationList: MutationRecord[]) {
     }
 
     const { styleId, noPortalLayoutStyles } = getStyleDataFromNodeContent(css)
-    if (!styleId || !doesStyleDataRequireReplacement(styleId, noPortalLayoutStyles)) {
+    if (!styleId || noPortalLayoutStyles !== '') {
       return
     }
 
     node.textContent = replaceOptimusPrefix(css, styleId)
   })
-}
-
-function doesStyleDataRequireReplacement(styleId: string | null, noPortalLayoutStyles: string | null | undefined) {
-  if (!styleId) return false
-
-  return noPortalLayoutStyles === ''
 }
 
 function getStyleDataFromNodeContent(nodeContent: string): {

@@ -1,0 +1,33 @@
+name: Helm Values
+
+# helm/values.yaml tells the platform how to load the shell. No build or test reads it, so a wrong value only shows
+# up in a deployed environment. There is no `paths:` filter: the code it has to match is spread over the repository.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: helm-values-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  helm-values:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: '**/package-lock.json'
+
+      # --ignore-scripts skips the root postinstall: the check needs no pre-loader dependencies.
+      - run: npm ci --ignore-scripts
+
+      - run: node tools/helm-values.js

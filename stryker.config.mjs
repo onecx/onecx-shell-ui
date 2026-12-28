@@ -1,4 +1,4 @@
-import { GENERATED, NOT_MUTATED_SUFFIXES, SOURCE_DIRECTORIES } from './tools/mutation-files.js'
+import { GENERATED, NOT_MUTATED_FILES, NOT_MUTATED_SUFFIXES } from './tools/mutation-files.js'
 
 // Mutation testing of the shell sources with the Vitest specs, see docs/testing/mutation.md.
 
@@ -8,8 +8,9 @@ export default {
   plugins: ['@stryker-mutator/vitest-runner'],
   vitest: { configFile: 'vitest.config.mts' },
   mutate: [
-    ...SOURCE_DIRECTORIES.map((directory) => `${directory}/**/*.ts`),
+    'src/**/*.ts',
     ...NOT_MUTATED_SUFFIXES.map((suffix) => `!src/**/*.${suffix}.ts`),
+    ...NOT_MUTATED_FILES.map((file) => `!${file}`),
     `!${GENERATED}**`
   ],
   ignorePatterns: ['.angular', '.nx', 'dist', 'pre_loaders', 'reports'],

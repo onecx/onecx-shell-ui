@@ -5,28 +5,21 @@ Before every commit and before opening or updating a pull request, follow
 
 ## Clean Code Guardrail
 
-After the work is done and **before every commit**, stage your changes (`git add <files>`) and run the OneCX guardrail on them. It is a deterministic Clean Code and architecture check (function and file size, complexity, nesting, parameters, boolean flags, fan-out, cycles, duplicates, suppressions). Any non-zero exit code means: do not commit (`1` = violations, `2` = tool error; fix the setup, do not skip the check). There is no workspace task for it; run the snippet directly from the repository root. It needs Node 20+ and, for the fallback, an authenticated `gh` CLI. In a checkout with `node_modules`, set `NODE_OPTIONS=--max-old-space-size=6144`, or it runs out of memory.
+After the work is done and **before every commit**, stage your changes (`git add <files>`) and run the OneCX guardrail on them. It is a deterministic Clean Code and architecture check (function and file size, complexity, nesting, parameters, boolean flags, fan-out, cycles, duplicates, suppressions). Any non-zero exit code means: do not commit (`1` = violations, `2` = tool error; fix the setup, do not skip the check). There is no workspace task for it; run the command below from the repository root. It needs Node 20+. Keep the `NODE_OPTIONS` part, or it runs out of memory.
 
 ```sh
-G="${TMPDIR:-/tmp}/onecx-guardrail"
-if npm view @onecx/guardrail version >/dev/null 2>&1; then
-  npx --prefer-offline -y @onecx/guardrail@latest --staged
-else
-  # not yet on npmjs.org: use the latest GitHub release (npm tarball) directly
-  rm -rf "$G" && mkdir -p "$G" \
-    && gh release download --repo onecx/onecx-guardrail --pattern 'onecx-guardrail-*.tgz' --dir "$G" \
-    && npm install --silent --no-audit --no-fund --prefix "$G" "$G"/onecx-guardrail-*.tgz \
-    && "$G/node_modules/.bin/onecx-guardrail" --staged
-fi
+NODE_OPTIONS=--max-old-space-size=6144 npx --prefer-offline -y @onecx/guardrail@0.0.6 --staged
 ```
+
+Use exactly version `0.0.6`: the pull request check (`.github/workflows/guardrail.yml`) uses the same one. If `npx` cannot download it, run the command again. If it still fails, do not commit and report the error. Do not use another version or another source.
 
 Rules:
 
 - **New code must be compliant.** New files and new functions/methods must meet all thresholds: functions and methods at most 25 non-blank, non-comment lines (50 in `*.spec.ts` / `*.test.ts`); files at most 250; cyclomatic complexity at most 10; cognitive complexity at most 15; nesting depth at most 3; at most 5 `case` branches per `switch`; at most 3 parameters; no boolean flag parameters; at most 15 non-type imports per file; no new circular dependencies; no new copy-paste.
 - **Old code follows the boy scout rule.** Existing violations may stay, but no metric that is already over its limit may grow and nothing may newly cross a limit (compared against `HEAD`, or against `.guardrail-baseline.json` if present). A legacy file that is over 250 lines fails on any net growth, so put new code into a new file. Every time you touch legacy code, also leave it better than you found it: split the function you change, replace boolean flags or long parameter lists with options objects, remove a dependency cycle you run into. Keep such cleanups behaviour-neutral and covered by tests.
-- **Strict is the target.** The ratchet above is a stepping stone; the goal is that the whole repository passes plain `onecx-guardrail --strict` (no `HEAD` or baseline fallback), at which point ratchet mode is dropped. Every time you change a legacy file, move it towards that: run the guardrail with `--staged --strict` (the snippet above with `--strict` appended) on your changes before your edit and again after. It exits `1` for legacy debt, which is expected here and does not block the commit; compare the violations it reports for the files you touched instead. The count must go down, and every violation on the lines, functions or classes you changed must be fixed. You do not have to make a whole legacy file strict-clean in one change. Pure renames and moves and import-path-only edits are exempt, so a move stays reviewable as a move. Do the cleanup behaviour-neutral and covered by tests, and put it in the same PR as the change that touched the file.
-- **Never hide violations.** Do not add suppression comments (`eslint-disable`, `@ts-ignore`, `@ts-expect-error`, `jscpd:ignore`) and do not edit the guardrail configuration or a baseline to make the check pass. Fix the design instead, as described in the tool output (extract functions, guard clauses, parameter objects, strategy maps, smaller modules).
-- Shell variables may not survive between commands: re-run the whole snippet above, not only its last line, until it prints `[ONECX-GUARDRAIL PASSED]`, then commit.
+- **Strict is the target.** The ratchet above is a stepping stone; the goal is that the whole repository passes plain `onecx-guardrail --strict` (no `HEAD` or baseline fallback), at which point ratchet mode is dropped. Every time you change a legacy file, move it towards that: run the guardrail with `--staged --strict` (the command above with `--strict` appended) on your changes before your edit and again after. It exits `1` for legacy debt, which is expected here and does not block the commit; compare the violations it reports for the files you touched instead. The count must go down, and every violation on the lines, functions or classes you changed must be fixed. You do not have to make a whole legacy file strict-clean in one change. Pure renames and moves and import-path-only edits are exempt, so a move stays reviewable as a move. Do the cleanup behaviour-neutral and covered by tests, and put it in the same PR as the change that touched the file.
+- **Never hide violations.** Do not add suppression comments (`eslint-disable`, `@ts-ignore`, `@ts-expect-error`, `jscpd:ignore`, `v8 ignore`, `c8 ignore`, `istanbul ignore`, `node:coverage`) and do not edit the guardrail configuration or a baseline to make the check pass. Fix the design instead, as described in the tool output (extract functions, guard clauses, parameter objects, strategy maps, smaller modules).
+- After every fix, stage the changed files again and run the whole command above again, until it prints `[ONECX-GUARDRAIL PASSED]`, then commit.
 - When adding a new preloader in `pre_loaders/`, share the common webpack/module-federation config instead of copying an existing preloader folder (copies fail the duplicate-code check).
 
 ## Testing rules
@@ -49,4 +42,4 @@ Lint does not find every violation of the rules below. After lint passes, check 
 - **Call only public API of the unit under test.** No `as any`, bracket access (`['member']`) or other access to private or protected members. Do not write a subclass of the unit under test to reach its private or protected members. If a line is only reachable through a private member, it is dead code (remove it) or the design needs a public entry point.
 - **Mock only other classes, never the unit itself.** Use `vi.spyOn` and mocks on injected collaborators and external modules only. Never spy on, stub or replace methods of the unit under test.
 - **Name tests as scenarios** (`given <state>, when <action>, then <outcome>`), keep one scenario per test, and structure each test as arrange, act, assert without logic (no loops or conditionals) in the test body.
-- **Coverage follows from behavior.** The target is 100% statement, branch, function and line coverage of non-generated code (`src/app/shared/generated` is excluded). Reach it by testing the scenarios above; remove unreachable code instead of testing it through private access.
+- **Coverage follows from behavior.** `npm run test:ci` fails below 100% statement, branch, function or line coverage. [docs/testing/vitest.md](../docs/testing/vitest.md#coverage) lists the few files that are not measured. Reach it by testing the scenarios above; remove unreachable code instead of testing it through private access.

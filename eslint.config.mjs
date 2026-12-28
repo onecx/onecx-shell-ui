@@ -27,15 +27,7 @@ export default [
     languageOptions: {
       parserOptions: {
         tsconfigRootDir,
-        projectService: {
-          // Component .harness.ts files are excluded from tsconfig.app.json
-          // and not matched by tsconfig.spec.json's include globs
-          allowDefaultProject: [
-            'src/app/shell/components/*/*.harness.ts',
-            'src/app/remotes/*/*.harness.ts',
-            'src/app/shell/services/*.harness.ts'
-          ]
-        }
+        projectService: true
       }
     },
     rules: {
@@ -98,7 +90,7 @@ export default [
     )
   },
   {
-    files: ['**/*.spec.ts', 'src/**/*.harness.ts'],
+    files: ['**/*.spec.ts', '**/*.harness.ts'],
     rules: onecxAngularLinterRules.configs.testing.rules
   },
   ...nx.configs['flat/angular-template'],

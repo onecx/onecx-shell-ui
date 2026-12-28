@@ -7,8 +7,6 @@ const parenthesisDepthChange: Record<string, number> = { '(': 1, ')': -1 }
  * A :where(...) that stands on its own is replaced with the universal selector.
  */
 export function constructOriginalSelector(selectorText: string) {
-  if (selectorText === '') return ''
-
   let result = ''
   let depth = 0
   let i = 0
@@ -24,7 +22,7 @@ export function constructOriginalSelector(selectorText: string) {
     }
     i++
   }
-  return result === '' ? '*' : result
+  return result
 }
 
 function startsCompoundSelector(selectorText: string, index: number) {

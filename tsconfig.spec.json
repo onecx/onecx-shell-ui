@@ -3,7 +3,6 @@
   "compilerOptions": {
     "types": ["vitest/globals", "node"]
   },
-  "files": ["src/test-setup.ts"],
-  "include": ["src/app/**/*.spec.ts", "src/app/a11y/axe-helper.ts", "src/**/*.d.ts"],
+  "include": ["src/**/*.ts", "pre_loaders/*.ts"],
   "exclude": ["src/app/shared/generated/**/*"]
 }

@@ -1,4 +1,6 @@
+import { FakeTopic } from '@onecx/accelerator'
 import { updateStylesForMfeChange } from '@onecx/angular-utils/style'
+import { MfeInfo } from '@onecx/integration-interface'
 
 import { createBffRoute, RoutesHarness, setupRoutesService } from './routes.service.harness'
 import type { Mock } from 'vitest'
@@ -97,7 +99,8 @@ describe('RoutesService application activation', () => {
 
   it('given no current application after a first activation, when activated, then it becomes current again', async () => {
     await harness.activate('admin/welcome')
-    await harness.appState.currentMfe$.publish(undefined as any)
+    const currentMfe$: FakeTopic<MfeInfo | undefined> = harness.appState.currentMfe$
+    await currentMfe$.publish(undefined)
 
     await expect(harness.activate('admin/welcome')).resolves.toBe(true)
 

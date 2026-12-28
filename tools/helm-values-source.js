@@ -99,21 +99,24 @@ function writtenValues(owner, name) {
   ].map((value) => value && unwrap(value))
 }
 
-/** Whether the metadata of the component that `template` belongs to declares an input `name`. */
-function isMetadataInput(template, name) {
+/** Whether the metadata of the component that `template` belongs to declares an input `name`, or may do so. */
+function mayBeMetadataInput(template, name) {
   const metadata = template.parent.parent
   if (!ts.isObjectLiteralExpression(metadata)) return false
-  const inputs = metadata.properties.find((property) => property.name?.getText() === 'inputs')?.initializer
-  const names = inputs?.properties?.map((property) => property.name.text)
-  // in source code a list, where `'property: alias'` renames an input
-  const listed = inputs?.elements?.map((element) => element.text?.split(':')[0].trim())
-  return (names ?? listed ?? []).includes(name)
+  const property = metadata.properties.find((candidate) => candidate.name?.getText() === 'inputs')
+  if (!property) return false
+  const inputs = property.initializer && unwrap(property.initializer)
+  // compiled code has an object, source code a list, where `'property: alias'` renames an input
+  const names =
+    inputs?.properties?.map((input) => input.name?.text) ??
+    inputs?.elements?.map((input) => (ts.isStringLiteralLike(input) ? input.text.split(':')[0].trim() : undefined))
+  return !names || names.includes(undefined) || names.includes(name)
 }
 
 /** The string that the class around `template` gives to its property `name`, if it is always the same one. */
 function classPropertyValue(template, name) {
   const owner = ts.findAncestor(template, ts.isClassLike)
-  const values = owner && !isMetadataInput(template, name) ? writtenValues(owner, name) : []
+  const values = owner && !mayBeMetadataInput(template, name) ? writtenValues(owner, name) : []
   const texts = new Set(values.map((value) => (value && ts.isStringLiteralLike(value) ? value.text : undefined)))
   if (texts.size !== 1 || texts.has(undefined)) {
     throw new Error(

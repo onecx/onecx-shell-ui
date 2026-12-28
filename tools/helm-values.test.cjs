@@ -46,7 +46,7 @@ const MATCHES = [
     'a comparison with the property of an inline template',
     [LIBRARY, 'this.columnSlot = "columns"', 'this.columnSlot = "columns"; this.columnSlot === "x"']
   ],
-  ...['spec', 'harness', 'fixtures', 'fake', 'mock', 'stories'].map((kind) => [
+  ...['spec', 'harness', 'fixtures', 'fake'].map((kind) => [
     `a slot in a ${kind} file`,
     [`src/app/a.${kind}.ts`, null, `const template = '<ocx-slot name="other"/>'`]
   ])

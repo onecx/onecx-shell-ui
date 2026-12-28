@@ -6,7 +6,7 @@ const { elementNames, namesIn } = require('./helm-values-templates.js')
 
 const GROUP_TEMPLATE = 'src/app/shell/components/slot-group/slot-group.component.html'
 const SLOT_MAPPER = 'src/app/shell/utils/slot-names-mapper.ts'
-const TEST_CODE = /\.(spec|harness|fixtures|fake|mock|stories)\.ts$/
+const TEST_CODE = /\.(spec|harness|fixtures|fake)\.ts$/
 
 // A slot group renders one slot per region: `[name]="name() + '.start'"`.
 async function groupSuffixes(file) {

@@ -96,6 +96,21 @@ const MISMATCHES = [
     ]
   })),
   {
+    name: 'routing that is off and has a wrong path',
+    edit: [VALUES, 'enabled: true\n    path: /shell/', 'enabled: false\n    path: /shell'],
+    problems: [
+      'app.routing.enabled: found false, expected true (without it the chart creates no route and does not pass the path on)',
+      'app.routing.path: found "/shell", expected a path that starts and ends with "/" (nginx/locations.conf appends to it)'
+    ]
+  },
+  ...['mock', 'stories'].map((kind) => ({
+    name: `a new slot in a ${kind} file, which is no test support here`,
+    edit: [`src/app/a.${kind}.ts`, null, `const template = '<ocx-slot name="other"/>'`],
+    problems: [
+      `app.operator.slot.specs: found nothing, expected a slot named "other" (used by the shell's templates in src/)`
+    ]
+  })),
+  {
     name: 'two entries for one slot',
     edit: [VALUES, '        search:\n', '        copy:\n          name: search\n        search:\n'],
     problems: [

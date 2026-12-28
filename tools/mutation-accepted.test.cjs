@@ -34,8 +34,14 @@ test('given another mutation or source text, when applying, then the mutant stay
   assert.deepEqual(applyAccepted(others, [entry]), { accepted: [], open: others, unused: [entry] })
 })
 
-test('given two equal mutants and one entry, when applying, then one stays open', () => {
-  const second = { ...mutant }
+test('given two equal mutants and one entry, when applying, then both stay open', () => {
+  const equal = [mutant, { ...mutant }]
 
-  assert.deepEqual(applyAccepted([mutant, second], [entry]).open, [second])
+  assert.deepEqual(applyAccepted(equal, [entry]), { accepted: [], open: equal, unused: [] })
+})
+
+test('given two equal mutants and three entries, when applying, then both are accepted and one entry is unused', () => {
+  const equal = [mutant, { ...mutant }]
+
+  assert.deepEqual(applyAccepted(equal, [entry, entry, entry]), { accepted: equal, open: [], unused: [entry] })
 })

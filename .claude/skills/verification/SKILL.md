@@ -9,7 +9,7 @@ Run commands from the repository root. **Do this, in order:**
 
 1. Find your rows in section 1. Before anything else, list their command numbers (section 2), one todo each.
 2. Always run the check in section 2, step A. It prints `RUN 5 6 7` or `SKIP 5 6 7`.
-3. Run every command on your list (after `SKIP 5 6 7`: not 5, 6, 7, and 8 only after `git commit`), on the final version, **then** commit and report. A one-line fix gets the same
+3. Run every command on your list (5c only after `git commit`; after `SKIP 5 6 7`: not 5, 6, 7, and 8 only after `git commit`), on the final version, **then** commit and report. A one-line fix gets the same
    commands as a large one. Taking an hour is normal: this runs in unattended pipelines, and nobody else runs
    these for you. None of these is a reason to skip one: "small change", "slow", "CI runs it", "a person should
    look", "I checked that one file with `eslint`, `prettier` or `tsc`".
@@ -28,15 +28,15 @@ Run commands from the repository root. **Do this, in order:**
 | Change                                                          | Commands (section 2) | Also                                  |
 | --------------------------------------------------------------- | -------------------- | ------------------------------------- |
 | Documentation only (`*.md`, `docs/`)                            | 1                    | nothing else: no lint, tests or build |
-| Tests only (`*.spec.ts`)                                        | 1–5, 5b              | section 3                             |
-| Code in `src/`                                                  | 1–7, 5b              | section 3                             |
+| Tests only (`*.spec.ts`)                                        | 1–5, 5b, 5c          | section 3                             |
+| Code in `src/`                                                  | 1–7, 5b, 5c          | section 3                             |
 | Styles and templates                                            | 1–8                  | section 3                             |
 | Preloaders (`pre_loaders/`)                                     | 1–3, 5, 6, 8         | use that version in 8                 |
 | Build and dependency files (`package*.json`, bundler, tsconfig) | all                  | use all versions in 8                 |
 | Scripts and workflows (`tools/`, `.github/`)                    | 1, 2, `test:tools`   | workflows: not run, not formatted     |
 | **Anything else, or in doubt**                                  | all                  | section 3                             |
 
-**8 is also required** for changes to loading, routing or sharing: `src/app/shell/`, `src/main.ts`,
+`1–8` does not include 5b and 5c, `all` does. **8 is also required** for changes to loading, routing or sharing: `src/app/shell/`, `src/main.ts`,
 `src/bootstrap.ts`, `src/app/app.module.ts`, `module-federation.config.ts`, `src/scope-polyfill/`. Several rows apply: take all. Added, moved or deleted a source file: follow the Atlas instructions in [AGENTS.md](../../../AGENTS.md).
 
 ## 2. Commands, fast to slow
@@ -56,7 +56,7 @@ r="RUN 5 6 7"; for v in "$CI" "$FORCE_CI_COMMIT_HOOKS"; do case "$v" in ""|false
 - It prints `RUN 5 6 7`: run those of 5, 6 and 7 that are on your list. Do not add one that is not on your list.
 - It prints `SKIP 5 6 7`: do **not** run commands 5, 6 and 7. `git commit` runs them for you. If 8 is on your list,
   run 8 **after** `git commit`.
-- Skipping 5, 6, 7 after `SKIP 5 6 7` is the only allowed skip. 4, 5b and 8 are not 5, 6 or 7: the hook does not run them.
+- Skipping 5, 6, 7 after `SKIP 5 6 7` is the only allowed skip, except 5b with an empty list (section 3). 4, 5b, 5c and 8 are not 5, 6 or 7: the hook does not run them.
 - Never set, change or unset `CI`, `FORCE_CI_COMMIT_HOOKS` or `HUSKY`. Never commit with `--no-verify` or `-n`,
   not for a single command either (`CI= git commit`, `env -u CI ...`), and never change `core.hooksPath`.
 - After `SKIP 5 6 7`, `git commit` takes over 30 minutes on a busy machine: run it in the background and wait.
@@ -72,7 +72,8 @@ r="RUN 5 6 7"; for v in "$CI" "$FORCE_CI_COMMIT_HOOKS"; do case "$v" in ""|false
 | 3   | `npm run lint` (`src/` only)                                                     | `0 errors` (warnings exist on main)                                | yes              |
 | 4   | `npx vitest run <path to spec> --coverage.enabled=false` while working           | `Tests  N passed`                                                  | part of 5        |
 | 5   | `npm run test:ci` (spec types, Vitest, `test:tools`; 6 GB)                       | no failed suite, `ℹ fail 0`                                        | yes              |
-| 5b  | `npm run test:mutation` on the changed code, see section 3                       | no `Survived` or `NoCoverage` mutant in your lines                 | yes              |
+| 5b  | `npm run test:mutation -- --mutate <changed sources>` before `git commit`        | see section 3                                                      | part of 5c       |
+| 5c  | `node tools/mutation-gate.js origin/main` after `git commit`                     | exit 0, see section 3                                              | yes              |
 | 6   | `npm run build` (preloaders, then shell)                                         | `Successfully ran target build for project onecx-shell-ui`, exit 0 | yes              |
 | 7   | `npm run sonar`                                                                  | `no issues on new or changed lines`                                | Sonar gate       |
 | 8   | browser check: the built shell with a mock BFF, [running-app.md](running-app.md) | every line `PASS`                                                  | **no**           |
@@ -107,20 +108,30 @@ r="RUN 5 6 7"; for v in "$CI" "$FORCE_CI_COMMIT_HOOKS"; do case "$v" in ""|false
   git apply /tmp/fix.patch && npx vitest run <spec> --coverage.enabled=false      # must pass
   ```
   If the test passes without the fix, it proves nothing: rewrite it. Never report the bug as covered before that.
-- **Changed code:** run mutation testing and **kill every mutant** in the lines you added or changed. A change to a
-  spec counts for the source it tests. Mutate the changed line ranges (or whole files), the second command lists the files
-  to pick from once the change is committed:
-  ```sh
-  npm run test:mutation -- --mutate 'src/app/path/a.ts:10-24,src/app/path/b.ts'
-  node tools/mutation-files.js origin/main   # lists the files the pull request run mutates
-  node tools/mutation-summary.js             # lists the mutants that are left
-  node tools/mutation-gate.js origin/main    # after `git commit`: the pull request check, must exit 0
-  ```
-  `Timeout` counts as detected but depends on the machine's load, so do not rely on it for your lines.
-  `Survived`: add or sharpen an assertion on the behaviour. `NoCoverage`: add the missing test. A mutant that no test
-  can ever notice usually means redundant code: simplify it. If it cannot be simplified, name it and the reason in
-  the pull request and ask a person: the check `mutation-check` stays red until a person accepts the mutant. Never edit
-  `tools/mutation-accepted.json` and never write a `// Stryker disable` comment. See [mutation.md](../../../docs/testing/mutation.md).
+- **Changed code or specs:** run commands 5b and 5c and **kill every mutant** in the lines you added or changed. Never
+  edit `tools/mutation-accepted.json`. Never write a `// Stryker disable` comment. `Timeout` counts as detected but
+  depends on the machine's load, so do not rely on it for your lines. Do this, in order:
+  1. Run 5b before `git commit`. `<changed sources>` is a list with commas and without spaces:
+     `src/app/path/a.ts,src/app/path/b.ts`. List only `.ts` files under `src/app/` and `src/scope-polyfill/`, but no
+     file from `src/app/shared/generated/`. For a changed `*.spec.ts`, `*.harness.ts`, `*.fixtures.ts` or `*.fake.ts`,
+     list the source it tests instead. If the list is empty, skip 5b. Never run 5b without `--mutate`. If it prints
+     `No tests were executed`, no spec loads the source: add a spec. Kill every `Survived` and `NoCoverage` mutant on
+     your lines before `git commit`. Ignore the other lines.
+  2. Run `git commit`, then 5c, then 8 if it is still open. 5c sees committed changes only. Exit 0: skip steps 3 to 6.
+  3. Exit 1: handle only the mutants between `## Mutation check: failed` and `## Mutation testing`. Ignore those below
+     `Accepted in` and `Entries of`.
+     - Below `The tests noticed these mutants before`: put back the assertion or test you removed.
+     - Below `A Stryker comment or setting hides these mutants`: remove that comment or setting.
+     - Below `No test notices these mutants`: for `NoCoverage` add the missing test, for every other status add or
+       sharpen an assertion on the behaviour.
+     - `It could not run` instead of mutants: read the text after it and the output above it. If that contains
+       `Failed to start`, run 5c again, at most twice. Otherwise, or if it still fails, follow section 4.
+  4. A mutant that no test can notice usually means redundant code: simplify the code. If that would change the
+     behaviour, go to step 6.
+  5. After every change, start again at the first command on your list, with the same rules from step A.
+  6. Exit 1 and the only mutants listed cannot be noticed by any test: do not change code or the list any more. Copy the
+     lines into the pull request under "Please look at", and stop. Stop means: report 5c as failed, do not run it again,
+     and go on with the next command on your list. See [mutation.md](../../../docs/testing/mutation.md).
 - **New behaviour:** a test that fails if the behaviour is missing. Show it the same way.
 - **Refactoring:** existing tests stay unchanged. Otherwise explain every changed test.
 - **Command 8 on your list:** your changed lines must run in the browser. Follow

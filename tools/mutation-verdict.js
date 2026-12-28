@@ -1,4 +1,5 @@
 // Decides which mutants of a pull request run block it, see docs/testing/mutation.md.
+const { existsSync } = require('node:fs')
 const { applyAccepted, oneLine } = require('./mutation-accepted.js')
 const { allMutants, describe, isStatic, isUndetected } = require('./mutation-summary.js')
 
@@ -30,7 +31,7 @@ function sortMutants(report, sources, entries) {
     changed: open.filter(isChanged),
     suspects: untouched.filter(({ file }) => sources.get(file).testsChanged),
     accepted,
-    unused: unused.filter(({ file }) => sources.has(file))
+    unused: unused.filter(({ file }) => sources.has(file) || !existsSync(file))
   }
 }
 
@@ -59,10 +60,12 @@ const listed = (mutant) => `${describe(mutant)}: \`${mutant.original}\` became \
 
 const section = (title, lines) => (lines.length > 0 ? [title, '', ...lines, ''] : [])
 
-/** The Markdown report of the check. */
-function verdictText({ hidden, changed, weakened, accepted, unused, unmatched }) {
+const files = (paths) => paths.map((path) => `- ${path}`)
+
+/** The result of the check, as a flag and as Markdown. */
+function verdict({ hidden = [], changed = [], weakened = [], accepted = [], unused = [], unmatched, notMutated }) {
   const failed = hidden.length + changed.length + weakened.length > 0
-  return [
+  const lines = [
     `## Mutation check: ${failed ? 'failed' : 'passed'}`,
     '',
     ...section('No test notices these mutants on lines this pull request adds or changes:', changed.map(listed)),
@@ -73,16 +76,15 @@ function verdictText({ hidden, changed, weakened, accepted, unused, unmatched })
     ...section('A Stryker comment or setting hides these mutants. Remove it:', hidden.map(listed)),
     ...section('Accepted in tools/mutation-accepted.json:', accepted.map(listed)),
     ...section(
-      'Entries of tools/mutation-accepted.json that match no undetected mutant. Remove them:',
+      'Entries of tools/mutation-accepted.json that match no undetected mutant. A person should remove them:',
       unused.map(
         ({ file, mutator, original, mutated }) => `- ${file} ${mutator}: \`${original}\` became \`${mutated}\``
       )
     ),
-    ...section(
-      'Changed test files without a source of that name, not checked:',
-      unmatched.map((test) => `- ${test}`)
-    )
-  ].join('\n')
+    ...section('Changed test files without a source of that name, not checked:', files(unmatched)),
+    ...section('Changed files this check cannot judge:', files(notMutated))
+  ]
+  return { failed, text: lines.join('\n') }
 }
 
-module.exports = { newlyUndetected, sortMutants, verdictText }
+module.exports = { newlyUndetected, sortMutants, verdict }

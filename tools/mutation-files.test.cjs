@@ -49,7 +49,7 @@ test('given changed test helpers, when planning, then the source they help to te
 test('given a spec without a source of its name, when planning, then it is reported as unmatched', () => {
   const spec = 'src/app/a/other.spec.ts'
 
-  assert.deepEqual(plan(modified(spec)), { sources: [], unmatched: [spec] })
+  assert.deepEqual(plan(modified(spec)), { sources: [], unmatched: [spec], notMutated: [] })
 })
 
 test('given files that are neither sources nor tests, when planning, then nothing is mutated', () => {
@@ -96,4 +96,26 @@ test('given a test helper that became a source, when planning, then all of it is
 test('given a spec for one part of a component or utility, when planning, then that is mutated', () => {
   assert.deepEqual(files('src/app/a/page-favicon.component.spec.ts'), ['src/app/a/page.component.ts'])
   assert.deepEqual(files('src/app/a/legacy-style.selectors.spec.ts'), ['src/app/a/legacy-style.utils.ts'])
+})
+
+test('given a new source that fits a changed spec better, when planning, then the former source is compared too', () => {
+  const [polyfill, update] = ['src/scope-polyfill/polyfill.ts', 'src/scope-polyfill/polyfill.update.ts']
+  const changes = [{ after: update }, modified('src/app/scope-polyfill/polyfill.update.spec.ts')]
+
+  assert.deepEqual(mutationPlan(changes, (file) => [polyfill, update].includes(file)).sources, [
+    { file: polyfill, before: polyfill, testsChanged: true },
+    { file: update, before: undefined, testsChanged: true }
+  ])
+})
+
+test('given changed files that are neither mutated nor tests, when planning, then those under src are listed', () => {
+  const template = 'src/app/a/page.component.html'
+  const changes = [
+    modified(template),
+    { before: 'src/main.ts' },
+    modified('README.md'),
+    modified('src/app/a/focus.spec.ts')
+  ]
+
+  assert.deepEqual(plan(...changes).notMutated, [template, 'src/main.ts'])
 })

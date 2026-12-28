@@ -22,15 +22,19 @@ function parseChanges(output) {
 
 function parseHunk([, , removed = '1', start, added = '1']) {
   const length = Number(added)
-  // Without added lines, the hunk header names the line before the removal.
+  // Without added lines, the hunk header names the line before the gap.
   return { first: Number(start), last: Number(start) + Math.max(length - 1, 0), length, removed: Number(removed) }
 }
 
-/** Parses `git diff -U0` of one file: which lines are new, and where the others were before. */
+// A removal touches what spans the gap: it starts before the gap and ends after it.
+const isTouched = ({ first, last, length }, start, end) =>
+  length > 0 ? first <= end && last >= start : start <= first && end > first
+
+/** Parses `git diff -U0` of one file: which ranges changed, and where the other lines were before. */
 function parseLines(diff) {
   const hunks = [...diff.matchAll(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/gm)].map(parseHunk)
   return {
-    touches: (start, end) => hunks.some(({ first, last, length }) => length > 0 && first <= end && last >= start),
+    touches: (start, end) => hunks.some((hunk) => isTouched(hunk, start, end)),
     before: (line) =>
       hunks.filter(({ last }) => last < line).reduce((moved, { removed, length }) => moved + removed - length, line)
   }

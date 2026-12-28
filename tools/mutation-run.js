@@ -1,26 +1,17 @@
 // Runs Stryker the way the pull request check does, on the working directory or on another commit.
 const { execFileSync, spawnSync } = require('node:child_process')
-const {
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  symlinkSync
-} = require('node:fs')
+const { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync } = require('node:fs')
 const { tmpdir } = require('node:os')
 const { join, resolve } = require('node:path')
 const { git } = require('./mutation-changes.js')
 
 const REPORT = 'reports/mutation/mutation.json'
-const BASE_REPORT = 'reports/mutation/mutation-base.json'
 const STRYKER = 'node_modules/@stryker-mutator/core/bin/stryker.js'
 
 // A small source with a spec, always mutated too. If no spec loads any mutated source, Stryker has no coverage data: it
 // then writes no report, or runs every mutant against all specs, where a slow run counts as `Timeout`, so as detected.
-// With this source, the mutants without a test are reported as `NoCoverage`.
+// With this source, the mutants without a test are reported as `NoCoverage`. It must exist in the merge base too: to
+// replace it, merge the change of this constant to a source that is already there before removing the old source.
 const COVERED_SOURCE = 'src/app/shell/services/permissions-cache.service.ts'
 
 const isCovered = ({ coveredBy = [] }) => coveredBy.length > 0
@@ -77,9 +68,7 @@ function runStrykerAt(commit, files) {
   try {
     git('worktree', 'add', '--detach', directory, commit)
     installAt(commit, directory)
-    const report = runStryker(directory, files)
-    copyFileSync(join(directory, REPORT), BASE_REPORT)
-    return report
+    return runStryker(directory, files)
   } finally {
     rmSync(parent, { recursive: true, force: true })
     git('worktree', 'prune')

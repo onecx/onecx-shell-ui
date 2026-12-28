@@ -24,7 +24,13 @@ test('given no valid mutant, when summarised, then that is said', () => {
 })
 
 test('given ignored static mutants, when summarised, then their number is shown', () => {
-  const ignored = { ...mutant('Ignored', 1), statusReason: 'Static mutant (and "ignoreStatic" was enabled)' }
+  const ignored = { ...mutant('Ignored', 1), static: true, coveredBy: [] }
 
   assert.match(mutationSummary(report(ignored, mutant('Killed', 2))), /Static mutants ignored: 1\./)
+})
+
+test('given a mutant that crashed the tests, when summarised, then it is undetected and its reason is shown', () => {
+  const crashed = { ...mutant('RuntimeError', 1), statusReason: 'worker\n  exited' }
+
+  assert.match(mutationSummary(report(crashed)), /- RuntimeError: src\/app\/a\.ts:1 StringLiteral \(worker exited\)\n$/)
 })

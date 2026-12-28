@@ -16,23 +16,26 @@ function parseAccepted(json) {
   return entries
 }
 
-const matches = (entry, mutant) =>
-  entry.file === mutant.file &&
-  entry.mutator === mutant.mutatorName &&
-  oneLine(entry.original) === mutant.original &&
-  oneLine(entry.mutated) === mutant.mutated
+const entryKey = ({ file, mutator, original, mutated }) =>
+  JSON.stringify([file, mutator, oneLine(original), oneLine(mutated)])
+const mutantKey = ({ file, mutatorName, original, mutated }) =>
+  entryKey({ file, mutator: mutatorName, original, mutated })
 
 /**
- * Takes the accepted mutants out of the undetected ones. An entry accepts one mutant: a second equal one, for example
- * on a copied line, needs its own entry.
+ * Takes the accepted mutants out of the undetected ones. Equal mutants, for example on a copied line, need an entry
+ * each. With fewer entries all of them stay open, because it is unknown which one was accepted.
  */
 function applyAccepted(undetected, entries) {
-  const unused = [...entries]
-  const accepted = undetected.filter((mutant) => {
-    const index = unused.findIndex((entry) => matches(entry, mutant))
-    return index >= 0 && unused.splice(index, 1).length > 0
-  })
-  return { accepted, open: undetected.filter((mutant) => !accepted.includes(mutant)), unused }
+  const found = (key) => undetected.filter((mutant) => mutantKey(mutant) === key).length
+  const allowed = (key, list) => list.filter((entry) => entryKey(entry) === key).length
+  const isAccepted = (mutant) => allowed(mutantKey(mutant), entries) >= found(mutantKey(mutant))
+  return {
+    accepted: undetected.filter(isAccepted),
+    open: undetected.filter((mutant) => !isAccepted(mutant)),
+    unused: entries.filter(
+      (entry, index) => allowed(entryKey(entry), entries.slice(0, index + 1)) > found(entryKey(entry))
+    )
+  }
 }
 
 module.exports = { applyAccepted, oneLine, parseAccepted }

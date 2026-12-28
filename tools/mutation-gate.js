@@ -6,7 +6,7 @@ const { mergeBase, readChanges, readLines } = require('./mutation-changes.js')
 const { mutationPlan } = require('./mutation-files.js')
 const { runStryker, runStrykerAt } = require('./mutation-run.js')
 const { mutationSummary } = require('./mutation-summary.js')
-const { newlyUndetected, sortMutants, verdictText } = require('./mutation-verdict.js')
+const { newlyUndetected, sortMutants, verdict } = require('./mutation-verdict.js')
 
 const unique = (values) => [...new Set(values)]
 
@@ -16,37 +16,27 @@ const unique = (values) => [...new Set(values)]
  */
 function check({ plan, entries, linesOf, mutate, mutateBase }) {
   if (plan.sources.length === 0) {
-    const nothing = { hidden: [], changed: [], weakened: [], accepted: [], unused: [], unmatched: plan.unmatched }
-    return { failed: false, text: `${verdictText(nothing)}\nNo source to mutate.\n` }
+    const { failed, text } = verdict(plan)
+    return { failed, text: `${text}\nNo source to mutate.\n` }
   }
   const sources = new Map(plan.sources.map((source) => [source.file, { ...source, lines: linesOf(source) }]))
   const report = mutate([...sources.keys()])
   const sorted = sortMutants(report, sources, entries)
   const baseFiles = unique(sorted.suspects.map(({ file }) => sources.get(file).before))
   const weakened = baseFiles.length > 0 ? newlyUndetected(sorted.suspects, mutateBase(baseFiles), sources) : []
-  return {
-    failed: sorted.hidden.length + sorted.changed.length + weakened.length > 0,
-    text: `${verdictText({ ...sorted, weakened, unmatched: plan.unmatched })}\n${mutationSummary(report)}`
-  }
+  const { failed, text } = verdict({ ...plan, ...sorted, weakened })
+  return { failed, text: `${text}\n${mutationSummary(report)}` }
 }
-
-// An entry for a deleted or moved file cannot match, whatever is mutated.
-const orphaned = (entries) => entries.filter(({ file }) => !existsSync(file)).map(({ file }) => `- ${file}\n`)
 
 function run(base) {
   const from = mergeBase(base)
-  const entries = parseAccepted(readFileSync('tools/mutation-accepted.json', 'utf8'))
-  const { failed, text } = check({
+  return check({
     plan: mutationPlan(readChanges(from), existsSync),
-    entries,
+    entries: parseAccepted(readFileSync('tools/mutation-accepted.json', 'utf8')),
     linesOf: (source) => readLines(from, source),
     mutate: (files) => runStryker('.', files),
     mutateBase: (files) => runStrykerAt(from, files)
   })
-  const orphans = orphaned(entries)
-  const note =
-    orphans.length > 0 ? `\nEntries of tools/mutation-accepted.json without a file:\n\n${orphans.join('')}` : ''
-  return { failed, text: text + note }
 }
 
 function runSafely(base) {

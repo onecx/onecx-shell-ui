@@ -5,6 +5,8 @@ name: Mutation Testing (pull request)
 # See docs/testing/mutation.md. It has no `paths` filter: a required check must report on every pull request.
 on:
   pull_request:
+    # `edited` runs it again when the base branch changes.
+    types: [opened, synchronize, reopened, edited]
 
 permissions:
   contents: read

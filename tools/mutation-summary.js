@@ -1,17 +1,20 @@
 // Prints a Markdown summary of a Stryker JSON report: the score and the mutants no test noticed.
 const { readFileSync } = require('node:fs')
+const { oneLine } = require('./mutation-accepted.js')
 
 const DETECTED = ['Killed', 'Timeout']
-const UNDETECTED = ['Survived', 'NoCoverage']
 
-const describe = ({ file, location, mutatorName, status }) =>
-  `- ${status}: ${file}:${location.start.line} ${mutatorName}`
+const describe = ({ file, location, mutatorName, status, statusReason = '' }) =>
+  `- ${status}: ${file}:${location.start.line} ${mutatorName}${statusReason && ` (${oneLine(statusReason).slice(0, 200)})`}`
 
 const allMutants = (report) =>
   Object.entries(report.files).flatMap(([file, { mutants }]) => mutants.map((mutant) => ({ ...mutant, file })))
 
-const isUndetected = ({ status }) => UNDETECTED.includes(status)
-const isStatic = ({ status, statusReason = '' }) => status === 'Ignored' && statusReason.startsWith('Static mutant')
+// Besides `Survived` and `NoCoverage`, a mutant with an error, such as `RuntimeError`, proves nothing about the tests.
+const isUndetected = ({ status }) => status !== 'Ignored' && !DETECTED.includes(status)
+// `--ignoreStatic` also lists the covering tests, of which there are none. A comment that hides a static mutant leaves
+// the list out. `statusReason` proves nothing: a comment can contain any text.
+const isStatic = (mutant) => mutant.status === 'Ignored' && mutant.static === true && mutant.coveredBy !== undefined
 
 function mutationSummary(report) {
   const mutants = allMutants(report)

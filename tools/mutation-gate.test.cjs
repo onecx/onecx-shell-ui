@@ -17,14 +17,16 @@ const report = (...mutants) => ({ files: { [FILE]: { source: SOURCE, mutants } }
 const unexpectedBaseRun = () => assert.fail('the merge base must not be mutated')
 
 const options = (overrides) => ({
-  plan: { sources: [{ file: FILE, before: FILE, testsChanged: false }], unmatched: [] },
+  plan: { sources: [{ file: FILE, before: FILE, testsChanged: false }], unmatched: [], notMutated: [] },
   entries: [],
   // Line 2 is new, so lines 3 and 4 were lines 2 and 3.
   linesOf: () => parseLines('@@ -1,0 +2 @@\n+second()\n'),
   mutateBase: unexpectedBaseRun,
   ...overrides
 })
-const changedTests = { plan: { sources: [{ file: FILE, before: FILE, testsChanged: true }], unmatched: [] } }
+const changedTests = {
+  plan: { sources: [{ file: FILE, before: FILE, testsChanged: true }], unmatched: [], notMutated: [] }
+}
 
 test('given an undetected mutant on a new line, when checking, then it fails and names the mutant', () => {
   for (const status of ['Survived', 'NoCoverage']) {
@@ -67,14 +69,35 @@ test('given changed tests that detect everything, when checking, then the merge 
   assert.equal(check(options({ ...changedTests, mutate: () => report(mutant('Killed', 3)) })).failed, false)
 })
 
-test('given a mutant hidden by a comment, when checking, then it fails on any line', () => {
-  const hidden = mutant('Ignored', 3, { statusReason: 'Ignored because of a comment' })
+test('given a mutant hidden by a comment, when checking, then it fails on any line and shows the comment', () => {
+  // The last one is static too, but Stryker did not decide to ignore it: the list of covering tests is missing.
+  for (const flags of [{}, { static: false }, { static: true }]) {
+    const hidden = mutant('Ignored', 3, { statusReason: 'Static mutant', ...flags })
+    const { failed, text } = check(options({ mutate: () => report(hidden) }))
 
-  assert.equal(check(options({ mutate: () => report(hidden) })).failed, true)
+    assert.equal(failed, true)
+    assert.match(text, /hides these mutants.*\n\n- Ignored: src\/app\/a\.ts:3 BlockStatement \(Static mutant\)/)
+  }
+})
+
+test('given a mutant with an error on a new line, when checking, then it fails and shows the reason', () => {
+  const { failed, text } = check(
+    options({ mutate: () => report(mutant('RuntimeError', 2, { statusReason: 'crash' })) })
+  )
+
+  assert.equal(failed, true)
+  assert.match(text, /- RuntimeError: src\/app\/a\.ts:2 BlockStatement \(crash\)/)
+})
+
+test('given changed tests and a mutant with an error in the merge base too, when checking, then it passes', () => {
+  const mutate = () => report(mutant('Survived', 3))
+  const mutateBase = () => report(mutant('RuntimeError', 2))
+
+  assert.equal(check(options({ ...changedTests, mutate, mutateBase })).failed, false)
 })
 
 test('given static mutants on a new line, when checking, then it passes and counts them', () => {
-  const ignored = mutant('Ignored', 2, { statusReason: 'Static mutant (and "ignoreStatic" was enabled)' })
+  const ignored = mutant('Ignored', 2, { static: true, coveredBy: [] })
   const { failed, text } = check(options({ mutate: () => report(ignored) }))
 
   assert.equal(failed, false)
@@ -83,19 +106,21 @@ test('given static mutants on a new line, when checking, then it passes and coun
 
 test('given an accepted mutant and an outdated entry, when checking, then it passes and reports the entry', () => {
   const accepted = { file: FILE, mutator: 'BlockStatement', original: 'second()', mutated: '{}()', reason: 'x' }
-  const entries = [accepted, { ...accepted, original: 'removed()' }]
+  const entries = [accepted, { ...accepted, original: 'removed()' }, { ...accepted, file: 'src/app/deleted.ts' }]
   const { failed, text } = check(options({ entries, mutate: () => report(mutant('Survived', 2)) }))
 
   assert.equal(failed, false)
   assert.match(text, /match no undetected mutant.*\n\n- src\/app\/a\.ts BlockStatement: `removed\(\)` became/)
+  assert.match(text, /- src\/app\/deleted\.ts BlockStatement/)
 })
 
 test('given nothing to mutate, when checking, then it passes without a run and names unchecked tests', () => {
-  const plan = { sources: [], unmatched: ['src/app/b.spec.ts'] }
+  const plan = { sources: [], unmatched: ['src/app/b.spec.ts'], notMutated: ['src/app/b.html'] }
   const { failed, text } = check(options({ plan, mutate: () => assert.fail('must not run') }))
 
   assert.equal(failed, false)
   assert.match(text, /not checked:\n\n- src\/app\/b\.spec\.ts/)
+  assert.match(text, /cannot judge:\n\n- src\/app\/b\.html/)
 })
 
 test('given a mutant that spans lines, when checking, then the whole lines are shown before and after', () => {

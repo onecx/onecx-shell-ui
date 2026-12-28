@@ -18,6 +18,18 @@ describe('PortalViewportComponent', () => {
     expect(component.colorScheme).toBe('dark')
   })
 
+  it('given applied layout settings, when a profile without them arrives, then they are kept', () => {
+    const profile = {
+      accountSettings: { layoutAndThemeSettings: { menuMode: 'OVERLAY', colorScheme: 'DARK' } }
+    } as UserProfile
+    const { component, profile$ } = createViewport({ profile })
+
+    profile$.next({} as UserProfile)
+
+    expect(component.menuMode).toBe('overlay')
+    expect(component.colorScheme).toBe('dark')
+  })
+
   it('given no user profile, when the viewport is created, then the default layout settings are kept', () => {
     const { component } = createViewport()
 

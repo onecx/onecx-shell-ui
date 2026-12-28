@@ -28,14 +28,19 @@ These rules apply to every new or changed `*.spec.ts` file and to every new or c
 
 `npm run lint` fails if a `*.spec.ts` or `*.harness.ts` file contains one of these:
 
-- `as any`
+- `any` as a type, for example `as any` or `const x: any`
 - `service['member']`, if `member` is private or protected
-- `service as unknown as { member: string }`, `service as unknown as Record<string, unknown>` or `service as never`, if `service` has private or protected members and the cast makes them accessible (allowed for a fake class that is declared in a `*.spec.ts` or `*.harness.ts` file and does not extend the real class, and for an object that replaces an injected collaborator, for example `{ load: vi.fn() } as unknown as OtherService`; never replace the unit under test)
+- `service as unknown as { member: string }`, `service as unknown as Record<string, unknown>` or `service as never`, if `service` has private or protected members and the cast makes them accessible (allowed for a fake class that is declared in a `*.spec.ts` or `*.harness.ts` file and does not extend the real class, and for an object that replaces an injected collaborator, for example `{ load: vi.fn() } as unknown as OtherService`)
 - `if`, `switch`, `? :`, `for`, `while` or `do` inside the callback of `it` or `test` (allowed in a helper function that is declared outside of that callback, in a `*.spec.ts` or `*.harness.ts` file)
 - `only`, `skip`, `todo` or `fails` on `it`, `test` or `describe`, for example `it.skip(...)`
 - `ctx.skip()` or `ctx.skip('reason')` inside the callback of `it` or `test`, also inside an `if`
 
-Lint does not find every violation of the rules below. After lint passes, check your test against each rule below. If the test breaks a rule, change the test and run `npm run lint` again.
+Lint does not find every violation of the rules below. For example, it does not report these, but they break a rule:
+
+- `forEach`, `&&`, `||` or `??` inside the callback of `it` or `test`, if it decides what the test does or checks
+- `Reflect.get(service, 'member')` or `Object.assign(service, { member: 1 })`, if `member` is private or protected
+
+After lint passes, check your test against each rule below. If the test breaks a rule, change the test and run `npm run lint` again.
 
 - **Test behavior, not implementation.** Assert only what a user or a collaborator can observe: return values, emitted values, rendered DOM, and calls to injected collaborators that belong to the unit's contract. Do not assert private state, internal call order or call counts of internal steps, or timer arithmetic of an internal debounce.
 - **Derive scenarios from intended behavior, not from the code.** Take them from the documentation, public types and JSDoc contracts, the OpenAPI contract, and how callers use the unit. Never write a test only to "cover" a line or branch, and never name a test after a line or branch (no "covers remaining branch-only paths"). If the intended behavior is unclear, ask instead of recording what the code happens to do. A test that exposes a bug must fail until the bug is fixed.

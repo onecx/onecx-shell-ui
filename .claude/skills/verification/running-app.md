@@ -136,7 +136,7 @@ the pull request. Never write that it was tested.
 
 ## Reading the result
 
-- `console:` lines do not fail the run: they are known errors, with the reason in brackets, or your markers. The list is
+- `console:` lines do not fail the run: they are known errors, which end with `(known: <reason>)`, or your markers. The list is
   [known-console-errors.mjs](shell-mock/known-console-errors.mjs).
 - `unexpected console:` lines fail the run. Run the same ids on a build of `origin/main`. The line is not there: fix the
   cause. The line is also there: do not fix it, stop and ask a person. Do not add the error to the list: only a person

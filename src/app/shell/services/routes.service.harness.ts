@@ -29,12 +29,7 @@ export const createBffRoute = (partial: Partial<Route> = {}): Route => ({
   ...partial
 })
 
-const ROOT_WORKSPACE: Workspace = {
-  baseUrl: '/',
-  workspaceName: 'workspace',
-  portalName: 'workspace',
-  microfrontendRegistrations: []
-}
+const ROOT_WORKSPACE = { baseUrl: '/' } as Workspace
 
 const createCollaborators = () => ({
   portalMessageService: { error: vi.fn() },

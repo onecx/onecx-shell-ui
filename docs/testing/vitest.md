@@ -44,7 +44,9 @@ generates do not work with `@angular/build` 22.3. Vite handles the ESM-only depe
 delete code that nothing runs: follow the steps for `ERROR: Coverage` in
 [section 4 of the verification skill](../../.claude/skills/verification/SKILL.md#4-when-something-fails).
 
-Do not lower a threshold, add a coverage ignore comment or leave out a file, unless a person asks for it.
+Never add a coverage ignore comment and never lower a threshold: `npm run test:ci` fails with either. If a person asks for
+one of them, stop and ask that person. Leave out a file only if a person asks for it: change every place that
+[Code that would not be counted](#code-that-would-not-be-counted) names.
 
 Counted are all TypeScript files in `src/` and `pre_loaders/`, also those that no spec loads, and
 `source-patch.loader.js` (`measured` in `vitest.config.mts`). Left out are (`notMeasured`):
@@ -79,7 +81,8 @@ Other code is not counted. It builds, checks or serves the shell:
 | `no measured file found`                                          | undo the change of `measured` or `notMeasured` in `vitest.config.mts`                                                                                                                                                                                                                                                     |
 
 To undo a change of a file, first run `git diff --merge-base origin/main -- <file>`. If it prints nothing, there is no
-change: stop and ask a person. Otherwise run `git checkout "$(git merge-base HEAD origin/main)" -- <file>`.
+change: stop and ask a person. If it also prints a change that the table does not tell you to undo, stop and ask a person.
+Otherwise run `git checkout "$(git merge-base HEAD origin/main)" -- <file>`.
 
 `tools/coverage-scope.test.cjs` compares the lists of files that are left out. Do not change `measured` or one of these
 lists to make a check pass. If a person asks for a change, change every place of that list in the same commit:
@@ -109,14 +112,26 @@ a subfolder does not run. For a new pre-loader folder:
 
 1. In `src/app/shell/utils/preloader.utils.ts`, export an entry like `angular22Preloader`. Its `windowKey` is the folder
    name. `pre-loaders.spec.ts` compares the folder with it.
-2. In `pre-loaders.spec.ts`, add its unique name and devtool to `builds`. Keep the order of `ls pre_loaders`.
+2. In `pre-loaders.spec.ts`, copy an entry of `builds`: the one of `react-19` if `pre_loaders/<folder>/webpack.config.ts`
+   contains `remoteEntry.mjs`, otherwise the one of `angular-22`. Put the copy where `ls pre_loaders` lists the new folder.
+   In the copy, change three values: the folder name; as `uniqueName` the one in `pre_loaders/<folder>/webpack.config.ts`;
+   as `devtool` what this command prints:
+   ```sh
+   f=pre_loaders/<folder>/webpack.config.ts; if grep -q "devtool: 'inherit'" $f || ! grep -qE 'devtool:|createPreloaderWebpackConfig' $f; then echo eval; else echo source-map; fi
+   ```
 3. Run `grep "singleton = true" pre_loaders/<folder>/module-federation.config.ts`. If it prints nothing, stop and ask a
    person. If it prints lines, change `sharing.spec.ts`:
    - add a line like `['angular-22', '@angular/core', '22.']` to the list of `then there is a single instance`
    - add the folder name to the list of `when rxjs is shared`
-4. Run `grep -c ModifySourcePlugin pre_loaders/<folder>/webpack.config.ts`. If it prints `0`, you are done. Otherwise add
-   an object like the one of `angular-22` to `libraries` in `source-patches.spec.ts`, with the values from that
-   `webpack.config.ts`.
+4. Run this command:
+   ```sh
+   grep -oE 'createPreloaderWebpackConfig|new ModifySourcePlugin' pre_loaders/<folder>/webpack.config.ts | sort -u
+   ```
+   - It prints `createPreloaderWebpackConfig`: add the folder name to the list that starts with `'angular-18'` in
+     `libraries` in `source-patches.spec.ts`.
+   - It prints only `new ModifySourcePlugin`: add an object like the one of `angular-22` to `libraries` in
+     `source-patches.spec.ts`, with the values from that `webpack.config.ts`.
+   - It prints nothing: you are done.
 
 ## CI and Sonar
 

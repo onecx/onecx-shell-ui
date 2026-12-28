@@ -62,12 +62,12 @@ text is in the output, do it for one line, and run the command again. Do not wor
 
 ### Who wrote the value
 
-Three sections below use this command. It ignores `helm/` and `*.spec.ts`. Put the expected value into the first line,
+Three sections below use this command. It ignores `helm/` and test code. Put the expected value into the first line,
 without its quotes. For a slot, also leave out `.start`, `.center` or `.end` at its end. Example: `onecx-shell-header`.
 
 ```sh
 v='onecx-shell-header'
-changed() { git diff --merge-base origin/main -- . ':!helm' ':!*.spec.ts' | grep "^$1" | grep -qE "[\"'\`]$v(\.start|\.center|\.end)?[\"'\`]"; }
+changed() { git diff --merge-base origin/main -- . ':!helm' ':!*.spec.ts' ':!*.harness.ts' ':!*.fixtures.ts' ':!*.fake.ts' | grep "^$1" | grep -qE "[\"'\`]$v(\.start|\.center|\.end)?[\"'\`]"; }
 if changed + && ! changed -; then echo MINE; else echo MAIN; fi
 ```
 
@@ -83,7 +83,7 @@ Two sections below send you here with an old name. Put it into the first line, w
 
 ```sh
 old='onecx-shell-header'
-changed() { git diff --merge-base origin/main -- . ':!helm' ':!*.spec.ts' | grep "^$1" | grep -qE "[\"'\`]$old(\.start|\.center|\.end)?[\"'\`]"; }
+changed() { git diff --merge-base origin/main -- . ':!helm' ':!*.spec.ts' ':!*.harness.ts' ':!*.fixtures.ts' ':!*.fake.ts' | grep "^$1" | grep -qE "[\"'\`]$old(\.start|\.center|\.end)?[\"'\`]"; }
 if changed - && ! changed +; then echo RESTORE; else echo ASK; fi
 ```
 
@@ -120,7 +120,7 @@ Run the command of "Who wrote the value".
    - Your task asks for another name of a slot: stop and ask a person.
    - Your task contains a name for a new slot: stop and ask a person.
    - None of the points above is true: do number 3.
-3. Run `git diff --merge-base origin/main -- . ':!helm' ':!*.spec.ts'` and find the `+` line with the value. The block is
+3. Run `git diff --merge-base origin/main -- . ':!helm' ':!*.spec.ts' ':!*.harness.ts' ':!*.fixtures.ts' ':!*.fake.ts'` and find the `+` line with the value. The block is
    this line and all `-` and `+` lines directly above and below it, up to the next line without `-` or `+`. Take the
    first point that is true:
    - No `-` line in the whole output of this command contains a slot name: add the slot, see "Add a slot".

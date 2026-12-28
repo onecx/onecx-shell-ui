@@ -51,10 +51,10 @@ it('given an http error with problem details, when handled, then the details are
   })
 })
 
-it('given a plain error, when handled, then no message is passed to the error page', () => {
+it('given an error, when handled, then its message is passed to the error page', () => {
   initializationErrorHandler(new Error('Broken'), router)
 
-  expect(redirectedParams().get('message')).toBe('')
+  expect(redirectedParams().get('message')).toBe('Broken')
 })
 
 it('given an unknown error value, when handled, then the error page is opened with empty details', () => {

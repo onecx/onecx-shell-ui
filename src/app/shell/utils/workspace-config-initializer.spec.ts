@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing'
 import { Router } from '@angular/router'
+import { loadRemote } from '@module-federation/enhanced/runtime'
 import { getLocation } from '@onecx/accelerator'
 import { AppStateService, RemoteComponentsService } from '@onecx/angular-integration-interface'
 import { defer, Observable, of, throwError } from 'rxjs'
@@ -7,7 +8,10 @@ import { internalShellRoute } from '../../app.routes'
 import { LoadWorkspaceConfigResponse, PathMatch, WorkspaceConfigBffService } from '../../shared/generated'
 import { ParametersService } from '../services/parameters.service'
 import { RoutesService } from '../services/routes.service'
+import { allPreloaders, angular21Preloader, react19Preloader } from './preloader.utils'
 import { workspaceConfigInitializer } from './workspace-config-initializer'
+
+vi.mock('@module-federation/enhanced/runtime', () => ({ registerRemotes: vi.fn(), loadRemote: vi.fn() }))
 
 const remote = { baseUrl: '/welcome', appId: 'welcome', productName: 'portal', remoteEntryUrl: 'remoteEntry.js' }
 const response: LoadWorkspaceConfigResponse = {
@@ -20,10 +24,11 @@ const response: LoadWorkspaceConfigResponse = {
       pathMatch: PathMatch.prefix,
       url: '/welcome',
       displayName: 'Welcome',
-      exposedModule: './Routes'
+      exposedModule: './Routes',
+      shareScope: 'angular_21'
     }
   ],
-  components: [{ ...remote, name: 'header', exposedModule: './Header' }],
+  components: [{ ...remote, name: 'header', exposedModule: './Header', shareScope: 'react_19' }],
   slots: [{ name: 'header', components: ['header'] }]
 }
 
@@ -71,9 +76,23 @@ async function initialize({ onRoutesReady, applyTheme }: ReturnType<typeof confi
   await initialization
 }
 
+const remoteId = ({ name, exposedModule }: (typeof allPreloaders)[number]) => `${name}/${exposedModule}`
+
+/** Lets a requested preloader report readiness, as the real remote does. */
+function reportReady(id: string) {
+  const preloader = allPreloaders.find((candidate) => remoteId(candidate) === id)
+  if (!preloader) throw new Error(`Unexpected remote: ${id}`)
+  window.onecxPreloaders[preloader.windowKey] = true
+  return {}
+}
+
 beforeEach(() => {
   vi.useFakeTimers()
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
+  window.onecxPreloaders = {}
+  vi.mocked(loadRemote)
+    .mockReset()
+    .mockImplementation(async (id) => reportReady(id))
 })
 
 afterEach(() => {
@@ -159,6 +178,75 @@ it('given an unavailable workspace, when initialized, then the error page is ope
   expect(attempts).toBe(4)
 
   expect(workspace.navigate).toHaveBeenCalledWith(['portal-initialization-error-page'], expect.anything())
+  expect(workspace.initRoutes).not.toHaveBeenCalled()
+  expect(workspace.publishComponents).not.toHaveBeenCalled()
+  expect(workspace.initParameters).not.toHaveBeenCalled()
+})
+
+function pendingRemote(id: string) {
+  let resolve!: () => void
+  const promise = new Promise<object>((done) => {
+    resolve = () => done(reportReady(id))
+  })
+  return { promise, resolve }
+}
+
+/** Serves the two pending remotes, each with the promise that resolves it. */
+function holdPendingRemotes(pending: Record<string, { promise: Promise<object> }>) {
+  vi.mocked(loadRemote).mockImplementation((id) => pending[id].promise)
+}
+
+it('given different route and slot scopes, when preloaders are pending, then nothing is published', async () => {
+  const route = pendingRemote(remoteId(angular21Preloader))
+  const slot = pendingRemote(remoteId(react19Preloader))
+  holdPendingRemotes({ [remoteId(angular21Preloader)]: route, [remoteId(react19Preloader)]: slot })
+  const workspace = configureWorkspace()
+  const initialization = initialize(workspace)
+
+  await vi.advanceTimersByTimeAsync(0)
+  expect(vi.mocked(loadRemote).mock.calls).toEqual([[remoteId(angular21Preloader)], [remoteId(react19Preloader)]])
+  route.resolve()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(workspace.publishWorkspace).not.toHaveBeenCalled()
+  expect(workspace.initRoutes).not.toHaveBeenCalled()
+  expect(workspace.publishComponents).not.toHaveBeenCalled()
+
+  slot.resolve()
+  await initialization
+  expect(workspace.initRoutes).toHaveBeenCalledWith(response.routes)
+  expect(workspace.publishComponents).toHaveBeenCalledWith({ components: response.components, slots: response.slots })
+})
+
+function failAngular21(times: number) {
+  let failures = 0
+  vi.mocked(loadRemote).mockImplementation(async (id) => {
+    if (id === remoteId(angular21Preloader) && failures++ < times) throw new Error('Preloader unavailable')
+    return reportReady(id)
+  })
+  vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+}
+
+it('given a temporarily failing preloader, when initialized, then the remotes are published after retrying', async () => {
+  const workspace = configureWorkspace()
+  failAngular21(3)
+
+  await initialize(workspace)
+
+  expect(workspace.initRoutes).toHaveBeenCalledWith(response.routes)
+  expect(workspace.publishComponents).toHaveBeenCalled()
+  expect(workspace.navigate).not.toHaveBeenCalled()
+})
+
+it('given an unavailable preloader, when all retries fail, then the error page is opened without publishing', async () => {
+  const workspace = configureWorkspace()
+  failAngular21(4)
+
+  await initialize(workspace)
+
+  expect(workspace.navigate).toHaveBeenCalledWith(['portal-initialization-error-page'], {
+    fragment: expect.stringContaining('message=Preloader+unavailable')
+  })
+  expect(workspace.publishWorkspace).not.toHaveBeenCalled()
   expect(workspace.initRoutes).not.toHaveBeenCalled()
   expect(workspace.publishComponents).not.toHaveBeenCalled()
   expect(workspace.initParameters).not.toHaveBeenCalled()

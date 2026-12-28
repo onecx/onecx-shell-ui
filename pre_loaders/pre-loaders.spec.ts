@@ -1,5 +1,3 @@
-import { ensurePreloaderModuleLoaded } from 'src/app/shell/utils/preloader.utils'
-
 import {
   buildConfig,
   expectedByShell,
@@ -40,7 +38,7 @@ describe.each(preLoaders)('pre-loader %s', (name) => {
 
     await startPreLoader(name)
 
-    await expect(ensurePreloaderModuleLoaded(expectedByShell(name))).resolves.toBe(true)
+    expect(window.onecxPreloaders[expectedByShell(name).windowKey]).toBe(true)
     expect(window.onecxPreloaders['another-one']).toBe(true)
   })
 

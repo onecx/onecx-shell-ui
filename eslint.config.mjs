@@ -98,7 +98,7 @@ export default [
     )
   },
   {
-    files: ['**/*.spec.ts'],
+    files: ['**/*.spec.ts', 'src/**/*.harness.ts'],
     rules: onecxAngularLinterRules.configs.testing.rules
   },
   ...nx.configs['flat/angular-template'],

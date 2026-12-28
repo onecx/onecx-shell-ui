@@ -31,14 +31,14 @@ Rules:
 
 ## Testing rules
 
-These rules apply to every new or changed `*.spec.ts` file. The Clean Code Guardrail rules above apply to tests as well (test functions up to 50 lines, files up to 250 lines: split by scenario, share setup through small factory functions).
+These rules apply to every new or changed `*.spec.ts` file and to every new or changed `*.harness.ts` file (helper functions and fakes for specs). The Clean Code Guardrail rules above apply to these files as well (functions up to 50 lines in `*.spec.ts` files and up to 25 lines in `*.harness.ts` files, files up to 250 lines: split by scenario, share setup through small factory functions).
 
-`npm run lint` fails if a `*.spec.ts` file contains one of these:
+`npm run lint` fails if a `*.spec.ts` or `*.harness.ts` file contains one of these:
 
 - `as any`
 - `service['member']`, if `member` is private or protected
-- `service as unknown as { member: string }`, `service as unknown as Record<string, unknown>` or `service as never`, if `service` has private or protected members and the cast makes them accessible (allowed for a fake class that is declared in the same `*.spec.ts` file, and for an object that replaces an injected collaborator, for example `{ load: vi.fn() } as unknown as OtherService`; never replace the unit under test)
-- `if`, `switch`, `? :`, `for`, `while` or `do` inside the callback of `it` or `test`
+- `service as unknown as { member: string }`, `service as unknown as Record<string, unknown>` or `service as never`, if `service` has private or protected members and the cast makes them accessible (allowed for a fake class that is declared in a `*.spec.ts` or `*.harness.ts` file and does not extend the real class, and for an object that replaces an injected collaborator, for example `{ load: vi.fn() } as unknown as OtherService`; never replace the unit under test)
+- `if`, `switch`, `? :`, `for`, `while` or `do` inside the callback of `it` or `test` (allowed in a helper function that is declared outside of that callback, in a `*.spec.ts` or `*.harness.ts` file)
 - `only`, `skip`, `todo` or `fails` on `it`, `test` or `describe`, for example `it.skip(...)`
 - `ctx.skip()` or `ctx.skip('reason')` inside the callback of `it` or `test`, also inside an `if`
 

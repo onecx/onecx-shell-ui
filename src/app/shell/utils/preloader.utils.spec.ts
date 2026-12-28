@@ -91,6 +91,16 @@ describe('preloader definitions', () => {
     })
   })
 
+  it.each([
+    [angular18Preloader, 'angular-18-preloader'],
+    [angular19Preloader, 'angular-19-preloader'],
+    [angular20Preloader, 'angular-20-preloader'],
+    [angular21Preloader, 'angular-21-preloader'],
+    [react19Preloader, 'react-19-preloader']
+  ])('given a preloader, when read, then its name is %s', (preloader, name) => {
+    expect(preloader.name).toBe(name)
+  })
+
   it('given the Angular 21 and 22 preloaders, when compared, then their share scopes are isolated', () => {
     expect(angular21Preloader.shareScope).toBe('angular_21')
     expect(angular22Preloader.shareScope).toBe('angular_22')

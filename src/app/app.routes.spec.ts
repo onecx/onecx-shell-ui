@@ -19,6 +19,14 @@ describe('app routes', () => {
     ])
     expect(modules).toEqual([expect.any(Function), expect.any(Function), expect.any(Function)])
   })
+
+  it.each([
+    ['portal-initialization-error-page', 'PAGE_TITLES.INITIALIZATION_ERROR'],
+    ['remote-loading-error-page', 'PAGE_TITLES.ERROR'],
+    [`${internalShellRoute}/about-shell`, 'PAGE_TITLES.ABOUT']
+  ])('given the %s route, when read, then it carries a shell translation key', (path, title) => {
+    expect(appRoutes.find((route) => route.path === path)?.title).toBe(title)
+  })
 })
 
 describe('about page route', () => {

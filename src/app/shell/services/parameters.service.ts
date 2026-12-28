@@ -11,6 +11,7 @@ import { firstValueFrom } from 'rxjs'
 import { GetParametersRequest, GetParametersResponse, Parameter, ParameterBffService } from 'src/app/shared/generated'
 
 type Cache = { parameters: (ApplicationParameters & { expirationDate: number })[] }
+type AppReference = { productName: string; appId: string }
 
 @Injectable({ providedIn: 'root' })
 export class ParametersService implements OnDestroy {
@@ -62,15 +63,14 @@ export class ParametersService implements OnDestroy {
   }
 
   private updateCache(parameters: GetParametersResponse, cache: Cache) {
-    Object.keys(parameters.products).forEach((productName) => {
-      Object.keys(parameters.products[productName]).forEach((appId) => {
-        this.updateCacheEntry(cache, parameters, productName, appId)
+    Object.entries(parameters.products).forEach(([productName, apps]) => {
+      Object.entries(apps).forEach(([appId, params]) => {
+        this.updateCacheEntry(cache, { productName, appId }, params)
       })
     })
   }
 
-  private updateCacheEntry(cache: Cache, parameters: GetParametersResponse, productName: string, appId: string) {
-    const params = parameters.products[productName][appId]
+  private updateCacheEntry(cache: Cache, { productName, appId }: AppReference, params: Parameter[]) {
     const convertedParams = params.reduce(
       (acc: Parameters, param: Parameter) => ({ ...acc, [param.name]: param.value }),
       {}

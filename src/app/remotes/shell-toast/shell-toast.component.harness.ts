@@ -42,14 +42,14 @@ function destroyFixtures() {
 /** Registers the TestBed setup of the toast specs; all their timers are fake. */
 export function useShellToastTestBed() {
   beforeEach(async () => {
-    jest.useFakeTimers()
+    vi.useFakeTimers()
     await configureTestBed()
   })
 
   afterEach(() => {
     destroyFixtures()
-    jest.clearAllTimers()
-    jest.useRealTimers()
+    vi.clearAllTimers()
+    vi.useRealTimers()
   })
 }
 
@@ -64,7 +64,7 @@ export function createShellToast() {
 }
 
 export async function advance(fixture: ComponentFixture<OneCXShellToastComponent>, ms: number) {
-  jest.advanceTimersByTime(ms)
+  vi.advanceTimersByTime(ms)
   await Promise.resolve()
   fixture.detectChanges()
 }

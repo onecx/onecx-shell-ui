@@ -17,11 +17,11 @@ function alignedVersionFor(requiredVersions: string[]) {
 describe('mfRuntimePlugin required version of a section', () => {
   beforeEach(async () => {
     await givenAllowedPackageGroups('@onecx')
-    jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
   })
 
   afterEach(() => {
-    jest.restoreAllMocks()
+    vi.restoreAllMocks()
     resetShareStore()
   })
 
@@ -39,6 +39,12 @@ describe('mfRuntimePlugin required version of a section', () => {
 
   it('given the highest requiredVersion declared first, when a package is loaded, then it still wins', () => {
     expect(alignedVersionFor(['^3.0.0', '^1.0.0', '^2.0.0'])).toBe('3.5.0')
+  })
+
+  it('given a package without requiredVersion, when a package is loaded, then the declared major is used', () => {
+    const declared = { [packages[0]]: '^2.0.0', [packages[1]]: '^2.0.0', [packages[2]]: undefined }
+
+    expect(alignedVersion(givenInitializedApp(declared), { scope })).toBe('2.5.0')
   })
 
   it('given no major in the requiredVersion, when a package is loaded, then the highest major is used', () => {

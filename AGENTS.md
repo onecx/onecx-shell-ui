@@ -1,5 +1,11 @@
 # Agent instructions
 
+## Verification
+
+Before every commit and before opening or updating a pull request, follow
+[.claude/skills/verification/SKILL.md](.claude/skills/verification/SKILL.md): which checks your change needs, how
+to prove its behaviour, and what evidence goes into the pull request.
+
 ## Atlas map
 
 `.atlas/model.json` describes this repository as nested boxes for the [Atlas](https://github.com/papapitufo/atlas)

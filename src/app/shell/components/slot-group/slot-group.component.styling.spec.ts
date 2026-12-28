@@ -23,13 +23,12 @@ describe('SlotGroupComponent styling', () => {
 
   beforeEach(() => {
     fakeSlotGroupEnvironment()
-    jest.spyOn(console, 'log').mockImplementation(() => undefined)
     fixture = createSlotGroup()
   })
 
   afterEach(() => {
     TestBed.resetTestingModule()
-    jest.restoreAllMocks()
+    vi.restoreAllMocks()
   })
 
   it.each([

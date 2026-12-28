@@ -49,12 +49,12 @@ export async function givenAllowedPackageGroups(allowedPackageGroups: unknown): 
   }
 }
 
-export function shareEntry(appName: string, requiredVersion: string) {
+export function shareEntry(appName: string, requiredVersion?: string) {
   return { from: appName, shareConfig: { requiredVersion } }
 }
 
 // Initializes `app2` with the given packages and their declared requiredVersion.
-export function givenInitializedApp(requiredVersions: Record<string, string>): PluginHooks {
+export function givenInitializedApp(requiredVersions: Record<string, string | undefined>): PluginHooks {
   const plugin = createPlugin()
   const shareInfo = Object.fromEntries(
     Object.entries(requiredVersions).map(([pkgName, version]) => [pkgName, shareEntry('app2', version)])

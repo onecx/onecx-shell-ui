@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 
 import { compileString } from 'sass'
 
-// Stylesheet root: jest runs with the workspace root as cwd (see jest.config.ts / jest.preset.js).
+// Stylesheet root: Vitest runs with the workspace root as cwd (see vitest.config.mts).
 const STYLESHEET = 'src/global-styles.scss'
 // Links that are navigation-like rather than inline links in running text must keep the plain look.
 const PLAIN_CONTEXT_SELECTORS = [

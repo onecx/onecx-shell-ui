@@ -4,7 +4,7 @@ import { createViewport, renderViewport } from './portal-viewport.harness'
 
 describe('PortalViewportComponent', () => {
   afterEach(() => {
-    jest.restoreAllMocks()
+    vi.restoreAllMocks()
   })
 
   it('given layout settings in the user profile, when the viewport is created, then they are applied', () => {
@@ -26,7 +26,7 @@ describe('PortalViewportComponent', () => {
   })
 
   it('given a rendered viewport, when a global error is reported, then the error page is shown and logged', () => {
-    const error = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     const { fixture, component, globalError$, root } = renderViewport()
 
     globalError$.next('failed')
@@ -38,7 +38,7 @@ describe('PortalViewportComponent', () => {
   })
 
   it('given a rendered viewport, when an undefined global error is reported, then no error page is shown', () => {
-    const error = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     const { fixture, component, globalError$, root } = renderViewport()
 
     globalError$.next(undefined)

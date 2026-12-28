@@ -1,121 +1,72 @@
-import { LiveAnnouncer } from '@angular/cdk/a11y'
-import { TestBed } from '@angular/core/testing'
-import { Event, NavigationEnd, NavigationSkipped, NavigationSkippedCode, Router } from '@angular/router'
-import { Subject } from 'rxjs'
-
 import {
-  NavigationFocusService,
-  TITLE_MAX_WAIT_MS,
-  TITLE_SETTLE_MS,
-  createShellLiveAnnouncerElement
-} from './navigation-focus.service'
+  flushRender,
+  flushTitle,
+  byId,
+  interact,
+  setupNavigationFocus,
+  startNavigationFocus,
+  setTitle,
+  teardownNavigationFocus,
+  trackScrollTop
+} from './navigation-focus.harness'
+import type { Mock } from 'vitest'
 
-describe('NavigationFocusService', () => {
-  let events: Subject<Event>
-  let announce: jest.Mock
-  let service: NavigationFocusService
-  let navigationId: number
-  let menuLink: HTMLAnchorElement
-  let wrapper: HTMLElement
-  let main: HTMLElement
+const NESTED_CONTAINERS = `
+  <div class="onecx-body-wrapper" id="outer">
+    <div class="onecx-body-center" id="center"><main id="ocx_main_content"></main></div>
+  </div>
+  <div class="onecx-body-center" id="unrelated"></div>`
 
-  const navigateTo = (url: string) => events.next(new NavigationEnd(++navigationId, url, url))
-  const interact = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
-  const flushRender = () => jest.advanceTimersByTime(0)
-  const flushTitle = () => jest.advanceTimersByTime(TITLE_SETTLE_MS)
-  const trackScrollTop = (element: HTMLElement, initial: number) => {
-    let value = initial
-    Object.defineProperty(element, 'scrollTop', {
-      configurable: true,
-      get: () => value,
-      set: (next: number) => {
-        value = next
-      }
-    })
-  }
-  const setTitle = async (title: string) => {
-    document.title = title
-    // MutationObserver callbacks run as microtasks
-    await Promise.resolve()
-  }
+describe('NavigationFocusService focus and scroll', () => {
+  let h: ReturnType<typeof startNavigationFocus<Mock>>
 
   beforeEach(() => {
-    jest.useFakeTimers()
-    navigationId = 0
-    events = new Subject<Event>()
-    announce = jest.fn().mockResolvedValue(undefined)
-    document.title = 'Start - Workspace'
-    document.body.innerHTML = `
-      <nav><a id="menu-link" href="/b">Menu entry</a></nav>
-      <div class="onecx-body-center" id="wrapper">
-        <main class="onecx-body" id="ocx_main_content" tabindex="-1">
-          <h1>Page</h1><button id="inside">Inside</button>
-        </main>
-      </div>
-      <div role="dialog" aria-modal="true"><button id="dialog-button">OK</button></div>`
-    menuLink = document.getElementById('menu-link') as HTMLAnchorElement
-    wrapper = document.getElementById('wrapper') as HTMLElement
-    main = document.getElementById('ocx_main_content') as HTMLElement
-
-    TestBed.configureTestingModule({
-      providers: [
-        { provide: Router, useValue: { events } },
-        { provide: LiveAnnouncer, useValue: { announce } }
-      ]
-    })
-    service = TestBed.inject(NavigationFocusService)
-    service.init()
-    navigateTo('/workspace/app-a')
+    vi.useFakeTimers()
+    h = setupNavigationFocus(vi.fn().mockResolvedValue(undefined))
   })
 
   afterEach(() => {
-    service.ngOnDestroy()
-    jest.useRealTimers()
-    document.body.innerHTML = ''
+    teardownNavigationFocus(h)
+    vi.useRealTimers()
   })
 
-  it('moves focus to the main region, scrolls to top and announces the title after a path change', () => {
-    trackScrollTop(wrapper, 800)
-    trackScrollTop(main, 120)
-    menuLink.focus()
-    interact()
-
-    navigateTo('/workspace/app-b')
+  const visit = async (url: string, title: string) => {
+    h.menuLink.focus()
+    await setTitle(title)
+    h.navigateTo(url)
     flushRender()
-
-    expect(document.activeElement).toBe(main)
-    expect(wrapper.scrollTop).toBe(0)
-    expect(main.scrollTop).toBe(0)
-    expect(announce).not.toHaveBeenCalled()
-
+    const focused = document.activeElement
     flushTitle()
-    expect(announce).toHaveBeenCalledTimes(1)
-    expect(announce).toHaveBeenCalledWith('Start - Workspace', 'polite')
-  })
+    return focused
+  }
 
-  it('resets only the main region and its shell scroll containers, not the document', () => {
-    document.body.innerHTML = `
-      <div class="onecx-body-wrapper" id="outer">
-        <div class="onecx-body-center" id="center"><main id="ocx_main_content"></main></div>
-      </div>
-      <div class="onecx-body-center" id="unrelated"></div>`
-    const outer = document.getElementById('outer') as HTMLElement
-    const center = document.getElementById('center') as HTMLElement
-    const unrelated = document.getElementById('unrelated') as HTMLElement
-    const region = document.getElementById('ocx_main_content') as HTMLElement
-    for (const element of [document.documentElement, document.body, outer, center, unrelated, region]) {
-      trackScrollTop(element, 300)
-    }
+  it('given a scrolled page, when the path changes, then the main region is focused and scrolled to top', () => {
+    trackScrollTop(h.wrapper, 800)
+    trackScrollTop(h.main, 120)
+    h.menuLink.focus()
     interact()
-    navigateTo('/workspace/app-b')
+
+    h.navigateTo('/workspace/app-b')
     flushRender()
 
-    expect(region.scrollTop).toBe(0)
-    expect(center.scrollTop).toBe(0)
-    expect(outer.scrollTop).toBe(0)
-    expect(unrelated.scrollTop).toBe(300)
-    expect(document.body.scrollTop).toBe(300)
-    expect(document.documentElement.scrollTop).toBe(300)
+    expect(document.activeElement).toBe(h.main)
+    expect(h.wrapper.scrollTop).toBe(0)
+    expect(h.main.scrollTop).toBe(0)
+  })
+
+  it('given other scrolled elements, when the path changes, then only the main region and its containers reset', () => {
+    document.body.innerHTML = NESTED_CONTAINERS
+    const region = byId('ocx_main_content')
+    const kept = [document.documentElement, document.body, byId('unrelated')]
+    const reset = [byId('outer'), byId('center'), region]
+    kept.concat(reset).forEach((element) => trackScrollTop(element, 300))
+    interact()
+
+    h.navigateTo('/workspace/app-b')
+    flushRender()
+
+    expect(reset.map((element) => element.scrollTop)).toEqual([0, 0, 0])
+    expect(kept.map((element) => element.scrollTop)).toEqual([300, 300, 300])
   })
 
   it.each([
@@ -131,301 +82,85 @@ describe('NavigationFocusService', () => {
       'expected'
     ],
     ['.onecx-no-theme-content as last fallback', '<div class="onecx-no-theme-content" id="expected"></div>', 'expected']
-  ])('picks the main region by priority, not document order: %s', (_, html, expectedId) => {
+  ])('given several candidates, when the path changes, then focus picks %s', (_, html, expectedId) => {
     document.body.innerHTML = html
     interact()
-    navigateTo('/workspace/app-b')
+
+    h.navigateTo('/workspace/app-b')
     flushRender()
 
     expect(document.activeElement).toBe(document.getElementById(expectedId))
   })
 
-  it('handles navigations within one MFE and across MFEs, never leaving focus on the body', async () => {
+  it('given navigations within and across MFEs, when each finishes rendering, then the main region has focus', async () => {
     interact()
-    const titles = ['App A - Workspace', 'App A Detail - Workspace', 'App B - Workspace']
-    const urls = ['/workspace/app-a/search', '/workspace/app-a/details/1', '/workspace/app-b']
-    for (let i = 0; i < urls.length; i++) {
-      menuLink.focus()
-      await setTitle(titles[i])
-      navigateTo(urls[i])
-      flushRender()
-      expect(document.activeElement).toBe(main)
-      flushTitle()
-    }
-    expect(announce).toHaveBeenCalledTimes(3)
+
+    const focused = [
+      await visit('/workspace/app-a/search', 'App A - Workspace'),
+      await visit('/workspace/app-a/details/1', 'App A Detail - Workspace'),
+      await visit('/workspace/app-b', 'App B - Workspace')
+    ]
+
+    expect(focused).toEqual([h.main, h.main, h.main])
+    expect(h.announce).toHaveBeenCalledTimes(3)
   })
 
-  it('stays quiet on consecutive navigations with the same title, but re-announces when it changes', async () => {
+  it('given a main region without tabindex, when the path changes, then it is made focusable and focused', () => {
+    document.body.innerHTML = '<div class="onecx-body" id="content"><p>content</p></div>'
     interact()
-    // three path changes that all settle on the same (unchanged) title
-    for (const url of ['/workspace/app-a/search', '/workspace/app-a/details/1', '/workspace/app-b']) {
-      menuLink.focus()
-      navigateTo(url)
-      flushRender()
-      expect(document.activeElement).toBe(main)
-      flushTitle()
-    }
-    // same title every time -> announced once, not three times
-    expect(announce).toHaveBeenCalledTimes(1)
 
-    // a real change to a different title is announced again (A -> B)
-    menuLink.focus()
-    await setTitle('Other - Workspace')
-    navigateTo('/workspace/app-c')
+    h.navigateTo('/workspace/app-b')
     flushRender()
-    expect(document.activeElement).toBe(main)
-    flushTitle()
-    expect(announce).toHaveBeenCalledTimes(2)
-    expect(announce).toHaveBeenLastCalledWith('Other - Workspace', 'polite')
+
+    expect(byId('content').getAttribute('tabindex')).toBe('-1')
+    expect(document.activeElement).toBe(byId('content'))
   })
 
-  it('announces the title once it is stable, after asynchronous title updates', async () => {
+  it('given focus placed inside the main region, when the path changes, then it is kept and the title announced', () => {
     interact()
-    navigateTo('/workspace/app-b')
-    jest.advanceTimersByTime(TITLE_SETTLE_MS - 100)
-    await setTitle('Themes - Workspace')
-    jest.advanceTimersByTime(TITLE_SETTLE_MS - 100)
-    expect(announce).not.toHaveBeenCalled()
+    byId('inside').focus()
 
-    jest.advanceTimersByTime(100)
-    expect(announce).toHaveBeenCalledTimes(1)
-    expect(announce).toHaveBeenCalledWith('Themes - Workspace', 'polite')
-  })
-
-  it('ignores head mutations that do not change the title', async () => {
-    interact()
-    navigateTo('/workspace/app-b')
-    jest.advanceTimersByTime(TITLE_SETTLE_MS - 100)
-    document.head.appendChild(document.createElement('style'))
-    await Promise.resolve()
-    jest.advanceTimersByTime(100)
-
-    expect(announce).toHaveBeenCalledTimes(1)
-  })
-
-  it('announces at the latest after the maximum wait when the title keeps changing', async () => {
-    interact()
-    navigateTo('/workspace/app-b')
-    for (let elapsed = 0; elapsed < TITLE_MAX_WAIT_MS; elapsed += TITLE_SETTLE_MS / 2) {
-      await setTitle(`Title ${elapsed}`)
-      jest.advanceTimersByTime(TITLE_SETTLE_MS / 2)
-    }
-
-    expect(announce).toHaveBeenCalledTimes(1)
-  })
-
-  it('announces only once for a redirect chain', () => {
-    interact()
-    navigateTo('/workspace/app-b')
-    navigateTo('/workspace/app-b/search')
+    h.navigateTo('/workspace/app-b')
     flushRender()
     flushTitle()
 
-    expect(announce).toHaveBeenCalledTimes(1)
+    expect(document.activeElement).toBe(byId('inside'))
+    expect(h.announce).toHaveBeenCalledTimes(1)
   })
 
-  it('does nothing on the first navigation', () => {
-    const freshEvents = new Subject<Event>()
-    const freshAnnounce = jest.fn().mockResolvedValue(undefined)
-    TestBed.resetTestingModule()
-    TestBed.configureTestingModule({
-      providers: [
-        { provide: Router, useValue: { events: freshEvents } },
-        { provide: LiveAnnouncer, useValue: { announce: freshAnnounce } }
-      ]
-    })
-    const freshService = TestBed.inject(NavigationFocusService)
-    freshService.init()
+  it('given focus inside a dialog, when the path changes, then the dialog keeps it', () => {
     interact()
-    menuLink.focus()
-    freshEvents.next(new NavigationEnd(1, '/workspace/app-b', '/workspace/app-b'))
+    byId('dialog-button').focus()
+
+    h.navigateTo('/workspace/app-b')
     flushRender()
     flushTitle()
 
-    expect(document.activeElement).toBe(menuLink)
-    expect(freshAnnounce).not.toHaveBeenCalled()
-    freshService.ngOnDestroy()
+    expect(document.activeElement).toBe(byId('dialog-button'))
   })
 
-  it('does not steal focus before the user interacted (initial load redirects)', () => {
-    menuLink.focus()
-    navigateTo('/workspace/app-a/search')
-    flushRender()
-    flushTitle()
-
-    expect(document.activeElement).toBe(menuLink)
-    expect(announce).not.toHaveBeenCalled()
-  })
-
-  it('also treats a pointer interaction as user interaction', () => {
-    document.dispatchEvent(new Event('pointerdown'))
-    navigateTo('/workspace/app-b')
-    flushRender()
-
-    expect(document.activeElement).toBe(main)
-  })
-
-  it.each(['/workspace/app-a?page=2', '/workspace/app-a#section'])(
-    'does not change focus on query or fragment only navigation (%s)',
-    (url) => {
-      interact()
-      menuLink.focus()
-      navigateTo(url)
-      flushRender()
-      flushTitle()
-
-      expect(document.activeElement).toBe(menuLink)
-      expect(announce).not.toHaveBeenCalled()
-    }
-  )
-
-  it('does not react to skipped navigations', () => {
+  it('given focused content that is replaced late, when the title settles, then the main region takes focus', () => {
     interact()
-    menuLink.focus()
-    events.next(
-      new NavigationSkipped(
-        ++navigationId,
-        '/workspace/app-b',
-        'same url',
-        NavigationSkippedCode.IgnoredSameUrlNavigation
-      )
-    )
+    byId('inside').focus()
+    h.navigateTo('/workspace/app-b')
     flushRender()
-    flushTitle()
+    expect(document.activeElement).toBe(byId('inside'))
 
-    expect(document.activeElement).toBe(menuLink)
-    expect(announce).not.toHaveBeenCalled()
-  })
-
-  it('leaves focus that the MFE placed inside the main region', () => {
-    interact()
-    const inside = document.getElementById('inside') as HTMLButtonElement
-    inside.focus()
-    navigateTo('/workspace/app-b')
-    flushRender()
-    flushTitle()
-
-    expect(document.activeElement).toBe(inside)
-    expect(announce).toHaveBeenCalledTimes(1)
-  })
-
-  it('does not interrupt a dialog that manages its own focus', () => {
-    interact()
-    const dialogButton = document.getElementById('dialog-button') as HTMLButtonElement
-    dialogButton.focus()
-    navigateTo('/workspace/app-b')
-    flushRender()
-    flushTitle()
-
-    expect(document.activeElement).toBe(dialogButton)
-  })
-
-  it('moves focus to the main region when it falls to the body after a late content replacement', () => {
-    interact()
-    const inside = document.getElementById('inside') as HTMLButtonElement
-    inside.focus()
-    navigateTo('/workspace/app-b')
-    flushRender()
-    expect(document.activeElement).toBe(inside)
-
-    inside.remove()
+    byId('inside').remove()
     expect(document.activeElement).toBe(document.body)
     flushTitle()
 
-    expect(document.activeElement).toBe(main)
+    expect(document.activeElement).toBe(h.main)
   })
 
-  it('does not move focus at title time when focus is still on an element', () => {
+  it('given focus moved elsewhere after rendering, when the title settles, then it is not moved', () => {
     interact()
-    navigateTo('/workspace/app-b')
+    h.navigateTo('/workspace/app-b')
     flushRender()
-    menuLink.focus()
+
+    h.menuLink.focus()
     flushTitle()
 
-    expect(document.activeElement).toBe(menuLink)
-  })
-
-  it('makes a main region without tabindex programmatically focusable', () => {
-    document.body.innerHTML = '<div class="onecx-body"><p>content</p></div>'
-    const body = document.querySelector<HTMLElement>('.onecx-body') as HTMLElement
-    interact()
-    navigateTo('/workspace/app-b')
-    flushRender()
-
-    expect(body.getAttribute('tabindex')).toBe('-1')
-    expect(document.activeElement).toBe(body)
-  })
-
-  it('still announces the title when there is no main region', () => {
-    document.body.innerHTML = '<p>no main</p>'
-    interact()
-    navigateTo('/workspace/app-b')
-    flushRender()
-    flushTitle()
-
-    expect(document.activeElement).toBe(document.body)
-    expect(announce).toHaveBeenCalledTimes(1)
-  })
-
-  it('does not announce an empty title', () => {
-    document.title = '  '
-    interact()
-    navigateTo('/workspace/app-b')
-    flushRender()
-    flushTitle()
-
-    expect(announce).not.toHaveBeenCalled()
-  })
-
-  it('initialises only once and cancels pending work on destroy', () => {
-    service.init()
-    interact()
-    menuLink.focus()
-    navigateTo('/workspace/app-b')
-    service.ngOnDestroy()
-    flushRender()
-    flushTitle()
-
-    expect(document.activeElement).toBe(menuLink)
-    expect(announce).not.toHaveBeenCalled()
-
-    navigateTo('/workspace/app-c')
-    flushRender()
-    expect(document.activeElement).toBe(menuLink)
-  })
-})
-
-describe('createShellLiveAnnouncerElement', () => {
-  const clobberLikeAnMfe = () => {
-    document.querySelectorAll('.cdk-live-announcer-element').forEach((el) => el.remove())
-  }
-
-  it('is connected, politely live, and survives an MFE creating its own announcer element', () => {
-    clobberLikeAnMfe()
-    document.getElementById('onecx-shell-live-announcer')?.remove()
-    const el = createShellLiveAnnouncerElement(document)
-
-    expect(el.isConnected).toBe(true)
-    expect(el.getAttribute('aria-live')).toBe('polite')
-    expect(el.getAttribute('aria-atomic')).toBe('true')
-    expect(el.classList.contains('cdk-live-announcer-element')).toBe(false)
-
-    clobberLikeAnMfe()
-    expect(el.isConnected).toBe(true)
-  })
-
-  it('returns the element without appending it when document.body is not yet available', () => {
-    // A document with no <body> (e.g. built from a fragment / before the body is parsed) must not
-    // throw — the factory degrades to returning an unattached, still-correctly-configured element.
-    const doc = document.implementation.createHTMLDocument('no-body')
-    doc.body?.remove()
-    expect(doc.body).toBeNull()
-
-    const el = createShellLiveAnnouncerElement(doc)
-    expect(el.isConnected).toBe(false)
-    expect(el.id).toBe('onecx-shell-live-announcer')
-    expect(el.getAttribute('aria-live')).toBe('polite')
-    expect(el.getAttribute('aria-atomic')).toBe('true')
-    expect(el.classList.contains('cdk-visually-hidden')).toBe(true)
+    expect(document.activeElement).toBe(h.menuLink)
   })
 })

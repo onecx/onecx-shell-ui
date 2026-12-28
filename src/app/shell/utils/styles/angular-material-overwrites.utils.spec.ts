@@ -14,7 +14,7 @@ describe('angular material overwrites utils', () => {
   beforeEach(() => {
     document.body.innerHTML = ''
     globalThis.onecxTriggerElement = null
-    jest.restoreAllMocks()
+    vi.restoreAllMocks()
   })
 
   it('adds intermediate style data to elements created by Angular Material', () => {

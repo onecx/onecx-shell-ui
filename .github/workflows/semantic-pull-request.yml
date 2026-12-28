@@ -1,6 +1,6 @@
 name: Validate pull request title
 
-# The title becomes the commit message on main, so the same commitlint config applies as in the commit hook.
+# The title usually becomes the commit message on main, so it follows the same commitlint config as the commit hook.
 on:
   pull_request:
     types: [opened, reopened, edited, synchronize]
@@ -24,7 +24,8 @@ jobs:
 
       - run: npm ci --ignore-scripts
 
+      # --config: otherwise a "commitlint" key in package.json would win over the file
       - name: Check the title against .commitlintrc.json
         env:
           TITLE: ${{ github.event.pull_request.title }}
-        run: printf '%s\n' "$TITLE" | npx --no-install commitlint --verbose
+        run: printf '%s\n' "$TITLE" | npx --no-install commitlint --config .commitlintrc.json --verbose

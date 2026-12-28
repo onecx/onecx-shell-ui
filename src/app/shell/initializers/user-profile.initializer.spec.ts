@@ -1,7 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http'
-import { Observable, of, throwError } from 'rxjs'
+import { defer, Observable, of, throwError } from 'rxjs'
 
 import { userProfileInitializer } from './user-profile.initializer'
+
+type Dependencies = Parameters<typeof userProfileInitializer>[0]
 
 const response = { userProfile: { userId: 'jane', organization: 'onecx' } }
 
@@ -10,11 +12,11 @@ function setup(profile$: Observable<unknown>) {
   const userService = { profile$: { publish: vi.fn() } }
   const appStateService = { isAuthenticated$: { isInitialized: Promise.resolve() } }
   const router = { navigate: vi.fn() }
-  const dependencies = { userProfileBffService, userService, appStateService, router } as any
+  const dependencies = { userProfileBffService, userService, appStateService, router } as unknown as Dependencies
   return { dependencies, userService, router }
 }
 
-async function initialize(dependencies: Parameters<typeof userProfileInitializer>[0]) {
+async function initialize(dependencies: Dependencies) {
   const initialization = userProfileInitializer(dependencies)
   await vi.advanceTimersByTimeAsync(5000)
   await initialization
@@ -42,13 +44,10 @@ it('given an available user profile, when initialized, then it is published', as
 })
 
 it('given a temporarily failing backend, when initialized, then the profile is published after retrying', async () => {
-  let attempts = 0
-  const flaky$ = new Observable((subscriber) => {
-    if (attempts++ < 3) return subscriber.error(new Error('not yet'))
-    subscriber.next(response)
-    subscriber.complete()
-  })
-  const { dependencies, userService } = setup(flaky$)
+  const notYet$ = throwError(() => new Error('not yet'))
+  const attempt = vi.fn((): Observable<unknown> => of(response))
+  attempt.mockReturnValueOnce(notYet$).mockReturnValueOnce(notYet$).mockReturnValueOnce(notYet$)
+  const { dependencies, userService } = setup(defer(attempt))
 
   await initialize(dependencies)
 

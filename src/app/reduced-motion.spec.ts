@@ -42,19 +42,15 @@ describe('prefers-reduced-motion styles', () => {
     expect(reset?.style.getPropertyValue('animation-iteration-count')).toBe('1')
     expect(reset?.style.getPropertyValue('transition-duration')).toBe('0s')
     expect(reset?.style.getPropertyValue('transition-delay')).toBe('0s')
-    for (const rule of rules) {
-      expect(rule.cssText).not.toMatch(/!important|#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i)
-    }
+    expect(rules.map((rule) => rule.cssText).join('\n')).not.toMatch(/!important|#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i)
   })
 
-  it('loading spinner text uses theme variables instead of fixed colours', () => {
+  it.each(['color', 'background-color'])('loading spinner text uses a theme variable for %s', (property) => {
     const sheet = compileStyles('src/app/shell/components/app-loading-spinner/app-loading-spinner.component.scss')
     const text = styleRules(sheet.cssRules).find((rule) => rule.selectorText === '.loader-text')
+    const value = text?.style.getPropertyValue(property) ?? ''
 
-    for (const property of ['color', 'background-color']) {
-      const value = text?.style.getPropertyValue(property) ?? ''
-      expect(value).toMatch(/^var\(--/)
-      expect(value).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i)
-    }
+    expect(value).toMatch(/^var\(--/)
+    expect(value).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i)
   })
 })

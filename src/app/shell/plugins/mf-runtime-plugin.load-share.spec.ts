@@ -3,6 +3,7 @@ import {
   createPlugin,
   givenAllowedPackageGroups,
   givenFooAndBarApp,
+  givenInitializedApp,
   loadedScope,
   loadRequest,
   resetShareStore
@@ -123,5 +124,74 @@ describe('mfRuntimePlugin beforeLoadShare', () => {
 
     expect(result).toBe(args)
     expect(console.error).toHaveBeenCalledWith('[ModuleFederationPlugin] beforeLoadShare error: ', expect.any(Error))
+  })
+
+  it('given a two digit major, when a package is loaded, then a candidate of that major is required', () => {
+    const plugin = givenInitializedApp({ '@onecx/foo': '^10.0.0' })
+    const options = { scope: loadedScope(['10.2.0']), providedVersion: '10.0.0', requiredVersion: '^10.0.0' }
+
+    expect(alignedVersion(plugin, options)).toBe('10.2.0')
+  })
+
+  it('given a required major 0, when only a newer major is loaded, then the requiredVersion is kept', () => {
+    const plugin = givenInitializedApp({ '@onecx/foo': '^0.0.0' })
+    const options = { scope: loadedScope(['1.2.0']), providedVersion: '0.0.0', requiredVersion: '^0.0.0' }
+
+    expect(alignedVersion(plugin, options)).toBe('^0.0.0')
+  })
+
+  it('given a declared package that nobody registered, when a package is loaded, then nothing fails', () => {
+    const version = alignedVersion(givenFooAndBarApp(), { scope: loadedScope(['1.2.0'], ['@onecx/foo']) })
+
+    expect(version).toBe('^1.0.0')
+    expect(console.error).not.toHaveBeenCalled()
+  })
+
+  it('given an empty registration, when a package is loaded, then the other candidates still count', () => {
+    const scope = loadedScope(['1.2.0'])
+    Object.assign(scope['@onecx/foo'], { '1.3.0': undefined })
+
+    expect(alignedVersion(givenFooAndBarApp(), { scope })).toBe('1.2.0')
+  })
+
+  it('given packages of two sections, when they are loaded, then each section is aligned on its own', async () => {
+    await givenAllowedPackageGroups('@onecx, @angular')
+    const plugin = givenInitializedApp({ '@onecx/foo': '^1.0.0', '@angular/core': '^2.0.0' })
+    const scope = { ...loadedScope(['1.2.0'], ['@onecx/foo']), ...loadedScope(['2.3.0'], ['@angular/core']) }
+
+    const versions = [
+      alignedVersion(plugin, { scope }),
+      alignedVersion(plugin, { pkgName: '@angular/core', scope, providedVersion: '2.0.0', requiredVersion: '^2.0.0' })
+    ]
+
+    expect(versions).toEqual(['1.2.0', '2.3.0'])
+  })
+
+  it('given a package outside the allowlist, when it is loaded first, then it does not decide the section', async () => {
+    await givenAllowedPackageGroups('@onecx/foo')
+    const plugin = givenInitializedApp({ '@onecx/foo': '^1.0.0' })
+    const scope = {
+      ...loadedScope(['1.1.0', '1.2.0'], ['@onecx/foo']),
+      ...loadedScope(['1.1.0'], ['@onecx/baz'])
+    }
+    alignedVersion(plugin, { pkgName: '@onecx/baz', scope })
+
+    expect(alignedVersion(plugin, { scope })).toBe('1.2.0')
+  })
+
+  it.each([
+    ['an origin', { pkgName: '@onecx/foo', shareInfo: { scope: ['default'] } }],
+    ['shared package information', { pkgName: '@onecx/foo', origin: { name: 'app2' } }],
+    ['a share config', { pkgName: '@onecx/foo', origin: { name: 'app2' }, shareInfo: { scope: ['default'] } }]
+  ])('given arguments without %s, when a package is loaded, then nothing fails', (_label, args) => {
+    givenFooAndBarApp().beforeLoadShare(args)
+
+    expect(console.error).not.toHaveBeenCalled()
+  })
+
+  it('given a section no app declared, when its package is loaded, then nothing fails', () => {
+    alignedVersion(createPlugin(), { scope: loadedScope(['1.2.0']) })
+
+    expect(console.error).not.toHaveBeenCalled()
   })
 })

@@ -1,4 +1,5 @@
 import { isPartOfAllowedPackageOrPackageGroupMFPlugin, loadAllowedPackageGroupsForMFPlugin } from './mf-runtime-plugin'
+import { getStore } from './mf-share-store'
 import { environmentResponse, givenAllowedPackageGroups, resetShareStore } from './mf-runtime-plugin.fixtures'
 
 const originalFetch = global.fetch
@@ -39,13 +40,29 @@ describe('mf runtime plugin allowlist', () => {
     expect(isAllowed('@onecx/foo')).toBe(false)
   })
 
+  it.each([
+    ['undefined', undefined],
+    ['a number', 42]
+  ])(
+    'given %s as setting, when the allowlist is loaded, then it is empty without a warning',
+    async (_label, setting) => {
+      await givenAllowedPackageGroups(setting)
+
+      expect(getStore().allowedPackageGroups).toEqual([])
+      expect(console.warn).not.toHaveBeenCalled()
+    }
+  )
+
   it('given an error response, when the allowlist is loaded, then nothing is allowed and it warns', async () => {
-    global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 500 })
+    global.fetch = vi.fn().mockResolvedValue({ ...environmentResponse('@onecx'), ok: false, status: 500 })
 
     await loadAllowedPackageGroupsForMFPlugin()
 
-    expect(isAllowed('@onecx/foo')).toBe(false)
-    expect(console.warn).toHaveBeenCalledTimes(1)
+    expect(getStore().allowedPackageGroups).toEqual([])
+    expect(console.warn).toHaveBeenCalledWith(
+      '[MF][VersionResolver] Could not load allowed package groups from runtime config; no packages will be processed by this plugin until the page is reloaded.',
+      new Error('Failed to load runtime environment: 500')
+    )
   })
 
   it('given a failing request, when the allowlist is loaded, then nothing is allowed and it warns', async () => {
@@ -64,6 +81,9 @@ describe('mf runtime plugin allowlist', () => {
     await loadAllowedPackageGroupsForMFPlugin()
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(console.debug).toHaveBeenCalledWith(
+      '[MF][VersionResolver] Allowed package groups already loaded; skipping reload.'
+    )
   })
 
   it.each([
@@ -95,5 +115,22 @@ describe('mf runtime plugin allowlist', () => {
     await givenAllowedPackageGroups('@onecx')
 
     expect(isPartOfAllowedPackageOrPackageGroupMFPlugin({})).toBe(false)
+  })
+
+  it.each([
+    ['options.name', { options: { name: '@onecx/foo' } }],
+    ['name', { name: '@onecx/foo' }],
+    ['origin.options.name', { origin: { options: { name: '@onecx/foo' } } }],
+    ['origin.name', { origin: { name: '@onecx/foo' } }]
+  ])('given arguments naming the package in %s, when they are checked, then they are allowed', async (_label, args) => {
+    await givenAllowedPackageGroups('@onecx')
+
+    expect(isPartOfAllowedPackageOrPackageGroupMFPlugin(args)).toBe(true)
+  })
+
+  it('given no arguments, when they are checked, then they are not allowed', async () => {
+    await givenAllowedPackageGroups('@onecx')
+
+    expect(isPartOfAllowedPackageOrPackageGroupMFPlugin(undefined)).toBe(false)
   })
 })

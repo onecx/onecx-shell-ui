@@ -69,7 +69,6 @@ export class NavigationFocusService implements OnDestroy {
 
   private readonly onUserInteraction = () => {
     this.userHasInteracted = true
-    this.removeInteractionListeners()
   }
 
   init(): void {

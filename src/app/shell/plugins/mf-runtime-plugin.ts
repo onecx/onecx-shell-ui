@@ -97,7 +97,7 @@ interface ResolveBestCandidateOptions {
 function resolveBestCandidate(options: ResolveBestCandidateOptions): ResolvedSection | undefined {
   const { appName, pkgName, thisApp, sharedScope, origin, appProvidedVersion } = options
   // Global, cross-app state for this share scope: { [pkgName]: { [version]: SharedEntry } }.
-  const shareScopeMap = origin?.shareScopeMap ?? {}
+  const shareScopeMap = origin.shareScopeMap ?? {}
   const sharedScopeState = shareScopeMap[sharedScope] ?? {}
 
   const bestCandidate = findBestLoadedCandidate(sharedScopeState, pkgName, thisApp)
@@ -208,7 +208,7 @@ function getOrResolveSection(
 }
 
 function forceRequiredVersion(shareConfig: any, exactVersion: string | undefined): void {
-  if (exactVersion && exactVersion !== shareConfig.requiredVersion) shareConfig.requiredVersion = exactVersion
+  if (exactVersion) shareConfig.requiredVersion = exactVersion
 }
 
 // Forces this app's requiredVersion for the package being loaded to the section's best candidate.
@@ -216,15 +216,15 @@ function alignRequiredVersion(args: any): void {
   if (!isPartOfAllowedPackageOrPackageGroupMFPlugin(args, args.pkgName)) return
 
   const pkgName: string = args.pkgName
-  const appName: string = args?.origin?.options?.name ?? args?.origin?.name
+  const appName: string = args.origin?.options?.name ?? args.origin?.name
   const section = getSection(pkgName)
   const store = getStore()
-  const thisApp = store.sections[section]?.apps?.[appName]
-  const sharedScope = args.shareInfo?.scope[0] ?? ''
+  const thisApp = store.sections[section]?.apps[appName]
   const requiredVersion = args.shareInfo?.shareConfig?.requiredVersion
 
   if (!thisApp || !hasCaretRequiredVersion(requiredVersion)) return
 
+  const sharedScope: string = args.shareInfo.scope[0]
   store.resolved[appName] ??= {}
   // args.shareInfo.version is the CONCRETE version this app provides for pkgName.
   const resolution = getOrResolveSection(store.resolved[appName], section, () =>

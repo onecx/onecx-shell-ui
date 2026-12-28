@@ -8,9 +8,6 @@ import { styleInitializer } from './style.initializer'
 const originalAppendChild = HTMLElement.prototype.appendChild
 const patience = { timeout: 20_000 }
 
-// lazily imported initializer code must not run after the test environment is gone
-afterEach(() => vi.dynamicImportSettled())
-
 beforeEach(() => {
   // jsdom lacks this browser API, which the scope polyfill uses on every added style
   vi.stubGlobal('CSSSupportsRule', class {})
@@ -22,6 +19,9 @@ afterEach(() => {
   document.head.querySelectorAll('style').forEach((style) => style.remove())
   vi.restoreAllMocks()
 })
+
+// registered after the cleanup, so it runs before it: lazily imported initializer code must not patch what was restored
+afterEach(() => vi.dynamicImportSettled())
 
 function initialize(mode: string, isInitialized = Promise.resolve()) {
   const configService = { getProperty: () => Promise.resolve(mode) } as unknown as ConfigurationService

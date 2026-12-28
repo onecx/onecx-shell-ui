@@ -18,9 +18,6 @@ const originalAppendChild = HTMLElement.prototype.appendChild
 const originalUrl = location.href
 let events: string[] | undefined
 
-// lazily imported initializer code must not run after the test environment is gone
-afterEach(() => vi.dynamicImportSettled())
-
 beforeEach(() => {
   created.length = 0
   events = undefined
@@ -48,6 +45,9 @@ afterEach(() => {
   history.replaceState({}, '', originalUrl)
   vi.restoreAllMocks()
 })
+
+// registered after the cleanup, so it runs before it: lazily imported initializer code must not patch what was restored
+afterEach(() => vi.dynamicImportSettled())
 
 it('given the app, when started, then the initializers run in the order they rely on', () => {
   const recorded: string[] = []

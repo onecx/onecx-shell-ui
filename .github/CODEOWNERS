@@ -1,4 +1,4 @@
-# Files that decide whether a pull request check passes. A change to one of them needs the approval of a code owner.
+# Files that decide whether a pull request check passes or whether an update merges by itself. A change to one of them needs the approval of a code owner.
 # Everything else, above all ordinary code in src/, has no owner on purpose: do not add a `*` rule.
 # Names end in `*` where a tool also reads other spellings, so that a new file cannot override a protected one.
 # tools/codeowners.test.cjs checks this file, see "Protected files" in CONTRIBUTING.md.
@@ -6,10 +6,10 @@
 # Workflows, their scripts, this file, copilot-instructions.md
 /.github/ @onecx/onecx-shell
 
-# Check tools, commit hooks, agent instructions
+# Check tools, commit hooks, agent instructions. Workflows also run scripts from .claude/skills/.
 /tools/ @onecx/onecx-shell
 /.husky/ @onecx/onecx-shell
-/.claude/skills/verification/ @onecx/onecx-shell
+/.claude/ @onecx/onecx-shell
 AGENTS.md @onecx/onecx-shell
 CLAUDE.md @onecx/onecx-shell
 
@@ -68,6 +68,9 @@ project.json @onecx/onecx-shell
 # npm: settings, and a lock file that would replace package-lock.json
 npm-shrinkwrap.json @onecx/onecx-shell
 .npmrc @onecx/onecx-shell
+
+# Dependency updates: which ones merge without a person, and how old a release has to be
+/renovate.json @onecx/onecx-shell
 
 # No owner on purpose, so that dependency updates need no code owner. The last matching rule wins: keep these rules last.
 package.json

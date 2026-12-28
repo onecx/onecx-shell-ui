@@ -3,7 +3,7 @@ import { moduleFederationOf } from './build.harness'
 /** What the pre-loader shares, both what Nx finds itself and what the pre-loader adds. */
 async function sharedAs(preLoader: string, library: string) {
   const { shared, additionalShared = [] } = await moduleFederationOf(preLoader)
-  const added = additionalShared.find(({ libraryName }: { libraryName: string }) => libraryName === library)
+  const added = additionalShared.find(({ libraryName }) => libraryName === library)
   return { found: shared(library, { singleton: true }), added: added?.sharedConfig }
 }
 
@@ -40,6 +40,7 @@ it.each(['angular-21', 'angular-22', 'react-19'])(
   async (name) => {
     const { found, added } = await sharedAs(name, 'rxjs')
 
-    expect([found.singleton, added.singleton]).toEqual([false, false])
+    expect(found).toMatchObject({ singleton: false })
+    expect(added).toMatchObject({ singleton: false })
   }
 )

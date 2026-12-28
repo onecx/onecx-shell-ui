@@ -96,6 +96,16 @@ const UNREADABLE = [
     /helm\/values\.yaml: cannot read the merge key `<<`\. Accepted: /
   ],
   [
+    'a merge key with a tag',
+    [VALUES, '        toast:\n', '        toast:\n          !!merge <<: { remoteEntry: /x/remoteEntry.js }\n'],
+    /cannot read the merge key/
+  ],
+  [
+    'a merge key in a YAML 1.1 file',
+    [VALUES, '\napp:', '%YAML 1.1\n---\n<<: { other: 1 }\napp:'],
+    /cannot read the merge key/
+  ],
+  [
     'a merge key with an alias',
     [
       VALUES,

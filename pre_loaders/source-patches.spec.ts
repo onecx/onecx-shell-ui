@@ -11,15 +11,15 @@ const libraries = [
     hook: 'document.createElementFromPrimeNg',
     guard: 'Theme.setLoadedStyleName'
   })),
-  {
+  ...['optimus-ui', 'optimus-ui-utils'].map((library) => ({
     name: 'angular-22',
-    library: '/node_modules/@openng/optimus-ui/button.mjs',
+    library: `/node_modules/@openng/${library}/button.mjs`,
     hook: 'document.createOnecxElement',
     guard: 'Base.setLoadedStyleName'
-  }
+  }))
 ]
 
-describe.each(libraries)('source patches of $name', ({ name, library, hook, guard }) => {
+describe.each(libraries)('source patches of $name for $library', ({ name, library, hook, guard }) => {
   it('given the UI library, when it creates an element, then the shell learns who creates it', async () => {
     const source = patched(await buildConfig(name), library, `${createAny};${createAny}`)
 

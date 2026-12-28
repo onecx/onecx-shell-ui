@@ -86,7 +86,7 @@ export function removePseudoElements(selectorText: string) {
   let modifiedSelectorText = selectorText
   for (const match of matches) {
     const lastMatchChar = match[match.length - 1]
-    modifiedSelectorText = modifiedSelectorText.replace(match, [' {:'].includes(lastMatchChar) ? lastMatchChar : '')
+    modifiedSelectorText = modifiedSelectorText.replace(match, ' {:'.includes(lastMatchChar) ? lastMatchChar : '')
   }
   return modifiedSelectorText
 }

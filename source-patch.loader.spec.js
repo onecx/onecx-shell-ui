@@ -1,4 +1,4 @@
-const sourcePatchLoader = require('./source-patch.loader')
+import sourcePatchLoader from './source-patch.loader'
 
 const optimusSource = [
   "document.createElement('style');",

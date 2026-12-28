@@ -14,22 +14,12 @@ import { MARKED_FOR_WRAPPING, MARKED_AS_WRAPPED } from './shared-styles-host-ove
 export function updateRequiredWrappingStyles(mutationList: MutationRecord[]) {
   const newStyleNodesRequiringWrapping = mutationList
     .flatMap((mutation) => Array.from(mutation.addedNodes))
-    .filter((node) => doesStyleRequireWrapping(node))
+    .filter(doesStyleRequireWrapping)
 
-  newStyleNodesRequiringWrapping.forEach((node) => {
-    if (!node.textContent) {
-      markAsWrapped(node)
-      return
-    }
-
-    const styleElement = node as HTMLStyleElement
+  newStyleNodesRequiringWrapping.forEach((styleElement) => {
     const markedForWrapping = styleElement.dataset[MARKED_FOR_WRAPPING]
-    if (!markedForWrapping) {
-      markAsWrapped(node)
-      return
-    }
-
-    replaceAndWrapStyle(styleElement, markedForWrapping)
+    // The marker is gone if the same style was reported twice.
+    if (markedForWrapping) replaceAndWrapStyle(styleElement, markedForWrapping)
   })
 }
 
@@ -40,7 +30,7 @@ export function updateRequiredWrappingStyles(mutationList: MutationRecord[]) {
  * @param node - node to check
  * @returns {boolean} whether style requires wrapping
  */
-function doesStyleRequireWrapping(node: Node): boolean {
+function doesStyleRequireWrapping(node: Node): node is HTMLStyleElement {
   // Check if node is style node and contains attribute called MARKED_FOR_WRAPPING
   if (node.nodeName !== 'STYLE') {
     return false
@@ -55,14 +45,9 @@ function doesStyleRequireWrapping(node: Node): boolean {
  * Deletes the MARKED_FOR_WRAPPING attribute from the style element and adds MARKED_AS_WRAPPED attribute.
  * @param styleElement - style element to mark
  */
-function markAsWrapped(styleElement: Node) {
-  if (styleElement.nodeName !== 'STYLE') {
-    return
-  }
-
-  const styleEl = styleElement as HTMLStyleElement
-  delete styleEl.dataset[MARKED_FOR_WRAPPING]
-  styleEl.dataset[MARKED_AS_WRAPPED] = ''
+function markAsWrapped(styleElement: HTMLStyleElement) {
+  delete styleElement.dataset[MARKED_FOR_WRAPPING]
+  styleElement.dataset[MARKED_AS_WRAPPED] = ''
 }
 
 /**
@@ -125,13 +110,13 @@ function createScopedStyleElement(css: string, styleId: string): HTMLStyleElemen
  * @returns {boolean} whether style is already wrapped
  */
 function isStyleWrapped(styleElement: HTMLStyleElement, styleId: string): boolean {
-  if (styleElement.textContent?.includes('[_nghost') || styleElement.dataset[MARKED_AS_WRAPPED] !== undefined) {
+  if (styleElement.textContent.includes('[_nghost') || styleElement.dataset[MARKED_AS_WRAPPED] !== undefined) {
     return true
   }
   if (isCssScopeRuleSupported()) {
-    return styleElement.textContent?.includes(`@scope([${dataStyleIdAttribute}="${styleId}"]`) ?? false
+    return styleElement.textContent.includes(`@scope([${dataStyleIdAttribute}="${styleId}"]`)
   } else {
-    return styleElement.textContent?.includes(`@supports(@scope([${dataStyleIdAttribute}="${styleId}"]`) ?? false
+    return styleElement.textContent.includes(`@supports(@scope([${dataStyleIdAttribute}="${styleId}"]`)
   }
 }
 

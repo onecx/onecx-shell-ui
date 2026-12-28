@@ -20,8 +20,10 @@ CLAUDE.md @onecx/onecx-shell
 /stryker.conf* @onecx/onecx-shell
 /.stryker.conf* @onecx/onecx-shell
 
-# Lint, format, Sonar, guardrail, commit messages. Prettier also skips what .gitignore lists.
-/eslint.config.* @onecx/onecx-shell
+# Lint, format, Sonar, guardrail, commit messages. Prettier also skips what .gitignore lists, and Prettier and
+# commitlint also read package.yaml. commitlint takes its search places from .config/.
+eslint.config.* @onecx/onecx-shell
+/.eslintcache @onecx/onecx-shell
 .prettierrc* @onecx/onecx-shell
 prettier.config.* @onecx/onecx-shell
 .editorconfig @onecx/onecx-shell
@@ -33,19 +35,37 @@ prettier.config.* @onecx/onecx-shell
 /.guardrail* @onecx/onecx-shell
 /.commitlintrc* @onecx/onecx-shell
 /commitlint.config.* @onecx/onecx-shell
+package.yaml @onecx/onecx-shell
+/.config/ @onecx/onecx-shell
 
-# Type checking and build, including the size budgets
+# Type checking and build: size budgets, and code that runs inside the build
 tsconfig*.json @onecx/onecx-shell
 /rspack.* @onecx/onecx-shell
+/module-federation.config.ts @onecx/onecx-shell
+/source-patch.loader* @onecx/onecx-shell
+/scripts/ @onecx/onecx-shell
+/postcss.config* @onecx/onecx-shell
+/.postcssrc* @onecx/onecx-shell
+/tailwind.config.* @onecx/onecx-shell
+/babel.config* @onecx/onecx-shell
+.babelrc* @onecx/onecx-shell
+/pre_loaders/ @onecx/onecx-shell
 /create-dummies.js @onecx/onecx-shell
 /build-preloaders* @onecx/onecx-shell
 /copy-preloaders.sh @onecx/onecx-shell
+
+# Nx: projects, targets, cache, and the environment files it loads for a target
 nx.json @onecx/onecx-shell
 .nxignore @onecx/onecx-shell
 project.json @onecx/onecx-shell
-/.env* @onecx/onecx-shell
+/angular.json @onecx/onecx-shell
+/lerna.json @onecx/onecx-shell
+/pnpm-workspace.yaml @onecx/onecx-shell
+/.nx/ @onecx/onecx-shell
+.env* @onecx/onecx-shell
+.*.env @onecx/onecx-shell
 
-# Check commands and tool versions, also of the preloaders
+# Check commands and tool versions
 package.json @onecx/onecx-shell
 package-lock.json @onecx/onecx-shell
 npm-shrinkwrap.json @onecx/onecx-shell

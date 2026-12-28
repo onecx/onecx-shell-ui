@@ -1,5 +1,6 @@
 // Loads the built shell in a browser and navigates through the prepared test apps without a page reload.
 // Usage: node smoke.mjs [<id>...]   no id: every app of apps.json.   PLAYWRIGHT_DIR: folder whose node_modules has "playwright".
+// VERIFY_NO_SCOPE=1: the shell page hides `@scope` support (see server.mjs), so the shell's scope polyfill runs.
 import { mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
@@ -10,6 +11,21 @@ import { startServer } from './server.mjs'
 // Raise VERIFY_TIMEOUT_MS on a slow or busy machine.
 const TIMEOUT = Number(process.env.VERIFY_TIMEOUT_MS || 60000)
 const SHOTS = process.env.VERIFY_SHOTS_DIR || join(tmpdir(), 'onecx-shell-verify', 'screenshots')
+
+const NO_SCOPE = process.env.VERIFY_NO_SCOPE === '1'
+
+// Without `@scope` support the shell wraps its styles in `@supports (@scope …)`; the polyfill must replace all of those.
+async function polyfillRewroteStyles(page) {
+  const { hidden, left } = await page.evaluate(() => ({
+    hidden: typeof CSSScopeRule === 'undefined',
+    left: [...document.querySelectorAll('style')]
+      .flatMap((style) => [...(style.sheet?.cssRules ?? [])])
+      .filter((rule) => rule instanceof CSSSupportsRule && rule.conditionText.includes('@scope')).length
+  }))
+  const passed = hidden && left === 0
+  console.log(`${passed ? 'PASS' : 'FAIL'} polyfill: ${left} @supports(@scope) rules left, @scope hidden: ${hidden}`)
+  return passed
+}
 
 function loadPlaywright() {
   const base = process.env.PLAYWRIGHT_DIR ? join(process.env.PLAYWRIGHT_DIR, 'x.js') : import.meta.url
@@ -66,7 +82,7 @@ async function visit({ page, seen }, app, label) {
   if (failure) errors.unshift(failure)
   console.log(`${errors.length ? 'FAIL' : 'PASS'} ${label}: ${app.framework}`)
   for (const line of errors) console.log(`  ${line}`)
-  for (const line of logged) console.log(`  console: ${line.slice(0, 200)}`)
+  for (const line of new Set(logged)) console.log(`  console: ${line.slice(0, 200)}`)
   return errors.length === 0
 }
 
@@ -81,7 +97,8 @@ async function startShell(page, origin, seen) {
   const { errors, console: logged } = take(seen)
   if (failure) errors.unshift(failure)
   console.log(`${errors.length ? 'FAIL' : 'PASS'} shell start`)
-  for (const line of [...errors, ...logged.map((text) => `console: ${text.slice(0, 200)}`)]) console.log(`  ${line}`)
+  for (const line of [...errors, ...[...new Set(logged)].map((text) => `console: ${text.slice(0, 200)}`)])
+    console.log(`  ${line}`)
   return errors.length === 0
 }
 
@@ -102,10 +119,13 @@ async function run(ids) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
   page.setDefaultTimeout(TIMEOUT)
   const session = { page, seen: watch(page) }
+  if (NO_SCOPE)
+    console.log(`mode: @scope hidden, POLYFILL_SCOPE_MODE=${process.env.VERIFY_POLYFILL_MODE || 'PERFORMANCE'}`)
   const results = [await startShell(page, origin, session.seen)]
   for (const [index, app] of apps.entries()) results.push(await visit(session, app, `${index + 1}-${app.id}`))
   // Going back shows whether an app still works after other versions have been loaded.
   if (apps.length > 1) results.push(await visit(session, apps[0], `back-to-${apps[0].id}`))
+  if (NO_SCOPE) results.push(await polyfillRewroteStyles(page))
   await browser.close()
   server.close()
   console.log(`screenshots: ${SHOTS}`)

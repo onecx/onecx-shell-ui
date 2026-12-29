@@ -22,24 +22,17 @@ type blackListItem = {
 const blackListConditions: blackListItem[] = [
   {
     condition: (newChild: Node) =>
-      newChild.nodeType === Node.ELEMENT_NODE &&
-      newChild instanceof HTMLElement &&
-      newChild.classList.contains('cdk-overlay-container'),
+      newChild instanceof HTMLElement && newChild.classList.contains('cdk-overlay-container'),
     callback: (newChild: Node) => {
       overwriteAngularMaterialOverlayContainer(newChild)
     }
   },
   {
-    condition: (newChild: Node) =>
-      newChild.nodeType === Node.ELEMENT_NODE &&
-      newChild instanceof HTMLElement &&
-      newChild.classList.contains('cdk-visually-hidden')
+    condition: (newChild: Node) => newChild instanceof HTMLElement && newChild.classList.contains('cdk-visually-hidden')
   },
   {
     condition: (newChild: Node) =>
-      newChild.nodeType === Node.ELEMENT_NODE &&
-      newChild instanceof HTMLElement &&
-      newChild.dataset[dataOnecxDynamicContainerKey] !== undefined
+      newChild instanceof HTMLElement && newChild.dataset[dataOnecxDynamicContainerKey] !== undefined
   }
 ]
 
@@ -74,7 +67,7 @@ function overwriteRemoveChild(el: Node) {
   const originalRemoveChild = el.removeChild
   el.removeChild = function (child: Node): any {
     let childToRemove = child
-    if (child.nodeType === Node.ELEMENT_NODE && child instanceof HTMLElement) {
+    if (child instanceof HTMLElement) {
       const wrapper = findStyleDataWrapper(child)
       if (wrapper) {
         stopObservingStyleDataWrapper(wrapper)
@@ -99,7 +92,7 @@ function wrapWithStyleData(
 }
 
 function wrapIfHtmlElement(newChild: Node): Node {
-  if (newChild.nodeType !== Node.ELEMENT_NODE || !(newChild instanceof HTMLElement)) {
+  if (!(newChild instanceof HTMLElement)) {
     return newChild
   }
   const wrapper = wrapWithDiv(newChild, findStyleDataForAddedElement(newChild))
@@ -144,7 +137,7 @@ function overwriteAngularMaterialOverlayContainer(cdkNode: Node) {
   const originalAppendChild = cdkNode.appendChild
   cdkNode.appendChild = function (newChild: Node): any {
     markElement(newChild, 'overwriteAppendChild')
-    if (newChild.nodeType === Node.ELEMENT_NODE && newChild instanceof HTMLElement) {
+    if (newChild instanceof HTMLElement) {
       const styleData = findStyleDataForAddedElement(newChild)
 
       // Set style data on the cdk-overlay-container directly to have fresh value

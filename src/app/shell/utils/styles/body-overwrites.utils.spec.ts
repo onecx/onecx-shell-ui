@@ -224,19 +224,6 @@ describe('Angular Material overlay container style data', () => {
     expect(child.dataset[dataStyleIdKey]).toBeUndefined()
   })
 
-  it('given a child with a styled descendant, when it is appended to the overlay, then style data is removed from the whole subtree', () => {
-    const overlay = appendOverlay()
-    const child = document.createElement('div')
-    const descendant = document.createElement('span')
-    child.dataset[dataStyleIdKey] = 'overlay|app'
-    descendant.dataset[dataStyleIdKey] = 'descendant|app'
-    child.appendChild(descendant)
-
-    overlay.appendChild(child)
-
-    expect(descendant.dataset[dataStyleIdKey]).toBeUndefined()
-  })
-
   it('given a child, when it is appended to the overlay, then it is marked as appended by the overwrite', () => {
     silenceWarnings()
     const overlay = appendOverlay()

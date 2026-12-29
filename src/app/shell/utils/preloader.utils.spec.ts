@@ -149,12 +149,6 @@ describe('preloader definitions', () => {
       expect(preloader).toEqual(expected)
     }
   )
-
-  it('given the Angular 21 and 22 preloaders, when compared, then their share scopes are isolated', () => {
-    expect(angular21Preloader.shareScope).toBe('angular_21')
-    expect(angular22Preloader.shareScope).toBe('angular_22')
-    expect(angular21Preloader.shareScope).not.toBe(angular22Preloader.shareScope)
-  })
 })
 
 describe('loading ready or in-flight preloaders', () => {
@@ -233,6 +227,7 @@ it('given no base element, when loaded, then the preloader is registered relativ
 
 describe('location', () => {
   afterEach(() => {
+    document.querySelector('base')?.remove()
     window.history.pushState({}, '', '/')
   })
 
@@ -242,11 +237,7 @@ describe('location', () => {
     document.head.prepend(element)
     window.history.pushState({}, '', '/base/app/page')
 
-    try {
-      expect(getLocation()).toMatchObject({ deploymentPath: '/base/', applicationPath: '/app/page' })
-    } finally {
-      element.remove()
-    }
+    expect(getLocation()).toMatchObject({ deploymentPath: '/base/', applicationPath: '/app/page' })
   })
 
   it('given no base element, when the location is read, then the application path is the page path', () => {

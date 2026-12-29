@@ -89,17 +89,18 @@ r="RUN 5 6 7"; for v in "$CI" "$FORCE_CI_COMMIT_HOOKS"; do case "$v" in ""|false
 | 9   | `node tools/helm-values.js`, on failure [helm-values.md](helm-values.md)         | `PASSED: helm/values.yaml matches the code`                        | yes              |
 
 - Guardrail (no code files: "not run"): rules and testing rules are in [copilot-instructions.md](../../../.github/copilot-instructions.md).
-  It needs a 6 GB heap, or it runs out of memory (exit 134). Allow 15 minutes. Not 0: do not commit.
-  Use exactly version `0.0.6`: the pull request check (`.github/workflows/guardrail.yml`) uses the same one.
+  Exit code not 0: do not commit.
+  Use exactly version `0.0.7`: the pull request check (`.github/workflows/guardrail.yml`) uses the same one.
   ```sh
-  NODE_OPTIONS=--max-old-space-size=6144 npx --prefer-offline -y @onecx/guardrail@0.0.6 --staged
+  npx --prefer-offline -y @onecx/guardrail@0.0.7 --staged
   ```
   Changes that are already committed are not staged any more. Check them in a temporary worktree (under a minute,
   your checkout stays untouched):
   ```sh
   base=$(git merge-base HEAD origin/main); d=$(mktemp -d)/check && git worktree add -q --detach "$d" "$base"
   git diff --cached --binary "$base" | git -C "$d" apply --index
-  (cd "$d" && NODE_OPTIONS=--max-old-space-size=6144 npx --prefer-offline -y @onecx/guardrail@0.0.6 --staged); rc=$?
+  ln -s "$PWD/node_modules" "$d/node_modules"   # without it, wrong violations are reported
+  (cd "$d" && npx --prefer-offline -y @onecx/guardrail@0.0.7 --staged); rc=$?
   git worktree remove --force "$d"; (exit $rc)   # not 0: do not commit
   ```
 - Sonar needs `SONAR_TOKEN`. Without it the command fails for staged `src/` files. After `RUN 5 6 7`: write

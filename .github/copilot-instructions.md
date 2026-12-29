@@ -5,13 +5,13 @@ Before every commit and before opening or updating a pull request, follow
 
 ## Clean Code Guardrail
 
-After the work is done and **before every commit**, stage your changes (`git add <files>`) and run the OneCX guardrail on them. It is a deterministic Clean Code and architecture check (function and file size, complexity, nesting, parameters, boolean flags, fan-out, cycles, duplicates, suppressions). Any non-zero exit code means: do not commit (`1` = violations, `2` = tool error; fix the setup, do not skip the check). There is no workspace task for it; run the command below from the repository root. It needs Node 20+. Keep the `NODE_OPTIONS` part, or it runs out of memory.
+After the work is done and **before every commit**, stage your changes (`git add <files>`) and run the OneCX guardrail on them. It is a deterministic Clean Code and architecture check (function and file size, complexity, nesting, parameters, boolean flags, fan-out, cycles, duplicates, suppressions). Any non-zero exit code means: do not commit (`1` = violations, `2` = tool error; fix the setup, do not skip the check). There is no workspace task for it; run the command below from the repository root. It needs Node 20+.
 
 ```sh
-NODE_OPTIONS=--max-old-space-size=6144 npx --prefer-offline -y @onecx/guardrail@0.0.6 --staged
+npx --prefer-offline -y @onecx/guardrail@0.0.7 --staged
 ```
 
-Use exactly version `0.0.6`: the pull request check (`.github/workflows/guardrail.yml`) uses the same one. If `npx` cannot download it, run the command again. If it still fails, do not commit and report the error. Do not use another version or another source.
+Use exactly version `0.0.7`: the pull request check (`.github/workflows/guardrail.yml`) uses the same one. If `npx` cannot download it, run the command again. If it still fails, do not commit and report the error. Do not use another version or another source.
 
 Rules:
 

@@ -35,7 +35,7 @@ jobs:
       # .github/copilot-instructions.md together.
       - name: Install guardrail
         working-directory: ${{ runner.temp }}
-        run: npm install --prefix "$RUNNER_TEMP/guardrail" --ignore-scripts --no-audit --no-fund @onecx/guardrail@0.0.6
+        run: npm install --prefix "$RUNNER_TEMP/guardrail" --ignore-scripts --no-audit --no-fund @onecx/guardrail@0.0.7
 
       # Afterwards HEAD is the base commit and the whole pull request is staged.
       - name: Stage the pull request against its base
@@ -71,9 +71,5 @@ jobs:
             fi
           done
 
-      # Guardrail builds one TypeScript program per tsconfig, each over all sources.
-      # A one-file change already needs about 4 GB, more than Node's default heap.
       - name: Run guardrail
-        env:
-          NODE_OPTIONS: --max-old-space-size=12288
         run: '"$RUNNER_TEMP/guardrail/node_modules/.bin/guardrail" --staged'

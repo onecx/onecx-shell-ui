@@ -3,6 +3,7 @@ import { dataOnecxDynamicContainerKey, dataStyleIdKey } from '@onecx/angular-uti
 
 import { updateStyleSheets } from 'src/scope-polyfill/polyfill'
 import { ensureBodyChangesIncludeStyleData } from './body-overwrites.utils'
+import { createWrapper, observeStyleDataWrapper } from './style-data.utils'
 
 vi.mock('src/scope-polyfill/polyfill', () => ({
   updateStyleSheets: vi.fn(),
@@ -106,6 +107,36 @@ describe('body style wrapper lifecycle', () => {
   })
 })
 
+describe('body child bookkeeping', () => {
+  beforeEach(resetBodyOverwrites)
+  afterEach(cleanupBodyOverwrites)
+
+  it('given a body child, when it is appended, then it is marked as appended by the overwrite', () => {
+    silenceWarnings()
+    ensureBodyChangesIncludeStyleData(undefined)
+    const child = document.createElement('main')
+
+    document.body.appendChild(child)
+
+    expect(child).toHaveProperty('onecx.markers', ['overwriteAppendChild'])
+  })
+
+  it('given a child with a styled descendant, when it is appended to body, then style data is removed from the whole subtree', () => {
+    setStyleTrigger('trigger|app')
+    ensureBodyChangesIncludeStyleData(undefined)
+    const child = document.createElement('main')
+    const descendant = document.createElement('span')
+    child.dataset[dataStyleIdKey] = 'child|app'
+    descendant.dataset[dataStyleIdKey] = 'descendant|app'
+    child.appendChild(descendant)
+
+    document.body.appendChild(child)
+
+    expect(child.dataset[dataStyleIdKey]).toBeUndefined()
+    expect(descendant.dataset[dataStyleIdKey]).toBeUndefined()
+  })
+})
+
 describe('body children that are not wrapped', () => {
   beforeEach(resetBodyOverwrites)
   afterEach(cleanupBodyOverwrites)
@@ -191,6 +222,30 @@ describe('Angular Material overlay container style data', () => {
 
     expect(overlay.dataset[dataStyleIdKey]).toBe('previous|app')
     expect(child.dataset[dataStyleIdKey]).toBeUndefined()
+  })
+
+  it('given a child, when it is appended to the overlay, then it is marked as appended by the overwrite', () => {
+    silenceWarnings()
+    const overlay = appendOverlay()
+    const child = document.createElement('button')
+
+    overlay.appendChild(child)
+
+    expect(child).toHaveProperty('onecx.markers', ['overwriteAppendChild'])
+  })
+
+  it('given an observed wrapper in the overlay, when it is removed from the overlay, then its observer is disconnected', () => {
+    silenceWarnings()
+    const overlay = appendOverlay()
+    const wrapper = createWrapper()
+    observeStyleDataWrapper(wrapper)
+    overlay.appendChild(wrapper)
+    const disconnect = vi.spyOn(MutationObserver.prototype, 'disconnect')
+
+    overlay.removeChild(wrapper)
+
+    expect(disconnect).toHaveBeenCalledTimes(1)
+    expect(wrapper.isConnected).toBe(false)
   })
 
   it('given an overlay with an element and a text node, when both are removed, then the overlay is empty', () => {

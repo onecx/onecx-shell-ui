@@ -2,6 +2,7 @@ import * as moduleFederation from '@module-federation/enhanced/runtime'
 
 import {
   allPreloaders,
+  getLocation,
   loadPreloaderModule,
   angular21Preloader,
   angular22Preloader,
@@ -81,25 +82,73 @@ describe('selectRequiredPreloaders', () => {
 })
 
 describe('preloader definitions', () => {
-  it('given the Angular 22 preloader, when read, then it uses the angular_22 share scope', () => {
-    expect(angular22Preloader).toEqual({
-      name: 'angular-22-preloader',
-      relativeRemoteEntryUrl: 'pre_loaders/onecx-angular-22-loader/mf-manifest.json',
-      windowKey: 'angular-22',
-      exposedModule: 'Angular22Loader',
-      shareScope: 'angular_22'
-    })
-  })
-
   it.each([
-    [angular18Preloader, 'angular-18-preloader'],
-    [angular19Preloader, 'angular-19-preloader'],
-    [angular20Preloader, 'angular-20-preloader'],
-    [angular21Preloader, 'angular-21-preloader'],
-    [react19Preloader, 'react-19-preloader']
-  ])('given a preloader, when read, then its name is %s', (preloader, name) => {
-    expect(preloader.name).toBe(name)
-  })
+    [
+      angular18Preloader,
+      {
+        name: 'angular-18-preloader',
+        relativeRemoteEntryUrl: 'pre_loaders/onecx-angular-18-loader/mf-manifest.json',
+        windowKey: 'angular-18',
+        exposedModule: 'Angular18Loader',
+        shareScope: 'default'
+      }
+    ],
+    [
+      angular19Preloader,
+      {
+        name: 'angular-19-preloader',
+        relativeRemoteEntryUrl: 'pre_loaders/onecx-angular-19-loader/mf-manifest.json',
+        windowKey: 'angular-19',
+        exposedModule: 'Angular19Loader',
+        shareScope: 'default'
+      }
+    ],
+    [
+      angular20Preloader,
+      {
+        name: 'angular-20-preloader',
+        relativeRemoteEntryUrl: 'pre_loaders/onecx-angular-20-loader/mf-manifest.json',
+        windowKey: 'angular-20',
+        exposedModule: 'Angular20Loader',
+        shareScope: 'default'
+      }
+    ],
+    [
+      angular21Preloader,
+      {
+        name: 'angular-21-preloader',
+        relativeRemoteEntryUrl: 'pre_loaders/onecx-angular-21-loader/mf-manifest.json',
+        windowKey: 'angular-21',
+        exposedModule: 'Angular21Loader',
+        shareScope: 'angular_21'
+      }
+    ],
+    [
+      angular22Preloader,
+      {
+        name: 'angular-22-preloader',
+        relativeRemoteEntryUrl: 'pre_loaders/onecx-angular-22-loader/mf-manifest.json',
+        windowKey: 'angular-22',
+        exposedModule: 'Angular22Loader',
+        shareScope: 'angular_22'
+      }
+    ],
+    [
+      react19Preloader,
+      {
+        name: 'react-19-preloader',
+        relativeRemoteEntryUrl: 'pre_loaders/onecx-react-19-loader/mf-manifest.json',
+        windowKey: 'react-19',
+        exposedModule: 'React19Loader',
+        shareScope: 'react_19'
+      }
+    ]
+  ])(
+    'given a preloader, when read, then it has its own manifest, window key, module and share scope',
+    (preloader, expected) => {
+      expect(preloader).toEqual(expected)
+    }
+  )
 
   it('given the Angular 21 and 22 preloaders, when compared, then their share scopes are isolated', () => {
     expect(angular21Preloader.shareScope).toBe('angular_21')
@@ -180,6 +229,31 @@ it('given no base element, when loaded, then the preloader is registered relativ
 
   expect(moduleFederation.registerRemotes).toHaveBeenCalledWith(registeredPreloader('/'))
   expect(moduleFederation.loadRemote).toHaveBeenCalledWith(`${mockPreloader.name}/${mockPreloader.exposedModule}`)
+})
+
+describe('location', () => {
+  afterEach(() => {
+    window.history.pushState({}, '', '/')
+  })
+
+  it('given a base element and a page below it, when the location is read, then the paths are relative to the base', () => {
+    const element = document.createElement('base')
+    element.href = '/base/'
+    document.head.prepend(element)
+    window.history.pushState({}, '', '/base/app/page')
+
+    try {
+      expect(getLocation()).toMatchObject({ deploymentPath: '/base/', applicationPath: '/app/page' })
+    } finally {
+      element.remove()
+    }
+  })
+
+  it('given no base element, when the location is read, then the application path is the page path', () => {
+    window.history.pushState({}, '', '/app/page')
+
+    expect(getLocation()).toMatchObject({ deploymentPath: '/', applicationPath: '/app/page' })
+  })
 })
 
 describe('preloader failures', () => {

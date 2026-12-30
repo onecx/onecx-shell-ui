@@ -210,7 +210,7 @@ describe('ParametersService', () => {
     expect(log).not.toHaveBeenCalled()
   })
 
-  it('given the same app id in two products and only one cached, when initialized, then the other product is requested', async () => {
+  it('given the same app id in two products and only one with a valid cache entry, when initialized, then the other product is requested', async () => {
     storeCache(entry('shared'), { ...entry('shared', NOW), productName: 'product2' })
 
     await initialize([app('product1', 'shared'), app('product2', 'shared')], [])

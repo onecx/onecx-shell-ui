@@ -33,6 +33,8 @@ describe('RoutesService application activation', () => {
     await harness.service.init([route, otherRoute])
   })
 
+  afterEach(() => vi.restoreAllMocks())
+
   it('given a registered application, when activated, then it becomes the current application', async () => {
     await expect(harness.activate('admin/welcome')).resolves.toBe(true)
 

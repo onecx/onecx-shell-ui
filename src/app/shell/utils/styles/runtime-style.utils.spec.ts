@@ -15,7 +15,7 @@ describe('runtime style utils', () => {
     await expect(url).resolves.toBe('./shell-styles.123abc.css')
   })
 
-  it('requests the manifest next to the shell with a GET request', async () => {
+  it('given a stylesheet bundle, when its url is resolved, then the manifest is requested with a GET request', async () => {
     const requests: HttpRequest<unknown>[] = []
     const http = createHttpClient((request) => {
       requests.push(request)
@@ -87,13 +87,13 @@ describe('runtime style utils', () => {
     expect(resolveRelativeCssUrls(css, './styles.css')).toBe(css)
   })
 
-  it('keeps a scheme-based URL unchanged instead of normalizing it', () => {
+  it('given scheme-based URLs, when relative URLs are resolved, then they are kept unchanged', () => {
     const css = 'a{src:url(https://cdn.example.com/a/../icon.woff2)}b{src:url(web+app2://host/x)}'
 
     expect(resolveRelativeCssUrls(css, './styles.css')).toBe(css)
   })
 
-  it('resolves a relative URL that contains a colon after a path segment', () => {
+  it('given a relative URL with a colon after a path segment, when resolved, then it is made absolute', () => {
     expect(resolveRelativeCssUrls('url(fonts/a:b.woff2)', './styles.css')).toBe('url(http://localhost/fonts/a:b.woff2)')
   })
 

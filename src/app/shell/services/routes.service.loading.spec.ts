@@ -27,6 +27,8 @@ describe('RoutesService remote module loading', () => {
     harness = await setupRoutesService()
   })
 
+  afterEach(() => log.mockRestore())
+
   it('given an angular application, when loaded, then its exposed remote module is returned', async () => {
     await harness.service.init([angularRoute])
 
@@ -84,7 +86,7 @@ describe('RoutesService remote module loading', () => {
     expect(harness.appState.globalLoading$.getValue()).toBe(false)
   })
 
-  it('given a loadable application, when loaded, then it is registered as remote before it is loaded', async () => {
+  it('given a loadable application, when loaded, then it is registered as remote', async () => {
     await harness.service.init([angularRoute])
 
     await harness.load('admin/welcome')

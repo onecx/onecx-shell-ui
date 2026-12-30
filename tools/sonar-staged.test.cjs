@@ -153,6 +153,10 @@ test('given a source under src/app, when classified, then it is not a test file'
   assert.equal(isTestFile('src/app/a.ts'), false)
 })
 
+test('given a spec outside src, when classified, then it is not a test file', () => {
+  assert.equal(isTestFile('pre_loaders/a.spec.ts'), false)
+})
+
 test('given a file outside src, when classified, then it is not a source file', () => {
   assert.equal(isSourceFile('README.md'), false)
 })

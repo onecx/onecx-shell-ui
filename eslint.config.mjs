@@ -120,7 +120,8 @@ export default [
       'src/assets/api/*',
       'src/**/*.ico',
       'src/**/*.svg',
-      'src/scope-polyfill/*'
+      'src/scope-polyfill/*',
+      '!src/scope-polyfill/*.{spec,harness,fixtures,fake}.ts'
     ]
   }
 ]

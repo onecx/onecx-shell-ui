@@ -9,11 +9,8 @@ export function deconstructScopeRule(styleElement: HTMLStyleElement) {
   const supportsRule = findSupportsRule(styleElement.sheet)
   if (!supportsRule) return
 
-  const [match, from] = matchScope(supportsConditionTextToScopeRuleText(supportsRule.conditionText)) ?? []
-  if (!match) {
-    console.warn('Expected to have a scoped sheet for:', styleElement.sheet)
-    return
-  }
+  // findSupportsRule only returns rules whose condition matches a scope
+  const [, from] = matchScope(supportsConditionTextToScopeRuleText(supportsRule.conditionText)) as RegExpMatchArray
   if (!(styleElement as any).onecxOriginalCss) {
     return legacyDeconstructScopeRule(styleElement.sheet, supportsRule, from)
   }

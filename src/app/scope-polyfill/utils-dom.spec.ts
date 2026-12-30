@@ -6,7 +6,9 @@ import {
   mutationListToUniqueNodes
 } from '../../scope-polyfill/utils'
 
-class SupportsRuleFake {}
+class SupportsRuleFake {
+  constructor(readonly conditionText = '(@scope(.a) to (.b))') {}
+}
 
 function sheetWith(...cssRules: object[]): CSSStyleSheet {
   return { cssRules } as unknown as CSSStyleSheet
@@ -52,6 +54,12 @@ describe('scope polyfill DOM utils', () => {
 
       expect(containsSupportsRule(sheet)).toBe(true)
       expect(findSupportsRule(sheet)).toBe(rule)
+    })
+
+    it('given a supports rule without a scope, when searched, then finds nothing', () => {
+      const sheet = sheetWith(new SupportsRuleFake('(display: grid)'))
+
+      expect(containsSupportsRule(sheet)).toBe(false)
     })
 
     it('given a sheet without a supports rule, when searched, then finds nothing', () => {

@@ -67,13 +67,13 @@ describe('scope polyfill performance mode', () => {
     )
   })
 
-  it('given a supports rule without a scope, when applied, then a warning is logged and it is kept', () => {
+  it('given a supports rule without a scope, when applied, then it is kept without a warning', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const { sheet } = addStyle('@supports (display: grid) {.a {color: red;}}')
 
     applyPerformancePolyfill()
 
-    expect([warn.mock.calls[0], sheet.texts().length]).toEqual([['Expected to have a scoped sheet for:', sheet], 1])
+    expect([warn.mock.calls.length, sheet.texts().length]).toEqual([0, 1])
   })
 
   it('given a style without a supports rule, when applied, then it is kept', () => {

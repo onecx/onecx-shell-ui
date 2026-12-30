@@ -1,6 +1,7 @@
 import { FakeTopic } from '@onecx/accelerator'
 import { updateStylesForMfeChange } from '@onecx/angular-utils/style'
-import { MfeInfo } from '@onecx/integration-interface'
+import { MfeInfo, PermissionsTopic } from '@onecx/integration-interface'
+import { NEVER } from 'rxjs'
 
 import { createBffRoute, RoutesHarness, setupRoutesService } from './routes.service.harness'
 import type { Mock } from 'vitest'
@@ -65,6 +66,21 @@ describe('RoutesService application activation', () => {
     await harness.activate('admin/welcome')
 
     expect(states).toEqual([false, true, false])
+    expect(harness.service.showContent$.getValue()).toBe(false)
+  })
+
+  it('given a registered application, when activated, then its permissions are published', async () => {
+    const publish = vi.spyOn(PermissionsTopic.prototype, 'publish').mockResolvedValue(undefined)
+
+    await harness.activate('admin/welcome')
+
+    expect(publish).toHaveBeenCalledWith(['P_READ'])
+  })
+
+  it('given no reported current application yet, when activated first, then it does not wait for one', async () => {
+    vi.spyOn(harness.appState.currentMfe$, 'asObservable').mockReturnValue(NEVER)
+
+    await expect(harness.activate('admin/welcome')).resolves.toBe(true)
   })
 
   it('given a globally loading shell, when activated, then the loading state stays untouched', async () => {

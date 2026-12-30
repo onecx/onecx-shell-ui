@@ -15,6 +15,19 @@ describe('runtime style utils', () => {
     await expect(url).resolves.toBe('./shell-styles.123abc.css')
   })
 
+  it('requests the manifest next to the shell with a GET request', async () => {
+    const requests: HttpRequest<unknown>[] = []
+    const http = createHttpClient((request) => {
+      requests.push(request)
+      return of(new HttpResponse({ body: {} }))
+    })
+
+    await resolveRuntimeStyleUrl(http, 'shell-styles')
+
+    expect(requests).toHaveLength(1)
+    expect(requests[0]).toMatchObject({ method: 'GET', url: './style-manifest.json', responseType: 'json' })
+  })
+
   it('falls back to the unhashed stylesheet when the manifest is unavailable', async () => {
     const http = createHttpClient(() => throwError(() => new Error('manifest not found')))
     const url = resolveRuntimeStyleUrl(http, 'shell-styles')
@@ -72,6 +85,16 @@ describe('runtime style utils', () => {
       'a{src:url()}b{src:url(/fonts/icon.woff2)}c{src:url(#icon)}d{src:url(data:font/woff2;base64,abc)}e{src:url(https://cdn.example.com/icon.woff2)}'
 
     expect(resolveRelativeCssUrls(css, './styles.css')).toBe(css)
+  })
+
+  it('keeps a scheme-based URL unchanged instead of normalizing it', () => {
+    const css = 'a{src:url(https://cdn.example.com/a/../icon.woff2)}b{src:url(web+app2://host/x)}'
+
+    expect(resolveRelativeCssUrls(css, './styles.css')).toBe(css)
+  })
+
+  it('resolves a relative URL that contains a colon after a path segment', () => {
+    expect(resolveRelativeCssUrls('url(fonts/a:b.woff2)', './styles.css')).toBe('url(http://localhost/fonts/a:b.woff2)')
   })
 
   it('preserves malformed CSS URLs', () => {

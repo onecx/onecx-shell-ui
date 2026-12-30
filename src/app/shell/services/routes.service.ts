@@ -183,10 +183,7 @@ export class RoutesService {
     throw err
   }
 
-  private async toRouteUrl(url: string | undefined) {
-    if (!url) {
-      return url
-    }
+  private async toRouteUrl(url: string) {
     const SHELL_BASE_HREF = await this.configurationService.getProperty(CONFIG_KEY.APP_BASE_HREF)
     if (SHELL_BASE_HREF && url.startsWith(SHELL_BASE_HREF)) {
       url = url.slice(SHELL_BASE_HREF.length)

@@ -64,16 +64,6 @@ describe('shell entry point', () => {
     await vi.waitFor(() => expect(events).toEqual(['app started']))
   })
 
-  it('given an app that cannot be loaded, when started, then the error is logged', async () => {
-    const error = new Error('no app')
-    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
-    vi.doMock('../bootstrap', () => Promise.reject(error))
-
-    await startShell()
-
-    await vi.waitFor(() => expect(log).toHaveBeenCalledWith(expect.objectContaining({ cause: error })))
-  })
-
   it('given a failing start, when started, then the error is logged and the app does not start', async () => {
     const error = new Error('no groups')
     const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)

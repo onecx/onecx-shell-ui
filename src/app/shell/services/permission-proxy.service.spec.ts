@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing'
-import { Observable, of, Subject } from 'rxjs'
+import { defer, Observable, of, Subject, throwError } from 'rxjs'
 
 import { PermissionsRpcTopic } from '@onecx/integration-interface'
 
@@ -53,6 +53,28 @@ describe('PermissionProxyService', () => {
 
     await expect(topic.answer).resolves.toEqual({ ...request, permissions: ['read'] })
     expect(getPermissions).toHaveBeenCalledWith(request)
+  })
+
+  it('given a backend that fails once, when permissions are requested, then they are published after a retry', async () => {
+    const send = vi
+      .fn()
+      .mockReturnValueOnce(throwError(() => new Error('network error')))
+      .mockReturnValueOnce(of({ permissions: ['read'] }))
+    const topic = setup(vi.fn(() => defer<Observable<{ permissions: string[] }>>(send)))
+
+    topic.next(request)
+
+    await expect(topic.answer).resolves.toEqual({ ...request, permissions: ['read'] })
+  })
+
+  it('given a message that already has permissions, when it is published, then it is not answered', () => {
+    const getPermissions = vi.fn(() => of({ permissions: ['read'] }))
+    const topic = setup(getPermissions)
+
+    topic.next({ ...request, permissions: [] })
+
+    expect(getPermissions).not.toHaveBeenCalled()
+    expect(topic.publish).not.toHaveBeenCalled()
   })
 
   it('given permission requests that keep failing, when permissions are requested, then an empty answer is published after three retries', async () => {

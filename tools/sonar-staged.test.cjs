@@ -144,8 +144,9 @@ test('given a spec under src/app, when classified, then it is a source file', ()
   assert.equal(isSourceFile('src/app/a.spec.ts'), true)
 })
 
-test('given a spec under src/app, when classified, then it is a test file', () => {
+test('given a spec in src, when classified, then it is a test file', () => {
   assert.equal(isTestFile('src/app/a.spec.ts'), true)
+  assert.equal(isTestFile('src/scope-polyfill/a.spec.ts'), true)
 })
 
 test('given a source under src/app, when classified, then it is not a test file', () => {

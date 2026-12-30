@@ -27,8 +27,8 @@ function stems(path) {
   return shorter === path ? [path] : [path, ...stems(shorter)]
 }
 
-// `a.b.spec.ts`, `a-b.spec.ts` and `a.harness.ts` test `a.ts`, `a.component.ts` and the like. Vitest only
-// runs specs under `src/app`: `src/app/lib/a.spec.ts` can also test `src/lib/a.ts`.
+// `a.b.spec.ts`, `a-b.spec.ts` and `a.harness.ts` test `a.ts`, `a.component.ts` and the like. A spec
+// under `src/app` can also test a source outside of it: `src/app/lib/a.spec.ts` tests `src/lib/a.ts`.
 function testedSource(test, exists) {
   return stems(test.replace(TEST, ''))
     .flatMap((stem) => [stem, stem.replace('src/app/', 'src/')])

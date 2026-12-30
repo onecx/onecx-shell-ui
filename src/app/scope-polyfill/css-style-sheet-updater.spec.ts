@@ -17,14 +17,23 @@ describe('CssStyleSheetHandler.changeToScopedSheet', () => {
     expect(warn).toHaveBeenCalledWith('Expected style sheet with supports rule, but received one without any.')
   })
 
-  it('given a supports rule without a scope, when changed, then it warns and leaves the rules', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+  it('given a supports rule without a scope, when changed, then it is left as it is', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const sheet = new FakeStyleSheet('@supports (display: grid) {.a {color: red;}}')
 
     CssStyleSheetHandler.changeToScopedSheet(asSheet(sheet))
 
     expect(sheet.texts()).toEqual(['@supports (display: grid) {.a {color: red;}}'])
-    expect(warn).toHaveBeenCalledWith('Expected to have a scoped sheet for:', sheet)
+  })
+
+  it('given an unscoped supports rule before a scoped one, when changed, then the scoped rules are applied', () => {
+    const sheet = new FakeStyleSheet(
+      '@supports (display: grid) {.z {color: red;}} @supports (@scope([data-style-id="app"]) to ([data-style-isolation])) {.a {color: red;}}'
+    )
+
+    CssStyleSheetHandler.changeToScopedSheet(asSheet(sheet))
+
+    expect(sheet.texts()).toEqual(['@supports (display: grid) {.z {color: red;}}', '.a:where(0) {color: red;}'])
   })
 
   it('given a scoped sheet, when changed, then the scope is recorded on the owner node', () => {
@@ -83,6 +92,12 @@ describe('CssStyleSheetHandler.changeToScopedSheet', () => {
       '@keyframes fade-app {from {color: red;}}',
       '.a:where(0) {animation-name: fade-app;}'
     ])
+  })
+
+  it('given a keyframes name that occurs in the at-keyword, when changed, then only the name gets the scope id', () => {
+    const sheet = createScopedSheet('@keyframes k {from {color: red;}}')
+
+    expect(sheet.texts()).toEqual(['@keyframes k-app {from {color: red;}}'])
   })
 
   it('given a parent rule with an own animation, when changed, then the reference gets the scope id', () => {

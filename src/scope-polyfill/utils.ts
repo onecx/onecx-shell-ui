@@ -46,17 +46,21 @@ export function mutationListToUniqueNodes(mutationList: MutationRecord[]) {
 }
 
 /**
- * Returns if style sheet contains supports rule with scope
- * */
+ * Returns if style sheet has a supports rule that stands for a scope
+ */
 export function containsSupportsRule(sheet: CSSStyleSheet) {
-  return Array.from(sheet.cssRules).filter((rule) => rule instanceof CSSSupportsRule).length > 0
+  return findSupportsRule(sheet) !== undefined
 }
 
 /**
- * Returns the supports rule from a style sheet or null
+ * Returns the first supports rule standing for a scope, ignoring ordinary ones
  */
 export function findSupportsRule(sheet: CSSStyleSheet) {
-  return Array.from(sheet.cssRules).find((rule) => rule instanceof CSSSupportsRule) as CSSSupportsRule
+  return Array.from(sheet.cssRules).find(isScopeSupportsRule)
+}
+
+function isScopeSupportsRule(rule: CSSRule): rule is CSSSupportsRule {
+  return rule instanceof CSSSupportsRule && matchScope(rule.conditionText) !== null
 }
 
 /**

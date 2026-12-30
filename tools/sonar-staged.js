@@ -6,7 +6,7 @@ const { git, stagedFiles } = require('./staged-files.js')
 
 const SOURCE_FILE = /^src\/.+\.(?:ts|js|html)$/
 // same as sonar.test.inclusions in sonar-project.properties: these files are analysed as tests
-const TEST_FILE = /^src\/app\/.+\.spec\.ts$/
+const TEST_FILE = /^src\/.+\.spec\.ts$/
 const API_TIMEOUT_MS = 30000
 const DEFAULT_HOST = 'https://sonarcloud.io'
 const ORGANIZATION = 'onecx'

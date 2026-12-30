@@ -55,7 +55,7 @@ export default defineConfig({
     setupFiles: ['src/test-setup.ts'],
     // Vite transforms a lazily imported module while the test that imports it is running.
     testTimeout: 30_000,
-    include: ['src/app/**/*.spec.ts', 'pre_loaders/*.spec.ts', 'source-patch.loader.spec.js'],
+    include: ['src/**/*.spec.ts', 'pre_loaders/*.spec.ts', 'source-patch.loader.spec.js'],
     // The OneCX libraries must be processed by Vite for vi.mock to reach their imports.
     server: { deps: { inline: [/@onecx\//] } },
     reporters: [

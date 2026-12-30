@@ -204,7 +204,7 @@ For each uncovered place:
    import of the file for code outside a function. The build runs every export and callback of the `*.config.ts` files
    in `pre_loaders/`, of `source-patch.loader.js`, and needs `loadSharedPackages`: never delete these.
 2. If something runs the code, add a test that goes through it, with an input that reaches the uncovered place, and
-   check the result. Specs run only in `src/app/`, directly in `pre_loaders/` (not in a
+   check the result. Specs run only in `src/`, directly in `pre_loaders/` (not in a
    subfolder of it) and in `source-patch.loader.spec.js`.
 3. If nothing runs the code, delete it. If no input can reach a branch, delete the condition and that branch, and keep
    the branch that runs. Example: the condition of `if (a) { b() }` is always true: only `b()` stays. Do not reach

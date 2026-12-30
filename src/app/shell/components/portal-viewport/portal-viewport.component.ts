@@ -75,8 +75,6 @@ export class PortalViewportComponent implements OnInit {
   inputStyle = 'outline'
   ripple = true
   globalErrMsg: string | undefined
-  verticalMenuSlotName = 'onecx-shell-vertical-menu'
-  footerSlotName = 'onecx-shell-footer'
 
   public currentTheme$: Observable<Theme>
   public logoLoadingEmitter = new EventEmitter<boolean>()

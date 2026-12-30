@@ -201,10 +201,47 @@ describe('ParametersService', () => {
     expect(payload.parameters).toEqual([])
   })
 
-  it('given no cache yet, when initialized, then no parameters are published', async () => {
+  it('given no cache yet, when initialized, then no parameters are published and no problem is logged', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+
     const payload = await initialize([], [])
 
     expect(payload).toEqual({ parameters: [] })
+    expect(log).not.toHaveBeenCalled()
+  })
+
+  it('given the same app id in two products and only one with a valid cache entry, when initialized, then the other product is requested', async () => {
+    storeCache(entry('shared'), { ...entry('shared', NOW), productName: 'product2' })
+
+    await initialize([app('product1', 'shared'), app('product2', 'shared')], [])
+
+    expect(getParameters).toHaveBeenCalledWith({ products: { product2: ['shared'] } })
+  })
+
+  it('given the same app id in two products, when parameters arrive for the second, then the first entry is kept', async () => {
+    storeCache(entry('shared'), { ...entry('shared', NOW), productName: 'product2' })
+    answer({ product2: { shared: [param('new', 'x')] } })
+
+    const payload = await initialize([app('product1', 'shared'), app('product2', 'shared')], [])
+
+    expect(payload.parameters).toEqual([
+      entry('shared'),
+      { ...app('product2', 'shared'), parameters: { new: 'x' }, expirationDate: NOW + HOUR }
+    ])
+  })
+
+  it('given several routes without product and app, when initialized, then they are requested once as unnamed app', async () => {
+    await initialize([{}, {}], [])
+
+    expect(getParameters).toHaveBeenCalledWith({ products: { '': [''] } })
+  })
+
+  it('given a valid cache entry without product and app, when a route without them is initialized, then nothing is requested', async () => {
+    storeCache({ ...entry(''), productName: '' })
+
+    await initialize([{}], [])
+
+    expect(getParameters).not.toHaveBeenCalled()
   })
 
   it('given no routes and no remote components, when initialized, then the backend is not called', async () => {

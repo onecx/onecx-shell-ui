@@ -53,6 +53,27 @@ describe('RoutesService route registration', () => {
     expect(log).toHaveBeenCalledWith('🧭 Adding Workspace routes:\n\t/u -> "/b"')
   })
 
+  it('given routes, when initialized, then every registered url is logged on its own line', async () => {
+    await harness.service.init([
+      createBffRoute({ url: '/long-url', baseUrl: '/b1' }),
+      createBffRoute({ url: '/u2', baseUrl: '/b2' })
+    ])
+
+    expect(log).toHaveBeenCalledWith('🧭 Adding Workspace routes:\n\t/long-url -> "/b1"\n\t/u2 -> "/b2"')
+  })
+
+  it('given no route for the workspace, when initialized, then adding the fallback route is logged', async () => {
+    await harness.service.init([])
+
+    expect(log).toHaveBeenCalledWith('🧭 Adding fallback route')
+  })
+
+  it('given a route for the workspace, when initialized, then no fallback route is logged', async () => {
+    await harness.service.init([createBffRoute({ baseUrl: '' })])
+
+    expect(log).not.toHaveBeenCalledWith('🧭 Adding fallback route')
+  })
+
   it('given a base url ending with $ and no path match, when initialized, then the route matches fully', async () => {
     harness.configurationService.getProperty.mockResolvedValue('/portal')
 

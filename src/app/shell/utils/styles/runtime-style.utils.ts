@@ -3,9 +3,7 @@ import { firstValueFrom } from 'rxjs'
 
 export async function resolveRuntimeStyleUrl(http: HttpClient, bundleName: string): Promise<string> {
   try {
-    const manifest = await firstValueFrom(
-      http.request<Record<string, string>>('get', './style-manifest.json', { responseType: 'json' })
-    )
+    const manifest = await firstValueFrom(http.request<Record<string, string>>('get', './style-manifest.json'))
     const emittedName = manifest[bundleName]
     if (emittedName) {
       return `./${emittedName}`
@@ -34,14 +32,14 @@ function replaceCssUrls(css: string, stylesheetUrl: URL): string {
   let result = ''
   let cursor = 0
 
-  while (cursor < css.length) {
+  while (true) {
     const openingIndex = css.indexOf('url(', cursor)
     if (openingIndex < 0) {
       return result + css.slice(cursor)
     }
 
     const closingIndex = css.indexOf(')', openingIndex + 4)
-    if (closingIndex < 0) {
+    if (closingIndex === -1) {
       return result + css.slice(cursor)
     }
 
@@ -51,8 +49,6 @@ function replaceCssUrls(css: string, stylesheetUrl: URL): string {
     result += rewriteCssUrl(match, rawValue, stylesheetUrl)
     cursor = closingIndex + 1
   }
-
-  return result
 }
 
 function rewriteCssUrl(match: string, rawValue: string, stylesheetUrl: URL): string {
@@ -66,10 +62,6 @@ function rewriteCssUrl(match: string, rawValue: string, stylesheetUrl: URL): str
 
 function parseCssUrl(rawValue: string): { assetUrl: string; quote: string } | undefined {
   const value = rawValue.trim()
-  if (!value) {
-    return undefined
-  }
-
   const quote = value[0]
   if (quote !== '"' && quote !== "'") {
     return value.includes('"') || value.includes("'") ? undefined : { assetUrl: value, quote: '' }
@@ -88,10 +80,5 @@ function parseCssUrl(rawValue: string): { assetUrl: string; quote: string } | un
 }
 
 function isAbsoluteCssUrl(assetUrl: string): boolean {
-  return (
-    assetUrl.startsWith('/') ||
-    assetUrl.startsWith('#') ||
-    assetUrl.startsWith('data:') ||
-    /^[a-z][a-z\d+.-]*:/i.test(assetUrl)
-  )
+  return assetUrl.startsWith('/') || assetUrl.startsWith('#') || /^[a-z][a-z\d+.-]*:/i.test(assetUrl)
 }

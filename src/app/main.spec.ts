@@ -58,6 +58,12 @@ describe('shell entry point', () => {
     expect(events.slice(0, 2)).toEqual(['groups loaded', 'shell-plugin'])
   })
 
+  it('given the shell, when started, then the app is loaded', async () => {
+    await startShell()
+
+    await vi.waitFor(() => expect(events).toEqual(['app started']))
+  })
+
   it('given a failing start, when started, then the error is logged and the app does not start', async () => {
     const error = new Error('no groups')
     const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)

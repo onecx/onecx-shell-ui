@@ -37,6 +37,12 @@ describe('RoutesService default and fallback routes', () => {
     await expect(harness.load('**')).resolves.toBe(NotFoundModule)
   })
 
+  it('given any workspace, when initialized, then the catch all route is the last one and has the not found title', async () => {
+    await harness.service.init([])
+
+    expect(harness.router.config.at(-1)).toMatchObject({ path: '**', title: 'PAGE_TITLES.NOT_FOUND' })
+  })
+
   it('given a workspace with home page, when initialized, then the root path redirects to it', async () => {
     await harness.appState.currentWorkspace$.publish({
       baseUrl: '/',

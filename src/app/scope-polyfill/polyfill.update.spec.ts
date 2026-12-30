@@ -124,6 +124,16 @@ describe('scope polyfill updateStyleSheets', () => {
     expect(sheet.texts()).toContain(`.b:where(${firstPath}) {color: blue;}`)
   })
 
+  it('given a supports rule without a scope, when updated, then nothing is logged', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const sheet = createSheet('@supports (display: grid) {.a {color: red;}}')
+    vi.spyOn(document, 'styleSheets', 'get').mockReturnValue(asStyleSheetList(sheet))
+
+    updateStyleSheets([classMutation(renderApp(''))])
+
+    expect(warn).not.toHaveBeenCalled()
+  })
+
   it('given a sheet transformed twice, when its style node changes, then it is updated once', async () => {
     const sheet = createSheet(scopedCss('.a {color: red;}'))
     vi.spyOn(document, 'styleSheets', 'get').mockReturnValue(asStyleSheetList(sheet))

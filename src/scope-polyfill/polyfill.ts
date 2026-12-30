@@ -282,7 +282,5 @@ function updateScopedStyleForExistingSheet(sheet: OcxCSSStyleSheet) {
     CssStyleSheetHandler.changeToScopedSheet(sheet)
   }
 
-  if (isScopedStyleSheet(sheet)) {
-    CssStyleSheetHandler.updateScopedSheet(sheet, { mutatedElements: [], skipMutationCheck: true }, new Map())
-  }
+  CssStyleSheetHandler.updateScopedSheet(sheet, { mutatedElements: [], skipMutationCheck: true }, new Map())
 }

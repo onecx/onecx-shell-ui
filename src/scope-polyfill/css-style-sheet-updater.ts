@@ -24,11 +24,10 @@ export class CssStyleSheetHandler {
       return
     }
 
-    const [match, from, to] = matchScope(supportsConditionTextToScopeRuleText(supportsRule.conditionText)) ?? []
-    if (!match) {
-      console.warn('Expected to have a scoped sheet for:', sheetWithSupportsRule)
-      return
-    }
+    // findSupportsRule only returns rules whose condition matches a scope
+    const [match, from, to] = matchScope(
+      supportsConditionTextToScopeRuleText(supportsRule.conditionText)
+    ) as RegExpMatchArray
     // Save data about the scope so we can access it later and not recompute
     // Save data about the scope so we can access it later and not recompute
     // @typescript-eslint/no-extra-semi
@@ -97,7 +96,10 @@ export class CssStyleSheetHandler {
 
   private static createSheetDefaultKeyframesRuleText(rule: CSSKeyframesRule, sheet: OcxCSSStyleSheet) {
     sheet.ownerNode.ocxKeyFrames.push(rule.name)
-    return rule.cssText.replace(rule.name, this.applyScopeUniqueId(rule.name, sheet))
+    // Search for the name after the at-keyword, which a short name would otherwise match
+    const nameStart = rule.cssText.indexOf(' ')
+    const scopedName = this.applyScopeUniqueId(rule.name, sheet)
+    return rule.cssText.slice(0, nameStart) + rule.cssText.slice(nameStart).replace(rule.name, scopedName)
   }
 
   private static createSheetDefaultStyleRuleText(rule: CSSStyleRule & CSSGroupingRule, sheet: OcxCSSStyleSheet) {

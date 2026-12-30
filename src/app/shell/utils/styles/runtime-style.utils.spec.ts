@@ -80,15 +80,9 @@ describe('runtime style utils', () => {
     expect(resolveRelativeCssUrls(css, './styles.css')).toContain('url(http://localhost/fonts/icon.woff2)')
   })
 
-  it('preserves empty, absolute, root-relative, fragment, and data URLs', () => {
+  it('preserves empty, absolute, root-relative, fragment, data, and scheme-based URLs', () => {
     const css =
-      'a{src:url()}b{src:url(/fonts/icon.woff2)}c{src:url(#icon)}d{src:url(data:font/woff2;base64,abc)}e{src:url(https://cdn.example.com/icon.woff2)}'
-
-    expect(resolveRelativeCssUrls(css, './styles.css')).toBe(css)
-  })
-
-  it('given scheme-based URLs, when relative URLs are resolved, then they are kept unchanged', () => {
-    const css = 'a{src:url(https://cdn.example.com/a/../icon.woff2)}b{src:url(web+app2://host/x)}'
+      'a{src:url()}b{src:url(/fonts/icon.woff2)}c{src:url(#icon)}d{src:url(data:font/woff2;base64,abc)}e{src:url(https://cdn.example.com/a/../icon.woff2)}f{src:url(web+app2://host/x)}'
 
     expect(resolveRelativeCssUrls(css, './styles.css')).toBe(css)
   })

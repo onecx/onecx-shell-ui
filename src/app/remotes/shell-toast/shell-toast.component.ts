@@ -9,7 +9,7 @@ import {
   ChangeDetectorRef
 } from '@angular/core'
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy'
-import { ReplaySubject } from 'rxjs'
+import { delay, ReplaySubject, tap } from 'rxjs'
 
 import { AngularAcceleratorModule } from '@onecx/angular-accelerator'
 import { Message, PortalMessageService } from '@onecx/angular-integration-interface'
@@ -47,12 +47,15 @@ export class OneCXShellToastComponent implements ocxRemoteComponent, ocxRemoteWe
   }
 
   constructor() {
-    this.portalMessageService.message$.pipe(untilDestroyed(this)).subscribe((message: Message) => {
-      this.messageService.add(applyToastPolicy(message))
-      // Primng fails to trigger change detection automatically and which cuses the messages to get stacked and pushed once the change detection triggers
-      // so we use setTimeout to manually trigger it
-      setTimeout(() => this.cdr.detectChanges())
-    })
+    // Primng fails to trigger change detection automatically and which cuses the messages to get stacked and pushed once the change detection triggers
+    // so it is triggered manually after a delay, which is cancelled together with the subscription
+    this.portalMessageService.message$
+      .pipe(
+        tap((message: Message) => this.messageService.add(applyToastPolicy(message))),
+        delay(0),
+        untilDestroyed(this)
+      )
+      .subscribe(() => this.cdr.detectChanges())
     // mouseenter/mouseleave do not bubble: listen in the capture phase to see them before PrimeNG's handlers on the toast
     const hostElement = this.host.nativeElement
     hostElement.addEventListener('mouseenter', (event) => this.onPointerEnter(event), true)

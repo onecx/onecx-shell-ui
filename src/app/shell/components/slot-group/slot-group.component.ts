@@ -122,11 +122,10 @@ export class SlotGroupComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    // Unsubscribe first: completing the size stream would make debounceTime emit a pending size
+    this.resizedEventsTopic.destroy()
     this.subscriptions.forEach((sub) => sub.unsubscribe())
     this.resizeObserver?.disconnect()
     this.componentSize$.complete()
-    this.resizedEventsTopic.destroy()
   }
 
   private observeSlotSizeChanges() {

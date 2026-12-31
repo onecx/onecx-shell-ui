@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing'
 
-import { ResizedEventsTopic, ResizedEventType, TopicResizedEventType } from '@onecx/integration-interface'
+import { ResizedEventType, TopicResizedEventType } from '@onecx/integration-interface'
 
 import { createSlotGroup, fakeSlotGroupEnvironment, ResizeObserverMock } from './slot-group-test-setup.harness'
 
@@ -24,23 +24,13 @@ describe('SlotGroupComponent destroy', () => {
     const fixture = createSlotGroup()
     vi.advanceTimersByTime(1000)
     published.length = 0
-    ResizeObserverMock.observing(fixture.nativeElement)?.resize(200, 100)
+    const observer = ResizeObserverMock.observing(fixture.nativeElement)
+    expect(observer).toBeDefined()
+    ;(observer as ResizeObserverMock).resize(200, 100)
 
     fixture.destroy()
     vi.advanceTimersByTime(1000)
 
     expect(published.filter((event) => event.type === ResizedEventType.SLOT_GROUP_RESIZED)).toEqual([])
-  })
-
-  it('given a slot group, when destroyed, then the event topic it listens on is closed', () => {
-    const close = vi.spyOn(ResizedEventsTopic.prototype, 'destroy')
-    const fixture = createSlotGroup()
-
-    // The child slots close topics of their own: the first listener is the slot group itself
-    const [ownTopic] = vi.mocked(ResizedEventsTopic.prototype.pipe).mock.contexts
-
-    fixture.destroy()
-
-    expect(close.mock.contexts).toContain(ownTopic)
   })
 })

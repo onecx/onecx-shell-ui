@@ -1,3 +1,4 @@
+import { ChangeDetectorRef } from '@angular/core'
 import { firstValueFrom } from 'rxjs'
 
 import { REMOTE_COMPONENT_CONFIG, RemoteComponentConfig } from '@onecx/angular-utils'
@@ -41,6 +42,27 @@ describe('OneCXShellToastComponent', () => {
     portalMessages.success({ summaryKey: 'TEST_SUCCESS_MESSAGE_KEY' })
 
     expect(add).not.toHaveBeenCalled()
+  })
+
+  it('given the component, when a portal message is published, then the toast is rendered without further events', () => {
+    const { fixture, portalMessages } = createShellToast()
+
+    portalMessages.success({ summaryKey: 'TEST_SUCCESS_MESSAGE_KEY' })
+    vi.advanceTimersByTime(1)
+
+    expect(toastElements(fixture)).toHaveLength(1)
+  })
+
+  it('given a message was just published, when the component is destroyed, then no change detection runs', () => {
+    const { fixture, portalMessages } = createShellToast()
+    const viewRef = Object.getPrototypeOf(fixture.componentRef.injector.get(ChangeDetectorRef)) as ChangeDetectorRef
+    portalMessages.success({ summaryKey: 'TEST_SUCCESS_MESSAGE_KEY' })
+    const detectChanges = vi.spyOn(viewRef, 'detectChanges')
+
+    fixture.destroy()
+    vi.advanceTimersByTime(1)
+
+    expect(detectChanges).not.toHaveBeenCalled()
   })
 
   describe('with prefers-reduced-motion', () => {

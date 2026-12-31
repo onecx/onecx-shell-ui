@@ -33,6 +33,16 @@ describe('OneCXShellToastComponent', () => {
     )
   })
 
+  it('given a destroyed component, when a portal message is published, then nothing is added', () => {
+    const { fixture, messageService, portalMessages } = createShellToast()
+    const add = vi.spyOn(messageService, 'add')
+    fixture.destroy()
+
+    portalMessages.success({ summaryKey: 'TEST_SUCCESS_MESSAGE_KEY' })
+
+    expect(add).not.toHaveBeenCalled()
+  })
+
   describe('with prefers-reduced-motion', () => {
     let originalMatchMedia: typeof globalThis.matchMedia
 

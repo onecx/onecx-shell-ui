@@ -1,4 +1,4 @@
-import { of } from 'rxjs'
+import { of, throwError } from 'rxjs'
 
 import { createViewport } from './portal-viewport.harness'
 
@@ -87,6 +87,32 @@ describe('PortalViewportComponent favicon', () => {
     createViewport({ theme: {}, workspaceConfig: { getThemeFaviconByName } })
 
     expect(getThemeFaviconByName).toHaveBeenCalledWith('')
+  })
+
+  it('given a failing favicon request, when the viewport is created, then it is logged and the icon is kept', async () => {
+    givenIconLink('old')
+    const logError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const error = new Error('404')
+
+    createViewport({ theme: THEME_WITH_URL, httpFavicon: throwError(() => error) })
+    await whenFaviconIsProcessed()
+
+    expect(logError).toHaveBeenCalledWith('Could not load the theme favicon', error)
+    expect(iconHref()).toBe('old')
+  })
+
+  it('given a failing file reader, when the favicon is loaded, then it is logged and the icon is kept', async () => {
+    givenIconLink('old')
+    const logError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    vi.spyOn(FileReader.prototype, 'readAsDataURL').mockImplementation(function (this: FileReader) {
+      this.onerror?.({} as ProgressEvent<FileReader>)
+    })
+
+    createViewport({ theme: THEME_WITH_URL, httpFavicon: of(new Blob(['icon'])) })
+    await whenFaviconIsProcessed()
+
+    expect(logError).toHaveBeenCalledWith('Could not load the theme favicon', null)
+    expect(iconHref()).toBe('old')
   })
 
   it('given a file reader without result, when the favicon is loaded, then no icon URL is set', async () => {

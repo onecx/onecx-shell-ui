@@ -53,6 +53,15 @@ describe('ImageRepositoryService', () => {
     expect(published).toEqual([{ images: { logo: imagePath('logo'), previewIcon: imagePath('previewIcon') } }])
   })
 
+  it('given a theme name with reserved characters, when initialized, then name and type are URL-encoded', () => {
+    getAvailableImageTypes.mockReturnValue(of({ types: ['logo', 'a/b?c'] }))
+
+    init({ name: 'A#1 x?y' })
+
+    const path = '/shell-bff/workspaceConfig/themes/A%231%20x%3Fy/images/'
+    expect(published).toEqual([{ images: { logo: `${path}logo`, 'a/b?c': `${path}a%2Fb%3Fc` } }])
+  })
+
   it('given no image types, when initialized, then an empty image repository is published', () => {
     getAvailableImageTypes.mockReturnValue(of({ types: [] }))
 

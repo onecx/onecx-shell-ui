@@ -8,7 +8,7 @@ import {
   OnInit,
   ChangeDetectorRef
 } from '@angular/core'
-import { UntilDestroy } from '@ngneat/until-destroy'
+import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy'
 import { ReplaySubject } from 'rxjs'
 
 import { AngularAcceleratorModule } from '@onecx/angular-accelerator'
@@ -47,7 +47,7 @@ export class OneCXShellToastComponent implements ocxRemoteComponent, ocxRemoteWe
   }
 
   constructor() {
-    this.portalMessageService.message$.subscribe((message: Message) => {
+    this.portalMessageService.message$.pipe(untilDestroyed(this)).subscribe((message: Message) => {
       this.messageService.add(applyToastPolicy(message))
       // Primng fails to trigger change detection automatically and which cuses the messages to get stacked and pushed once the change detection triggers
       // so we use setTimeout to manually trigger it

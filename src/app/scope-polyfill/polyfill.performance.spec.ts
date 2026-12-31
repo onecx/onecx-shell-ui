@@ -9,7 +9,10 @@ const rules = '.a {color: red;} @font-face {font-family: x;}'
 function createStyle(css: string) {
   const style = document.createElement('style')
   const sheet = createSheet(css)
-  Object.defineProperty(style, 'sheet', { get: () => sheet })
+  // Like a browser, a rewritten element has a new sheet, without the rule just deconstructed. Else the observer
+  // would see the rewrite, find the same rule and rewrite for ever.
+  const rewritten = createSheet('')
+  Object.defineProperty(style, 'sheet', { get: () => (style.textContent ? rewritten : sheet) })
   return { style, sheet }
 }
 

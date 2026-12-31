@@ -68,14 +68,17 @@ describe('DOM contract of the patched body', () => {
     expect(document.body.children).toHaveLength(1)
   })
 
-  it('given a wrapped child, when it is replaced, then its wrapper is no longer observed', () => {
+  it('given a replaced child, when its old wrapper is emptied later, then the wrapper is left alone', async () => {
     const existing = appendToPatchedBody()
-    const disconnect = vi.spyOn(MutationObserver.prototype, 'disconnect')
-
+    const oldWrapper = existing.parentElement as HTMLElement
     document.body.replaceChild(createStyledElement('other|app'), existing)
+    document.documentElement.appendChild(oldWrapper)
 
-    expect(disconnect).toHaveBeenCalledTimes(1)
-    disconnect.mockRestore()
+    existing.remove()
+    await Promise.resolve()
+
+    expect(oldWrapper.isConnected).toBe(true)
+    oldWrapper.remove()
   })
 
   it('given a black listed element, when it is inserted before a wrapped child, then it is not wrapped', () => {

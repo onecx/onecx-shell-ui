@@ -1,3 +1,4 @@
+import { APP_ID } from '@angular/core'
 import { TestBed } from '@angular/core/testing'
 import { TRANSLATION_PATH } from '@onecx/angular-utils'
 import { ParametersTopic, PermissionsRpcTopic, PermissionsTopic } from '@onecx/integration-interface'
@@ -6,6 +7,7 @@ import { EMPTY } from 'rxjs'
 import { AppModule } from './app.module'
 import { internalShellRoute } from './app.routes'
 import { bootShell, settle } from './shell/services/shell-boot.harness'
+import { SHELL_APP_ID } from './shell/utils/styles/shared-styles-host-overwrites.utils'
 
 const created = vi.hoisted(() => [] as string[])
 
@@ -109,4 +111,10 @@ it('given the app, when started, then its texts are loaded from its own assets',
   bootShell({ imports: [AppModule] })
 
   expect(TestBed.inject(TRANSLATION_PATH)).toContain('assets/i18n/')
+})
+
+it("given the app, when started, then its styles carry the shell's own app id", () => {
+  bootShell({ imports: [AppModule] })
+
+  expect(TestBed.inject(APP_ID)).toBe(SHELL_APP_ID)
 })

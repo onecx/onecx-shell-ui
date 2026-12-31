@@ -37,14 +37,15 @@ function patchSharedStylesHost(source) {
     .replace(/createStyleElement\(style, this\.doc\)/g, createHookedStyleElement + '(style, this.doc)')
 
   // Without the patch the styles of components leak into the whole page, so a changed Angular must fail the build
-  const unpatched = result === source || /(?<!function )\bcreateStyleElement\b/.test(result)
+  const uses = result.replace(/function createStyleElement\b/g, '')
+  const unpatched = result === source || /\bcreateStyleElement\b/.test(uses)
   if (unpatched && /class SharedStylesHost\b/.test(source)) {
     throw new Error('source-patch.loader: could not patch how Angular SharedStylesHost creates style elements')
   }
   return result
 }
 
-module.exports = function sourcePatchLoader(source) {
+module.exports = function sourcePatchLoader(source, sourceMap) {
   const resourcePath = this.resourcePath || ''
 
   let result = source
@@ -65,5 +66,6 @@ module.exports = function sourcePatchLoader(source) {
     result = patchSharedStylesHost(result)
   }
 
-  return result
+  // The replacements keep every line, so the map of the previous loaders stays usable
+  this.callback(null, result, sourceMap)
 }

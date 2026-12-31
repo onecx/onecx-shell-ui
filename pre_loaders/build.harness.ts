@@ -69,7 +69,13 @@ function applySourcePatchLoader(config: BuildConfig, resource: string | undefine
   const { rules = [] } = config['module'] as { rules?: LoaderRule[] }
   return rules
     .filter(({ test, loader }) => loader?.endsWith('source-patch.loader.js') && test?.test(resource ?? ''))
-    .reduce((result) => sourcePatchLoader.call({ resourcePath: resource }, result), source)
+    .reduce((result) => runSourcePatchLoader(resource, result), source)
+}
+
+function runSourcePatchLoader(resourcePath: string | undefined, source: string): string {
+  let patchedSource = source
+  sourcePatchLoader.call({ resourcePath, callback: (_, result) => (patchedSource = result) }, source)
+  return patchedSource
 }
 
 /** The source of a bundled file after the source patches of the build. */

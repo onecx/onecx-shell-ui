@@ -1,4 +1,9 @@
-import { ensureAngularComponentStylesContainStyleId, MARKED_FOR_WRAPPING } from './shared-styles-host-overwrites.utils'
+import { DynamicAppId } from '@onecx/angular-webcomponents'
+import {
+  ensureAngularComponentStylesContainStyleId,
+  MARKED_FOR_WRAPPING,
+  SHELL_APP_ID
+} from './shared-styles-host-overwrites.utils'
 import type { MockInstance } from 'vitest'
 
 type DynamicDocument = Document & {
@@ -41,6 +46,16 @@ describe('createElementFromSharedStylesHost', () => {
 
     expect(style.dataset[MARKED_FOR_WRAPPING]).toBeUndefined()
     expect(warning.mock.calls).toEqual([[`${prefix} appId is not instance of DynamicAppId.`]])
+  })
+
+  it.each([
+    ['a plain string', SHELL_APP_ID],
+    ['the DynamicAppId bootstrapModule wraps it in', new DynamicAppId(SHELL_APP_ID)]
+  ])('given the APP_ID of the shell as %s, when a style is created, then nothing is marked or reported', (_, appId) => {
+    const style = createStyle({ appId })
+
+    expect(style.dataset[MARKED_FOR_WRAPPING]).toBeUndefined()
+    expect(warning).not.toHaveBeenCalled()
   })
 
   it('given no element of the app, when a style is created, then the missing context element is reported', () => {

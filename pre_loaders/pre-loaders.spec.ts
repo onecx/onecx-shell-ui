@@ -111,11 +111,13 @@ it.each(Object.entries(builds))('given %s, when built, then its output has its o
   })
 })
 
-it.each(['angular-18', 'react-19'])(
-  'given %s and no module settings, when built, then it adds its own',
-  async (name) => {
-    const config = await buildConfig(name, { module: undefined })
+const ownParser = { javascript: { importMeta: false } }
 
-    expect(config['module']).toMatchObject({ parser: { javascript: { importMeta: false } } })
-  }
-)
+it.each([
+  ['angular-18', { rules: [angularSourcePatchRule], parser: ownParser }],
+  ['react-19', { parser: ownParser }]
+])('given %s and no module settings, when built, then it adds its own', async (name, module) => {
+  const config = await buildConfig(name, { module: undefined })
+
+  expect(config['module']).toEqual(module)
+})

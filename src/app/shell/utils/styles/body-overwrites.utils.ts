@@ -66,7 +66,7 @@ function overwriteBodyAppendChild(polyfillMode: string | undefined) {
 function overwriteBodyInsertBefore(polyfillMode: string | undefined) {
   const originalInsertBefore = document.body.insertBefore
   document.body.insertBefore = function (newChild: Node, referenceChild: Node | null): any {
-    const reference = referenceChild && findBodyChild(referenceChild)
+    const reference = referenceChild && wrapperOrSelf(referenceChild)
     addToBody(newChild, (child) => originalInsertBefore.call(this, child, reference), polyfillMode)
     return newChild
   }
@@ -75,7 +75,7 @@ function overwriteBodyInsertBefore(polyfillMode: string | undefined) {
 function overwriteBodyReplaceChild(polyfillMode: string | undefined) {
   const originalReplaceChild = document.body.replaceChild
   document.body.replaceChild = function (newChild: Node, oldChild: any): any {
-    const childToReplace = findBodyChild(oldChild)
+    const childToReplace = wrapperOrSelf(oldChild)
     addToBody(newChild, (child) => originalReplaceChild.call(this, child, childToReplace), polyfillMode)
     stopObservingStyleDataWrapper(childToReplace as HTMLElement)
     return oldChild
@@ -99,7 +99,7 @@ function addToBody(newChild: Node, add: (child: Node) => void, polyfillMode: str
   updatePrecisionModeStyleSheets(childToAdd, polyfillMode)
 }
 
-function findBodyChild(child: Node): Node {
+function wrapperOrSelf(child: Node): Node {
   return (child instanceof HTMLElement && findStyleDataWrapper(child)) || child
 }
 
@@ -111,7 +111,7 @@ function overwriteBodyRemoveChild() {
 function overwriteRemoveChild(el: Node) {
   const originalRemoveChild = el.removeChild
   el.removeChild = function (child: Node): any {
-    const childToRemove = findBodyChild(child)
+    const childToRemove = wrapperOrSelf(child)
     // only wrappers are observed, for every other node there is nothing to stop
     stopObservingStyleDataWrapper(childToRemove as HTMLElement)
     return originalRemoveChild.call(this, childToRemove)

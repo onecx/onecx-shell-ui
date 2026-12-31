@@ -54,7 +54,7 @@ describe('scope polyfill performance mode', () => {
     ])
   })
 
-  it('given the original css is known, when applied, then the style is replaced at the end of the head', () => {
+  it('given the original css is known, when applied, then the style element is rewritten in place', () => {
     const { style } = addStyle(scopedCss(rules))
     style.setAttribute('data-x', '1')
     Object.assign(style, { onecxOriginalCss: ':root {color: red;} html .a {color: blue;}' })
@@ -63,8 +63,9 @@ describe('scope polyfill performance mode', () => {
     applyPerformancePolyfill()
 
     expect(document.head.innerHTML).toBe(
-      `<meta><style data-x="1">@font-face {font-family: x;} :where(${scopeFrom}) {& {color: red;} & .a {color: blue;}}</style>`
+      `<style data-x="1">@font-face {font-family: x;} :where(${scopeFrom}) {& {color: red;} & .a {color: blue;}}</style><meta>`
     )
+    expect(document.head.querySelector('style')).toBe(style)
   })
 
   it.each([

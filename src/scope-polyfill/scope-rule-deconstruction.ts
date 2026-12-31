@@ -23,7 +23,9 @@ export function deconstructScopeRule(styleElement: HTMLStyleElement) {
  * It replaces :root with & and wraps all rules with the selector coming from the @scope rule.
  * The rules that cannot be wrapped (e.g., CSSKeyFramesRule and CSSFontFaceRule) are reinserted as they are on the top of the style sheet.
  *
- * Its important that this function will create a new style sheet and remove the old one. Without that operation some style will not be applied correctly (e.g., border shorthand).
+ * Its important that this function will create a new style sheet. Without that operation some style will not be applied correctly (e.g., border shorthand).
+ * Writing the content of the element does that. The element itself stays, because Angular keeps a reference to it and
+ * removes it when the last component using it is destroyed.
  * @param styleElement - HTMLStyleElement
  * @param supportsRule - CSSSupportsRule that contains the @scope rule
  * @param fromSelector - selector coming from the @scope rule (e.g., [data-style-id="shell-ui"])
@@ -41,28 +43,12 @@ function originalCssBasedDeconstructScopeRule(
   const actualCss = originalCss.replace(/(\\)?:root(?![\w-])|([\w.#\\-])?html(?![\w-])/g, (match, escape, prefix) =>
     escape || prefix ? match : '&'
   )
-  const newStyleElement = document.createElement('style')
   const unwrappableRulesContent = Array.from(supportsRule.cssRules)
     .filter(isUnwrappableRule)
     .map((r) => r.cssText)
     .join('')
   const fromSelectorWithWhere = `:where(${fromSelector})`
-  const newStyleContent = `${unwrappableRulesContent} ${fromSelectorWithWhere} {${actualCss}}`
-  newStyleElement.appendChild(document.createTextNode(newStyleContent))
-
-  // Remove old style element
-  document.head.removeChild(styleElement)
-
-  // Copy attributes from old style element to new one
-  copyAttributes(styleElement, newStyleElement)
-  // Insert new style element
-  document.head.appendChild(newStyleElement)
-}
-
-function copyAttributes(source: Element, target: Element) {
-  for (const { name, value } of Array.from(source.attributes)) {
-    target.setAttribute(name, value)
-  }
+  styleElement.textContent = `${unwrappableRulesContent} ${fromSelectorWithWhere} {${actualCss}}`
 }
 
 /**

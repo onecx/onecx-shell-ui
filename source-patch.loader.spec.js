@@ -3,8 +3,24 @@ import { join } from 'node:path'
 
 import sourcePatchLoader from './source-patch.loader'
 
-/** Every installed Angular: the one of the shell and those of the pre-loaders. */
-const angularInstallations = ['.', ...[18, 19, 20, 21, 22].map((version) => `pre_loaders/angular-${version}`)]
+/** Runs the loader like the bundler does and hands out what it passes on. */
+function runLoader(resourcePath, source, sourceMap) {
+  const callback = vi.fn()
+  sourcePatchLoader.call({ resourcePath, callback }, source, sourceMap)
+  return callback.mock.calls[0]
+}
+
+const patch = (resourcePath, source) => runLoader(resourcePath, source)[1]
+
+/**
+ * Every installed Angular, the one of the shell and those of the pre-loaders, with the number of places which create
+ * styles: Angular 19 and newer create those of new components and those of new hosts apart.
+ */
+const angularInstallations = [
+  ['.', 2],
+  ['pre_loaders/angular-18', 1],
+  ...[19, 20, 21, 22].map((version) => [`pre_loaders/angular-${version}`, 2])
+]
 
 /** The patched file of `@angular/platform-browser` which holds the `SharedStylesHost`. */
 function patchedSharedStylesHost(installation) {
@@ -13,7 +29,7 @@ function patchedSharedStylesHost(installation) {
     .filter((name) => name.endsWith('.mjs'))
     .map((name) => join(folder, name))
     .find((path) => readFileSync(path, 'utf8').includes('class SharedStylesHost'))
-  return sourcePatchLoader.call({ resourcePath: join(process.cwd(), file) }, readFileSync(file, 'utf8'))
+  return patch(join(process.cwd(), file), readFileSync(file, 'utf8'))
 }
 
 const optimusSource = [
@@ -24,8 +40,6 @@ const optimusSource = [
   "Base.setLoadedStyleName('base');",
   "Base.setLoadedStyleName('button');"
 ].join('\n')
-
-const patch = (resourcePath, source) => sourcePatchLoader.call({ resourcePath }, source)
 
 describe('sourcePatchLoader for Optimus UI', () => {
   const patchedOptimusSource = [
@@ -88,12 +102,15 @@ describe('sourcePatchLoader for unrelated resources', () => {
 })
 
 describe('sourcePatchLoader for the installed Angular', () => {
-  it.each(angularInstallations)('hooks the style creation of the Angular installed in %s', (installation) => {
-    expect(patchedSharedStylesHost(installation)).toContain('createElementFromSharedStylesHost')
+  it.each(angularInstallations)('hooks every style creation of the Angular installed in %s', (installation, places) => {
+    const patched = patchedSharedStylesHost(installation)
+
+    expect(patched.match(/createElementFromSharedStylesHost\(\{/g)).toHaveLength(places)
+    expect(patched).not.toMatch(/this\.doc\.createElement\('style'|this\.inline, createStyleElement/)
   })
 })
 
-const platformBrowser = { resourcePath: '/app/node_modules/@angular/platform-browser/fesm2022/dom_renderer.mjs' }
+const platformBrowser = '/app/node_modules/@angular/platform-browser/fesm2022/dom_renderer.mjs'
 
 /** Runs the patched Angular 19+ code with a `SharedStylesHost` as `this`. */
 function createStyles(host) {
@@ -104,7 +121,7 @@ function createStyles(host) {
     '  addHost(style) { return createStyleElement(style, this.doc) }',
     '}'
   ].join('\n')
-  const Patched = new Function(`return ${sourcePatchLoader.call(platformBrowser, source)}`)()
+  const Patched = new Function(`return ${patch(platformBrowser, source)}`)()
   const stylesHost = Object.assign(new Patched(), host)
   return [stylesHost.add('a {}'), stylesHost.addHost('b {}')]
 }
@@ -140,6 +157,14 @@ describe('sourcePatchLoader for an Angular which changed again', () => {
     'class SharedStylesHost { add() { return this.doc.create("style") } }',
     'class SharedStylesHost { add(s) { createStyleElement(s, this.doc); createStyleElement(s, other) } }'
   ])('given an Angular which cannot be patched completely, then the build fails: %s', (source) => {
-    expect(() => sourcePatchLoader.call(platformBrowser, source)).toThrow('could not patch')
+    expect(() => patch(platformBrowser, source)).toThrow('could not patch')
+  })
+})
+
+describe('sourcePatchLoader source map', () => {
+  it('given the map of a previous loader, when loaded, then it is passed on', () => {
+    const sourceMap = { version: 3 }
+
+    expect(runLoader(platformBrowser, 'a()', sourceMap)).toEqual([null, 'a()', sourceMap])
   })
 })

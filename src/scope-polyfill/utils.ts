@@ -42,8 +42,8 @@ export function findSupportsRule(sheet: CSSStyleSheet) {
   try {
     return Array.from(sheet.cssRules).find(isScopeSupportsRule)
   } catch (error) {
-    // A sheet that does not let its rules be read, e.g. one of another origin, cannot be scoped
-    if (error instanceof DOMException && error.name === 'SecurityError') return undefined
+    // A sheet that does not let its rules be read, e.g. of another origin or still loading, cannot be scoped
+    if (error instanceof DOMException) return undefined
     throw error
   }
 }

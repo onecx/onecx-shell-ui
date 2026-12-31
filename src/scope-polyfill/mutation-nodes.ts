@@ -15,7 +15,7 @@ export function mutationListToUniqueNodes(mutationList: MutationRecord[]) {
  * Map mutation type 'attribute' to elements
  */
 function attributeMutationToNodes(mutation: MutationRecord): Element[] {
-  return takeTargeNodeParentIfExistElseTargetNode(mutation)
+  return takeTargetNodeParentIfExistElseTargetNode(mutation)
 }
 
 /**
@@ -29,7 +29,7 @@ function childMutationToNodes(mutation: MutationRecord) {
   const removedNodes = mutationWithRemovedNodesToNodes(mutation)
   // A removal moves the later siblings, so like an addition it concerns everything around the target
   const isChanged = mutation.addedNodes.length > 0 || removedNodes.length > 0
-  const surroundingNodes = isChanged ? takeTargeNodeParentIfExistElseTargetNode(mutation) : []
+  const surroundingNodes = isChanged ? takeTargetNodeParentIfExistElseTargetNode(mutation) : []
   return [...surroundingNodes, ...removedNodes]
 }
 
@@ -52,7 +52,7 @@ function mutationWithRemovedNodesToNodes(mutation: MutationRecord) {
 /**
  * Returns mutation's target node parent or target node
  */
-function takeTargeNodeParentIfExistElseTargetNode(mutation: MutationRecord) {
+function takeTargetNodeParentIfExistElseTargetNode(mutation: MutationRecord) {
   const node = mutation.target.parentElement ?? mutation.target
   return node.nodeType === Node.ELEMENT_NODE ? [node as Element] : []
 }

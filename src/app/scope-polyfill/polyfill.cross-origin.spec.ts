@@ -12,12 +12,12 @@ import {
 } from './polyfill.fixtures'
 import { asSheet } from './scoped-sheet.fixtures'
 
-/** A style sheet that does not let its rules be read, as a browser treats one of another origin. */
-function unreadableSheet(errorName: string) {
+/** A style sheet that does not let its rules be read, as a browser treats one of another origin or a loading one. */
+function unreadableSheet(error: Error) {
   const sheet = createSheet('')
   Object.defineProperty(sheet, 'cssRules', {
     get: () => {
-      throw new DOMException('blocked', errorName)
+      throw error
     }
   })
   return sheet
@@ -41,19 +41,23 @@ describe('scope polyfill precision mode with unreadable style sheets', () => {
   afterEach(() => vi.restoreAllMocks())
   afterAll(() => disconnectObservers())
 
-  it('given a cross-origin sheet, when an element is appended, then the scoped sheet is updated', () => {
-    const app = renderApp('')
-    const scoped = createSheet(scopedCss('.a {color: red;}'))
-    vi.spyOn(document, 'styleSheets', 'get').mockReturnValue(asStyleSheetList(unreadableSheet('SecurityError'), scoped))
+  it.each(['SecurityError', 'InvalidAccessError'])(
+    'given a sheet whose rules fail with %s, when an element is appended, then the scoped sheet is updated',
+    (errorName) => {
+      const app = renderApp('')
+      const scoped = createSheet(scopedCss('.a {color: red;}'))
+      const unreadable = unreadableSheet(new DOMException('blocked', errorName))
+      vi.spyOn(document, 'styleSheets', 'get').mockReturnValue(asStyleSheetList(unreadable, scoped))
 
-    appendParagraph(app)
+      appendParagraph(app)
 
-    expect(scoped.texts()).toEqual([`.a:where(${firstPath}) {color: red;}`])
-  })
+      expect(scoped.texts()).toEqual([`.a:where(${firstPath}) {color: red;}`])
+    }
+  )
 
   it('given a sheet that fails for another reason, when it is searched, then the error is raised', () => {
-    const sheet = asSheet(unreadableSheet('InvalidStateError'))
+    const sheet = asSheet(unreadableSheet(new TypeError('broken')))
 
-    expect(() => findSupportsRule(sheet)).toThrow('blocked')
+    expect(() => findSupportsRule(sheet)).toThrow('broken')
   })
 })

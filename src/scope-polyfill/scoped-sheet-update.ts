@@ -81,13 +81,13 @@ export class ScopedSheetUpdate {
     const originalQuerySelectorText = (cssStyleRule as any).ocxQuerySelectorText
     const originalSelectorText = (cssStyleRule as any).ocxSelectorText
     const { fromNodes, sheet } = this.context
+    const { ocxTo } = sheet.ownerNode
     const elementsMatchingSelector = fromNodes
-      .map((from) => {
-        // As in native @scope, the limit is exclusive: neither it nor its content is in scope
-        const limit = `:scope :is(${sheet.ownerNode.ocxTo})`
-        return from.querySelectorAll(`:is(${originalQuerySelectorText}):not(${limit}, ${limit} *)`)
-      })
-      .flatMap((nodeList) => Array.from(nodeList))
+      .flatMap((from) =>
+        Array.from(from.querySelectorAll(`:is(${originalQuerySelectorText}):not(:scope :is(${ocxTo}) *)`))
+      )
+      // As in native @scope the limit is exclusive, unless the element is the root of a scope of its own
+      .filter((element) => fromNodes.includes(element) || !element.matches(ocxTo))
     const elementsRootSelectors = computeRootSelectorsForElements(elementsMatchingSelector)
     const whereSelector = elementsRootSelectors.length > 0 ? elementsRootSelectors.join(', ') : '0'
     cssStyleRule.selectorText = appendToUniqueSelectors(originalSelectorText, `:where(${whereSelector})`)

@@ -111,7 +111,8 @@ describe('PortalViewportComponent favicon', () => {
     createViewport({ theme: THEME_WITH_URL, httpFavicon: of(new Blob(['icon'])) })
     await whenFaviconIsProcessed()
 
-    expect(logError).toHaveBeenCalledWith('Could not load the theme favicon', null)
+    const readError = new Error('Could not read the favicon', { cause: null })
+    expect(logError).toHaveBeenCalledWith('Could not load the theme favicon', readError)
     expect(iconHref()).toBe('old')
   })
 

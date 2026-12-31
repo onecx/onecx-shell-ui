@@ -166,7 +166,7 @@ export class PortalViewportComponent implements OnInit {
   private readBlobAsDataURL(blob: Blob): Promise<FaviconDataUrl> {
     return new Promise((resolve, reject) => {
       const reader = new FileReader()
-      reader.onerror = () => reject(reader.error)
+      reader.onerror = () => reject(new Error('Could not read the favicon', { cause: reader.error }))
       reader.onload = (e) => resolve(e.target?.result ?? null)
       reader.readAsDataURL(blob)
     })

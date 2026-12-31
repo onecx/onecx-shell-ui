@@ -20,7 +20,11 @@ export class PermissionProxyService {
             .getPermissions(message.appId, message.productName, (appId, productName) =>
               this.loadPermissions(appId, productName)
             )
-            .pipe(map((permissions) => ({ message, permissions })))
+            .pipe(
+              // Behind the cache, so that a failure is not cached and the next request asks again
+              catchError(() => this.withoutPermissions(message.appId, message.productName)),
+              map((permissions) => ({ message, permissions }))
+            )
         )
       )
       .subscribe(({ message, permissions }) => {
@@ -36,11 +40,12 @@ export class PermissionProxyService {
   private loadPermissions(appId: string, productName: string): Observable<string[]> {
     return this.permissionsService.getPermissions({ appId, productName }).pipe(
       retry({ delay: 500, count: 3 }),
-      catchError(() => {
-        console.error('Unable to load permissions for ', appId, productName)
-        return of({ permissions: [] })
-      }),
       map(({ permissions }) => permissions)
     )
+  }
+
+  private withoutPermissions(appId: string, productName: string): Observable<string[]> {
+    console.error('Unable to load permissions for ', appId, productName)
+    return of([])
   }
 }

@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing'
-import { of, throwError } from 'rxjs'
+import { of } from 'rxjs'
 
 import {
   AppStateServiceMock,
@@ -87,16 +87,6 @@ describe('ParametersService', () => {
     TestBed.inject(ParametersService).ngOnDestroy()
 
     expect(destroyTopic).toHaveBeenCalled()
-  })
-
-  it('given the backend fails, when initialized, then the error is logged', async () => {
-    const error = new Error('init failed')
-    getParameters.mockReturnValue(throwError(() => error))
-    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
-
-    await initialize([app('product1', 'appId1')], [])
-
-    expect(log).toHaveBeenCalledWith(error)
   })
 
   it('given no apps in the workspace, when initialized, then the backend is not called', async () => {

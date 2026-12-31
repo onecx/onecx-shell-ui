@@ -53,6 +53,16 @@ function loadRequiredPreloaders({ routes, components }: LoadWorkspaceConfigRespo
   )
 }
 
+/** Broken theme data must not stop the shell: it starts without theme variables. */
+function parseThemeProperties(properties: string): Record<string, Record<string, string>> {
+  try {
+    return JSON.parse(properties) as Record<string, Record<string, string>>
+  } catch (error) {
+    console.error('Unable to parse the theme properties', error)
+    return {}
+  }
+}
+
 export async function workspaceConfigInitializer(
   onRoutesReady: () => Promise<void>,
   applyTheme: (theme: Theme) => Promise<void>
@@ -73,7 +83,7 @@ export async function workspaceConfigInitializer(
   const { routes, components, slots, theme } = config
   if (!(await loadRequiredPreloaders(config, router))) return
 
-  const properties = JSON.parse(theme.properties) as Record<string, Record<string, string>>
+  const properties = parseThemeProperties(theme.properties)
   await Promise.all([
     publishCurrentWorkspace(appState, config),
     routesService.init(routes).then(onRoutesReady),

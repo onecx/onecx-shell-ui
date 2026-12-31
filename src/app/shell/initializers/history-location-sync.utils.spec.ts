@@ -74,12 +74,12 @@ it.each([
   }
 )
 
-it('given no state, when a state is pushed, then it throws', () => {
-  expect(() => history.pushState(null, '', '/stateless')).toThrow(TypeError)
-})
+it.each(['pushState', 'replaceState'] as const)(
+  'given no state, when history.%s is called, then the location is changed and published',
+  (method) => {
+    history[method](null, '', '/stateless')
 
-it('given no state, when the state is replaced, then the location is published', () => {
-  history.replaceState(null, '', '/stateless')
-
-  expect(publish).toHaveBeenCalledWith({ url: '/stateless', isFirst: false })
-})
+    expect(location.pathname).toBe('/stateless')
+    expect(publish).toHaveBeenCalledWith({ url: '/stateless', isFirst: false })
+  }
+)

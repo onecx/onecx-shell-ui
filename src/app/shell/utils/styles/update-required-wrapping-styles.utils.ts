@@ -12,33 +12,25 @@ import { MARKED_FOR_WRAPPING, MARKED_AS_WRAPPED } from './shared-styles-host-ove
  * @param mutationList - list of mutations to process
  */
 export function updateRequiredWrappingStyles(mutationList: MutationRecord[]) {
-  const newStyleNodesRequiringWrapping = mutationList
+  mutationList
     .flatMap((mutation) => Array.from(mutation.addedNodes))
-    .filter(doesStyleRequireWrapping)
-
-  newStyleNodesRequiringWrapping.forEach((styleElement) => {
-    const markedForWrapping = styleElement.dataset[MARKED_FOR_WRAPPING]
-    // The marker is gone if the same style was reported twice.
-    if (markedForWrapping) replaceAndWrapStyle(styleElement, markedForWrapping)
-  })
+    .flatMap(findStyleToWrap)
+    .forEach(({ styleElement, styleId }) => wrapStyleInPlace(styleElement, styleId))
 }
 
 /**
- * Checks if style requires wrapping.
- *
- * Style requires wrapping if it contains attribute MARKED_FOR_WRAPPING.
+ * Finds the style which requires wrapping: a style node with the attribute MARKED_FOR_WRAPPING.
  * @param node - node to check
- * @returns {boolean} whether style requires wrapping
+ * @returns the style with its style id, or nothing if the node does not require wrapping
  */
-function doesStyleRequireWrapping(node: Node): node is HTMLStyleElement {
-  // Check if node is style node and contains attribute called MARKED_FOR_WRAPPING
+function findStyleToWrap(node: Node): { styleElement: HTMLStyleElement; styleId: string }[] {
   if (node.nodeName !== 'STYLE') {
-    return false
+    return []
   }
 
   const styleElement = node as HTMLStyleElement
-  const markedForWrapping = styleElement.dataset[MARKED_FOR_WRAPPING]
-  return !!markedForWrapping
+  const styleId = styleElement.dataset[MARKED_FOR_WRAPPING]
+  return styleId ? [{ styleElement, styleId }] : []
 }
 
 /**
@@ -51,50 +43,43 @@ function markAsWrapped(styleElement: HTMLStyleElement) {
 }
 
 /**
- * Replaces and wraps style content with scope rule.
- * @param styleElement - style element to replace
+ * Wraps the content of the style element with a scope rule. The element is rewritten in place, because Angular keeps a
+ * reference to it and removes it when the last component using it is destroyed.
+ * @param styleElement - style element to wrap
  * @param styleId - style id to use for wrapping
  * @returns {void}
  */
-function replaceAndWrapStyle(styleElement: HTMLStyleElement, styleId: string) {
+function wrapStyleInPlace(styleElement: HTMLStyleElement, styleId: string) {
   if (!styleElement.textContent || isStyleWrapped(styleElement, styleId)) {
     markAsWrapped(styleElement)
     return
   }
 
-  const newStyleElement = createScopedStyleElement(styleElement.textContent, styleId)
-
-  copyDataset(styleElement.dataset, newStyleElement.dataset)
-  markAsWrapped(newStyleElement)
-
-  styleElement.replaceWith(newStyleElement)
+  setScopedContent(styleElement, styleElement.textContent, styleId)
+  markAsWrapped(styleElement)
 }
 
 /**
- * Creates a style element with the content wrapped by a scope rule, or by a supports rule if scope rules are not supported.
+ * Sets the css wrapped by a scope rule, or by a supports rule if scope rules are not supported, as content of the style element.
+ * @param styleElement - style element to write to
  * @param css - style content to wrap
  * @param styleId - style id to use for wrapping
- * @returns new style element
  */
-function createScopedStyleElement(css: string, styleId: string): HTMLStyleElement {
-  const newStyleElement = document.createElement('style')
+function setScopedContent(styleElement: HTMLStyleElement, css: string, styleId: string) {
   if (isCssScopeRuleSupported()) {
-    const content = `
+    styleElement.textContent = `
       @scope([${dataStyleIdAttribute}="${styleId}"]) to ([${dataStyleIsolationAttribute}]) {
         ${replaceRootAndHtmlWithScope(css)}
       }
       `
-    newStyleElement.appendChild(document.createTextNode(content))
-  } else {
-    const content = `
+    return
+  }
+  ;(styleElement as any).onecxOriginalCss = css
+  styleElement.textContent = `
       @supports(@scope([${dataStyleIdAttribute}="${styleId}"]) to ([${dataStyleIsolationAttribute}])) {
         ${replaceRootAndHtmlWithScope(css)}
       }
       `
-    newStyleElement.appendChild(document.createTextNode(content))
-    ;(newStyleElement as any).onecxOriginalCss = css
-  }
-  return newStyleElement
 }
 
 /**
@@ -118,15 +103,4 @@ function isStyleWrapped(styleElement: HTMLStyleElement, styleId: string): boolea
   } else {
     return styleElement.textContent.includes(`@supports(@scope([${dataStyleIdAttribute}="${styleId}"]`)
   }
-}
-
-/**
- * Copies dataset from source to target.
- * @param source - source dataset
- * @param target - target dataset
- */
-function copyDataset(source: DOMStringMap, target: DOMStringMap) {
-  Object.keys(source).forEach((key) => {
-    target[key] = source[key]
-  })
 }

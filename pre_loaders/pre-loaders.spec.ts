@@ -6,6 +6,7 @@ import {
   preLoaders,
   startPreLoader
 } from './build.harness'
+import { angularSourcePatchRule } from './angular-preloader-webpack.config'
 
 // The prefix of the unique name decides which pre-loader provides a package that several share in the same version.
 const builds: Record<string, { uniqueName: string; devtool: string; module?: boolean; library?: object }> = {
@@ -21,6 +22,9 @@ const builds: Record<string, { uniqueName: string; devtool: string; module?: boo
     library: { type: 'module' }
   }
 }
+
+/** The pre-loaders of Angular patch how it creates styles. */
+const patchRules = (name: string) => (name.startsWith('angular') ? [angularSourcePatchRule] : [])
 
 const baseConfig = () => ({
   mode: 'production',
@@ -80,7 +84,7 @@ describe.each(preLoaders)('pre-loader %s', (name) => {
     expect(config['mode']).toBe('production')
     expect(config.plugins[0]).toBe('base-plugin')
     expect(config['module']).toEqual({
-      rules: ['rule'],
+      rules: ['rule', ...patchRules(name)],
       parser: { css: { url: false }, javascript: { dynamicImportMode: 'lazy', importMeta: false } }
     })
   })
@@ -107,11 +111,13 @@ it.each(Object.entries(builds))('given %s, when built, then its output has its o
   })
 })
 
-it.each(['angular-18', 'react-19'])(
-  'given %s and no module settings, when built, then it adds its own',
-  async (name) => {
-    const config = await buildConfig(name, { module: undefined })
+const ownParser = { javascript: { importMeta: false } }
 
-    expect(config['module']).toEqual({ parser: { javascript: { importMeta: false } } })
-  }
-)
+it.each([
+  ['angular-18', { rules: [angularSourcePatchRule], parser: ownParser }],
+  ['react-19', { parser: ownParser }]
+])('given %s and no module settings, when built, then it adds its own', async (name, module) => {
+  const config = await buildConfig(name, { module: undefined })
+
+  expect(config['module']).toEqual(module)
+})

@@ -10,7 +10,7 @@ import { AppLoadingSpinnerComponent } from './shell/components/app-loading-spinn
 import { GlobalErrorComponent } from './shell/components/error-component/global-error.component'
 import { PortalViewportComponent } from './shell/components/portal-viewport/portal-viewport.component'
 import { syncHistoryWithLocationTopic } from './shell/initializers/history-location-sync.utils'
-import { provideShellFoundation } from './shell/providers/foundation.providers'
+import { provideShellFoundation, shellAppIdProvider } from './shell/providers/foundation.providers'
 import { provideShellStartup } from './shell/providers/startup.providers'
 import { provideShellUiLibraries } from './shell/providers/ui-library.providers'
 import { provideWorkspace } from './shell/providers/workspace.providers'
@@ -33,7 +33,8 @@ syncHistoryWithLocationTopic(currentLocationTopic)
     provideShellUiLibraries(),
     // Has to stay in this file: the translation path is derived from the URL of the module that declares it
     provideTranslationPathFromMeta(import.meta.url, 'assets/i18n/'),
-    provideShellStartup()
+    provideShellStartup(),
+    shellAppIdProvider
   ],
   bootstrap: [AppComponent]
 })

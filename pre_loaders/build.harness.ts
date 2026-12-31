@@ -3,6 +3,7 @@ import { readdirSync } from 'node:fs'
 import { type AbstractOperation, Operation } from 'modify-source-webpack-plugin'
 import type { Preloader } from 'src/app/shell/utils/preloader.utils'
 import * as shell from 'src/app/shell/utils/preloader.utils'
+import sourcePatchLoader from '../source-patch.loader'
 
 import type { ModuleFederationPlugin } from './build-packages.fake'
 
@@ -59,11 +60,29 @@ export const moduleFederationOptions = (config: BuildConfig): Config =>
 const applyOperation = (source: string, operation: AbstractOperation) =>
   Operation.apply(source, Operation.fromSerializable(Operation.makeSerializable(operation)))
 
+interface LoaderRule {
+  test?: RegExp
+  loader?: string
+}
+
+function applySourcePatchLoader(config: BuildConfig, resource: string | undefined, source: string): string {
+  const { rules = [] } = config['module'] as { rules?: LoaderRule[] }
+  return rules
+    .filter(({ test, loader }) => loader?.endsWith('source-patch.loader.js') && test?.test(resource ?? ''))
+    .reduce((result) => runSourcePatchLoader(resource, result), source)
+}
+
+function runSourcePatchLoader(resourcePath: string | undefined, source: string): string {
+  let patchedSource = source
+  sourcePatchLoader.call({ resourcePath, callback: (_, result) => (patchedSource = result) }, source)
+  return patchedSource
+}
+
 /** The source of a bundled file after the source patches of the build. */
 export function patched(config: BuildConfig, resource: string | undefined, source: string): string {
   return config.plugins
     .flatMap((plugin) => (plugin as SourcePatches).options?.rules ?? [])
     .filter((rule) => rule.test({ resource }))
     .flatMap((rule) => rule.operations)
-    .reduce(applyOperation, source)
+    .reduce(applyOperation, applySourcePatchLoader(config, resource, source))
 }

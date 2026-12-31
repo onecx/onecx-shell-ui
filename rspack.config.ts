@@ -10,6 +10,7 @@ import mfConfig from './module-federation.config'
 import { buildAngularRspackOptions } from './rspack.angular-options'
 import { EmitStyleManifestPlugin, SuppressJsForCssOnlyEntryPlugin } from './rspack.plugins'
 import { resolveRuntimePlugins } from './rspack.runtime-plugins.js'
+import { CheckSourcePatchPlugin } from './rspack.source-patch-check.js'
 import { buildSharedMap } from './rspack.shared-map'
 
 /**
@@ -169,11 +170,14 @@ function addModuleFederation(browserConfig: Configuration, { shared, sharedLibra
 function addSourcePatches(browserConfig: Configuration) {
   // Source patches (Optimus UI + Angular SharedStylesHost) as a source loader,
   // re-implementing the two former `ModifySourcePlugin` patches.
-  browserConfig.module.rules.push({
-    test: /[\/\\]node_modules[\/\\](@openng[\/\\]optimus-ui(-utils)?|@angular[\/\\]platform-browser)[\/\\]/,
-    enforce: 'pre',
-    loader: require.resolve('./source-patch.loader.js')
-  })
+  const loader = require.resolve('./source-patch.loader.js')
+  browserConfig.module.rules.push(
+    { test: /[\/\\]node_modules[\/\\]@openng[\/\\]optimus-ui(-utils)?[\/\\]/, enforce: 'pre', loader },
+    // After the Angular transform: it reads `@angular` files from disk again, which drops the changes of a `pre` loader.
+    { test: /[\/\\]node_modules[\/\\]@angular[\/\\]platform-browser[\/\\]/, enforce: 'post', loader }
+  )
+
+  browserConfig.plugins.push(new CheckSourcePatchPlugin())
 
   // `createConfig` emits source maps via `SourceMapDevToolPlugin` (driven by the
   // `sourceMap` option), so no `devtool` is set here. Preserve the two

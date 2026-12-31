@@ -151,8 +151,9 @@ describe('dynamicContentInitializer polyfill mode', () => {
     await initialize(POLYFILL_SCOPE_MODE.PRECISION)
     globalThis.onecxTriggerElement = document.querySelector('ocx-app')
 
-    const wrapper = document.body.appendChild(document.createElement('div'))
+    document.body.appendChild(document.createElement('div'))
 
+    const wrapper = document.body.lastElementChild
     expect(updateStyleSheets).toHaveBeenCalledWith([expect.objectContaining({ addedNodes: [wrapper] })])
   })
 

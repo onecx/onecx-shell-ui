@@ -9,7 +9,10 @@ const rules = '.a {color: red;} @font-face {font-family: x;}'
 function createStyle(css: string) {
   const style = document.createElement('style')
   const sheet = createSheet(css)
-  Object.defineProperty(style, 'sheet', { get: () => sheet })
+  // Like a browser, a rewritten element has a new sheet, without the rule just deconstructed. Else the observer
+  // would see the rewrite, find the same rule and rewrite for ever.
+  const rewritten = createSheet('')
+  Object.defineProperty(style, 'sheet', { get: () => (style.textContent ? rewritten : sheet) })
   return { style, sheet }
 }
 
@@ -54,7 +57,7 @@ describe('scope polyfill performance mode', () => {
     ])
   })
 
-  it('given the original css is known, when applied, then the style is replaced at the end of the head', () => {
+  it('given the original css is known, when applied, then the style element is rewritten in place', () => {
     const { style } = addStyle(scopedCss(rules))
     style.setAttribute('data-x', '1')
     Object.assign(style, { onecxOriginalCss: ':root {color: red;} html .a {color: blue;}' })
@@ -63,8 +66,9 @@ describe('scope polyfill performance mode', () => {
     applyPerformancePolyfill()
 
     expect(document.head.innerHTML).toBe(
-      `<meta><style data-x="1">@font-face {font-family: x;} :where(${scopeFrom}) {& {color: red;} & .a {color: blue;}}</style>`
+      `<style data-x="1">@font-face {font-family: x;} :where(${scopeFrom}) {& {color: red;} & .a {color: blue;}}</style><meta>`
     )
+    expect(document.head.querySelector('style')).toBe(style)
   })
 
   it.each([
@@ -96,6 +100,18 @@ describe('scope polyfill performance mode', () => {
     applyPerformancePolyfill()
 
     expect(sheet.texts()).toEqual(['.a {color: red;}'])
+  })
+
+  it('given a style that left the document before it is processed, when observed, then it is left alone', async () => {
+    applyPerformancePolyfill()
+    const style = document.createElement('style')
+    style.textContent = scopedCss('.a {color: red;}')
+
+    document.head.appendChild(style)
+    style.remove()
+    await flushObservers()
+
+    expect(style.textContent).toBe(scopedCss('.a {color: red;}'))
   })
 
   it('given performance mode, when a scoped style is added to the head, then it is rewritten', async () => {

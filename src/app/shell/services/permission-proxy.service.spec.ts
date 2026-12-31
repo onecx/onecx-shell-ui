@@ -92,4 +92,32 @@ describe('PermissionProxyService', () => {
     expect(attempts).toBe(4)
     expect(error).toHaveBeenCalledWith('Unable to load permissions for ', 'shell', 'portal')
   })
+
+  it('given a failed permission request, when the same app asks again, then the backend is asked again', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    // Like the HTTP client, the observable asks the backend on every subscription
+    const send = vi.fn().mockReturnValue(throwError(() => new Error('down')))
+    const topic = setup(vi.fn(() => defer<Observable<{ permissions: string[] }>>(send)))
+    topic.next(request)
+    await topic.answer
+    send.mockReturnValue(of({ permissions: ['read'] }))
+
+    topic.next(request)
+
+    await vi.waitFor(() => expect(topic.publish).toHaveBeenLastCalledWith({ ...request, permissions: ['read'] }))
+  })
+
+  it('given loaded permissions, when the same app asks again, then the cached ones are answered', async () => {
+    const getPermissions = vi.fn(() => of({ permissions: ['read'] }))
+    const topic = setup(getPermissions)
+    topic.next(request)
+
+    topic.next(request)
+
+    expect(topic.publish.mock.calls).toEqual([
+      [{ ...request, permissions: ['read'] }],
+      [{ ...request, permissions: ['read'] }]
+    ])
+    expect(getPermissions).toHaveBeenCalledTimes(1)
+  })
 })

@@ -26,7 +26,20 @@ describe('initializeOnecxTriggerElementListener', () => {
     globalThis.onecxTriggerElement = null
   })
 
-  it('given hover and focus events, when dispatched on connected elements, then the latest target is stored as trigger', () => {
+  it.each([new MouseEvent('mouseover', { bubbles: true }), new FocusEvent('focusin', { bubbles: true })])(
+    'given an element, when it receives $type, then it is the trigger element',
+    (event) => {
+      setupTriggerListener()
+      const element = document.createElement('button')
+      document.body.append(element)
+
+      element.dispatchEvent(event)
+
+      expect(getOnecxTriggerElement()).toBe(element)
+    }
+  )
+
+  it('given a hovered and then focused element, when requested, then the latest one is the trigger element', () => {
     setupTriggerListener()
     const hovered = document.createElement('button')
     const focused = document.createElement('input')
@@ -103,7 +116,15 @@ describe('getOnecxTriggerElement', () => {
     warning.mockRestore()
   })
 
-  it('returns null if the body contains no styled app and uses the first styled app otherwise', () => {
+  it('given no interaction yet, when requested, then the first styled app is used', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    delete (globalThis as { onecxTriggerElement?: EventTarget | null }).onecxTriggerElement
+    const app = createFallbackApp()
+
+    expect(getOnecxTriggerElement()).toBe(app)
+  })
+
+  it('given a body without a styled app, when requested, then null is returned with a warning', () => {
     const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const body = document.createElement('div')
     body.className = 'onecx-body'
@@ -113,11 +134,5 @@ describe('getOnecxTriggerElement', () => {
     expect(warning).toHaveBeenCalledWith(
       'No element with data-style-id found inside OneCX Body. Could not create fallback trigger element.'
     )
-
-    const app = document.createElement('div')
-    app.dataset[dataStyleIdKey] = 'app'
-    body.appendChild(app)
-    expect(getOnecxTriggerElement()).toBe(app)
-    warning.mockRestore()
   })
 })

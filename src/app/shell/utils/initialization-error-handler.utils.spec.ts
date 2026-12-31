@@ -27,6 +27,12 @@ it('given an error event, when handled, then it is logged and its message is sho
   expect(redirectedParams().get('message')).toBe('A network error has occurred')
 })
 
+it('given an error event without an error object, when handled, then the event message is shown', () => {
+  initializationErrorHandler(new ErrorEvent('error', { message: 'Script error.' }), router)
+
+  expect(redirectedParams().get('message')).toBe('Script error.')
+})
+
 it('given an http error with problem details, when handled, then the details are passed to the error page', () => {
   const error = {
     detail: 'Detail message',

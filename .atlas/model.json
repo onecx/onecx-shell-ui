@@ -151,6 +151,7 @@
                   "src/app/scope-polyfill/polyfill.fixtures.ts",
                   "src/app/scope-polyfill/restore.fixtures.ts",
                   "src/app/scope-polyfill/scoped-sheet.fixtures.ts",
+                  "src/app/shell/services/icon-loader.service.harness.ts",
                   "src/app/shell/services/routes.service.harness.ts",
                   "src/app/shell/services/shell-boot.harness.ts",
                   "src/test-setup.ts"

@@ -24,7 +24,7 @@ export class ParametersService implements OnDestroy {
 
   initialize() {
     //Not awaited on purpose
-    this.init().catch((err) => console.error(err))
+    this.init().catch((err) => console.error('Unable to initialize the parameters', err))
   }
 
   ngOnDestroy() {
@@ -39,12 +39,19 @@ export class ParametersService implements OnDestroy {
       this.remoteComponentsService
     )
 
-    if (Object.keys(request.products).length !== 0) {
+    if (Object.keys(request.products).length !== 0) await this.loadParameters(request, cache)
+    this.parametersTopic.publish(cache)
+  }
+
+  /** A failed request is only logged: subscribers are still answered with what is cached. */
+  private async loadParameters(request: GetParametersRequest, cache: Cache) {
+    try {
       const parameters = await firstValueFrom(this.parameterBffService.getParameters(request))
       this.updateCache(parameters, cache)
       localStorage.setItem(this.cacheItemName, JSON.stringify(cache))
+    } catch (err) {
+      console.error('Unable to load the parameters', err)
     }
-    this.parametersTopic.publish(cache)
   }
 
   private async buildGetParametersRequest(

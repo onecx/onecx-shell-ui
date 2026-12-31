@@ -132,9 +132,11 @@ describe('SlotGroupComponent resizing', () => {
     observer.resize(100, 50)
 
     fixture.destroy()
+    const publishedOnDestroy = groupEvents()
     vi.advanceTimersByTime(settleTimeMs)
 
-    expect(groupEvents()).toEqual([groupResized(100, 50)])
+    expect(publishedOnDestroy).toEqual([groupResized(100, 50)])
+    expect(groupEvents()).toEqual(publishedOnDestroy)
   })
 
   it('given a slot group that was never initialized, when it is destroyed, then nothing fails', () => {

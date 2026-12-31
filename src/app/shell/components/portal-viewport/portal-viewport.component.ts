@@ -62,9 +62,8 @@ export class PortalViewportComponent implements OnInit {
     this.footerHasContent$
   ]).pipe(map(([bodyFooterHasContent, footerHasContent]) => bodyFooterHasContent && !footerHasContent))
 
-  @ViewChild('mainRegion') mainRegion?: ElementRef<HTMLElement>
+  @ViewChild('mainRegion') mainRegion!: ElementRef<HTMLElement>
 
-  menuButtonTitle = ''
   // The document has <base href="/">, so a bare "#id" would resolve against the root URL.
   get skipLinkHref(): string {
     return `${globalThis.location.pathname}${globalThis.location.search}#ocx_main_content`
@@ -72,8 +71,6 @@ export class PortalViewportComponent implements OnInit {
 
   colorScheme: 'auto' | 'light' | 'dark' = 'light'
   menuMode: 'horizontal' | 'static' | 'overlay' | 'slim' | 'slimplus' = 'static'
-  inputStyle = 'outline'
-  ripple = true
   globalErrMsg: string | undefined
 
   public currentTheme$: Observable<Theme>
@@ -97,7 +94,7 @@ export class PortalViewportComponent implements OnInit {
 
   onSkipLinkClick(event: Event) {
     event.preventDefault()
-    this.mainRegion?.nativeElement.focus()
+    this.mainRegion.nativeElement.focus()
   }
 
   private slotGroupHasContent(slotGroupName: string): Observable<boolean> {

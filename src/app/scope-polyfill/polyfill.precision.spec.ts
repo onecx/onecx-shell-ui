@@ -5,6 +5,7 @@ import {
   createSheet,
   firstPath,
   flushObservers,
+  rememberDomMembers,
   renderApp,
   scopedCss,
   trackObservers
@@ -23,8 +24,9 @@ async function renderParagraphWithSheet() {
 describe('scope polyfill precision mode without native @scope', () => {
   let disconnectObservers: () => void
 
+  beforeAll(() => installFakeCssRuleClasses())
+  beforeAll(() => rememberDomMembers())
   beforeAll(() => {
-    installFakeCssRuleClasses()
     disconnectObservers = trackObservers()
     applyPrecisionPolyfill()
   })

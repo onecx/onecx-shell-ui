@@ -1,4 +1,5 @@
 import { FakeStyleSheet } from './cssom.fake'
+import { rememberProperties } from './restore.fixtures'
 
 /** The scope root selector the Shell generates for an application. */
 export const scopeFrom = '[data-style-id="app"]:is([data-no-portal-layout-styles], [data-mfe-element])'
@@ -30,6 +31,16 @@ export function renderApp(content: string) {
 
 export function flushObservers() {
   return new Promise((resolve) => setTimeout(resolve))
+}
+
+/** Remembers the DOM members the polyfill overrides. Returns a function that puts the original ones back. */
+export function rememberDomMembers() {
+  const restoreElement = rememberProperties(HTMLElement.prototype, ['appendChild', 'className', 'classList'])
+  const restoreTokenList = rememberProperties(DOMTokenList.prototype, ['add', 'remove', 'replace', 'toggle'])
+  return () => {
+    restoreElement()
+    restoreTokenList()
+  }
 }
 
 /** Disconnects the observers created from now on, so none outlives its test. */

@@ -14,7 +14,7 @@ import { ShellTitleStrategy } from '../services/shell-title.strategy'
 export function provideShellUiLibraries() {
   return [
     provideTranslateService({
-      fallbackLang: 'en',
+      defaultLanguage: 'en',
       loader: provideTranslateLoader(OnecxTranslateLoader),
       missingTranslationHandler: provideMissingTranslationHandler(MultiLanguageMissingTranslationHandler)
     }),

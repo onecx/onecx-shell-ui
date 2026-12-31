@@ -1,6 +1,5 @@
 import { MutationData, OcxCSSStyleSheet, SelectorPresenceMap } from './data'
 import {
-  animationNameValueRegex,
   appendToUniqueSelectors,
   findSupportsRule,
   matchScope,
@@ -9,6 +8,7 @@ import {
   scopeFromToUniqueId,
   supportsConditionTextToScopeRuleText
 } from './utils'
+import { collectKeyframesNames, renameAnimationReferences } from './keyframes'
 import { constructOriginalSelector } from './original-selector'
 import { ScopedSheetUpdate } from './scoped-sheet-update'
 
@@ -35,7 +35,8 @@ export class CssStyleSheetHandler {
     ;(sheetWithSupportsRule as OcxCSSStyleSheet).ownerNode.ocxFrom = normalize(from)
     ;(sheetWithSupportsRule as OcxCSSStyleSheet).ownerNode.ocxTo = normalize(to)
     ;(sheetWithSupportsRule as OcxCSSStyleSheet).ownerNode.ocxScopeUniqueId = scopeFromToUniqueId(normalize(from))
-    ;(sheetWithSupportsRule as OcxCSSStyleSheet).ownerNode.ocxKeyFrames = []
+    // All names are known before the first rule is converted, so earlier rules can refer to later keyframes
+    ;(sheetWithSupportsRule as OcxCSSStyleSheet).ownerNode.ocxKeyFrames = collectKeyframesNames(supportsRule.cssRules)
 
     this.moveSupportsRulesToTopLevelAndApplyInitialScope(sheetWithSupportsRule as OcxCSSStyleSheet, supportsRule)
   }
@@ -95,7 +96,6 @@ export class CssStyleSheetHandler {
   }
 
   private static createSheetDefaultKeyframesRuleText(rule: CSSKeyframesRule, sheet: OcxCSSStyleSheet) {
-    sheet.ownerNode.ocxKeyFrames.push(rule.name)
     // Search for the name after the at-keyword, which a short name would otherwise match
     const nameStart = rule.cssText.indexOf(' ')
     const scopedName = this.applyScopeUniqueId(rule.name, sheet)
@@ -127,13 +127,9 @@ export class CssStyleSheetHandler {
   }
 
   private static applyAnimationChangesToCssText(cssText: string, sheet: OcxCSSStyleSheet) {
-    return cssText.replace(animationNameValueRegex, (match, p1) => {
-      let animationName = p1
-      if (sheet.ownerNode.ocxKeyFrames.includes(p1)) {
-        animationName = this.applyScopeUniqueId(animationName, sheet)
-      }
-      return `animation-name: ${animationName}`
-    })
+    return renameAnimationReferences(cssText, sheet.ownerNode.ocxKeyFrames, (name) =>
+      this.applyScopeUniqueId(name, sheet)
+    )
   }
 
   private static applyScopeUniqueId(text: string, sheet: OcxCSSStyleSheet) {

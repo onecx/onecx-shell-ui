@@ -148,6 +148,7 @@
                 "paths": [
                   "src/app/a11y/axe-helper.ts",
                   "src/app/scope-polyfill/cssom.fake.ts",
+                  "src/app/scope-polyfill/mutation-records.fixtures.ts",
                   "src/app/scope-polyfill/polyfill.fixtures.ts",
                   "src/app/scope-polyfill/restore.fixtures.ts",
                   "src/app/scope-polyfill/scoped-sheet.fixtures.ts",
@@ -367,6 +368,9 @@
     "src/app/shell/utils/styles/onecx-trigger-element.utils.ts": "Tracks the last element the user interacted with.",
     "src/app/shell/utils/styles/shared-styles-host-overwrites.utils.ts": "Tags Angular component styles with their app's style id.",
     "src/app/shell/utils/styles/style-data.utils.ts": "Marks elements and wrappers with app style data.",
+    "src/app/scope-polyfill/mutation-records.fixtures.ts": "Records real DOM mutations for polyfill specs.",
+    "src/scope-polyfill/keyframes.ts": "Renames scoped keyframes and their animation references.",
+    "src/scope-polyfill/mutation-nodes.ts": "Maps mutation records to the changed elements.",
     "src/scope-polyfill/class-change-overrides.ts": "Reports class changes of HTML elements to the precision mode.",
     "src/scope-polyfill/polyfill.ts": "Precision and performance modes of the CSS scope polyfill.",
     "src/scope-polyfill/css-style-sheet-updater.ts": "Rewrites @scope rules into plain selectors per stylesheet.",

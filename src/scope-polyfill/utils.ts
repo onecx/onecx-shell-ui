@@ -26,26 +26,8 @@ export const portalLayoutStylesSheetId = `[${dataStyleIdAttribute}]:not([${dataN
 export const dynamicPortalLayoutStylesSheetId = `body>:not([${dataNoPortalLayoutStylesAttribute}])`
 export const shellStylesSheetId = `[${dataStyleIdAttribute}="${shellScopeId}"]`
 
-export const animationNameValueRegex = /animation-name:\s*([^;]*)/
 const everythingNotACharacterOrNumberRegex = /[^a-zA-Z0-9-]/g
 const pseudoElementsRegex = /::[a-zA-Z-]*[\s{:]?/g
-/**
- * Maps mutationRecord list to unique nodes that were changed
- */
-export function mutationListToUniqueNodes(mutationList: MutationRecord[]) {
-  const set = new Set<Element>()
-  for (const mutation of mutationList) {
-    let nodes: Element[] = []
-    if (mutation.type === 'attributes') nodes = attributeMutationToNodes(mutation)
-    else {
-      nodes = childMutationToNodes(mutation)
-    }
-
-    nodes.forEach((node) => set.add(node))
-  }
-  return Array.from(set)
-}
-
 /**
  * Returns if style sheet has a supports rule that stands for a scope
  */
@@ -57,7 +39,13 @@ export function containsSupportsRule(sheet: CSSStyleSheet) {
  * Returns the first supports rule standing for a scope, ignoring ordinary ones
  */
 export function findSupportsRule(sheet: CSSStyleSheet) {
-  return Array.from(sheet.cssRules).find(isScopeSupportsRule)
+  try {
+    return Array.from(sheet.cssRules).find(isScopeSupportsRule)
+  } catch (error) {
+    // A sheet that does not let its rules be read, e.g. of another origin or still loading, cannot be scoped
+    if (error instanceof DOMException) return undefined
+    throw error
+  }
 }
 
 function isScopeSupportsRule(rule: CSSRule): rule is CSSSupportsRule {
@@ -186,7 +174,10 @@ export function nodeToStyleIdSelectors(node: HTMLElement) {
   const appStyles = `[${dataStyleIdAttribute}="${styleId}"]:is([${dataNoPortalLayoutStylesAttribute}], [${dataMfeElementAttribute}])`
   const primengAppStyles = `[${dataStyleIdAttribute}="${styleId}"][${dataNoPortalLayoutStylesAttribute}]`
 
-  return noPortalLayoutStyles ? [appStyles, primengAppStyles] : [appStyles, portalLayoutStylesSheetId]
+  // The shell scopes the styles it wraps for an application by the style id alone
+  const wrappedAppStyles = `[${dataStyleIdAttribute}="${styleId}"]`
+
+  return [wrappedAppStyles, appStyles, noPortalLayoutStyles ? primengAppStyles : portalLayoutStylesSheetId]
 }
 
 /**
@@ -201,56 +192,6 @@ export function scopeFromToUniqueId(from: string) {
 
   const styleIdMatch = /\[data-style-id="([^"]+)"/.exec(from)
   return styleIdMatch ? styleIdMatch[1].replace(everythingNotACharacterOrNumberRegex, '-') : ''
-}
-
-/**
- * Map mutation type 'attribute' to elements
- */
-function attributeMutationToNodes(mutation: MutationRecord): Element[] {
-  return takeTargeNodeParentIfExistElseTargetNode(mutation)
-}
-
-/**
- * Map mutation type 'children' to elements
- */
-function childMutationToNodes(mutation: MutationRecord) {
-  if (mutation.target === document.body) {
-    return bodyMutationToNodes(mutation)
-  }
-
-  const nodes = mutation.addedNodes.length > 0 ? mutationWithAddedNodesToNodes(mutation) : []
-  return [...nodes, ...mutationWithRemovedNodesToNodes(mutation)]
-}
-
-/**
- * Map mutation made to body element to elements
- */
-function bodyMutationToNodes(mutation: MutationRecord) {
-  return [...Array.from(mutation.addedNodes), ...Array.from(mutation.removedNodes)].filter(
-    (node): node is Element => node.nodeType === Node.ELEMENT_NODE
-  )
-}
-
-/**
- * Map mutation with added nodes to elements
- */
-function mutationWithAddedNodesToNodes(mutation: MutationRecord) {
-  return takeTargeNodeParentIfExistElseTargetNode(mutation)
-}
-
-/**
- * Map mutation with removed nodes to elements
- */
-function mutationWithRemovedNodesToNodes(mutation: MutationRecord) {
-  return Array.from(mutation.removedNodes).filter((n): n is Element => n.nodeType === Node.ELEMENT_NODE)
-}
-
-/**
- * Returns mutation's target node parent or target node
- */
-function takeTargeNodeParentIfExistElseTargetNode(mutation: MutationRecord) {
-  const node = mutation.target.parentElement ?? mutation.target
-  return node.nodeType === Node.ELEMENT_NODE ? [node as Element] : []
 }
 
 /**

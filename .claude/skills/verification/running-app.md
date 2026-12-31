@@ -72,12 +72,7 @@ git diff --merge-base origin/main --name-only | grep -q '^src/scope-polyfill/' &
   ```
 
   Every line that starts with `PASS` or `FAIL` must start with `PASS`, including `PASS polyfill: …`.
-  **Known failure:** the `PRECISION` run fails on `origin/main` with `':lang(yi)))' is not a valid selector`.
-  If the first `FAIL` is `shell start` and its lines contain `':lang(yi)))' is not a valid selector`, ignore the
-  exit code, every `FAIL` and every `uncaught:` or `unexpected console:` line of the `PRECISION` run, including the
-  timeouts of the apps. Write "PRECISION: not checked, known failure" under "Not checked" and go on.
-  A marker that is missing because of this failure: do not do item e for it, write it under "Not checked" with the
-  reason "PRECISION known failure". This one failure does not need a person. Any other `FAIL`: see "Reading the result".
+  A line that starts with `FAIL`: see "Reading the result".
 
 d. Each marker must show up as a line that contains `console: VERIFY <file> #<number>`. A missing marker means that
 line did not run.
@@ -140,7 +135,7 @@ the pull request. Never write that it was tested.
   [known-console-errors.mjs](shell-mock/known-console-errors.mjs).
 - `unexpected console:` lines fail the run. Run the same ids on a build of `origin/main`. The line is not there: fix the
   cause. The line is also there: do not fix it, stop and ask a person. Do not add the error to the list: only a person
-  decides that. Exception: the `PRECISION` known failure above.
+  decides that.
 - A line `not mocked: <method> <path>` for an endpoint your change calls: add an answer to `handlers` in
   `shell-mock/bff.mjs` and repeat the run. Keep the answer and commit it with your change, after item h. This is part of
   your change, not a test change.

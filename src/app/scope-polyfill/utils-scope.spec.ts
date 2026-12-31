@@ -1,5 +1,4 @@
 import {
-  animationNameValueRegex,
   dynamicPortalLayoutStylesSheetId,
   matchScope,
   nodeToStyleIdSelectors,
@@ -36,14 +35,6 @@ describe('scope polyfill scope utils', () => {
     })
   })
 
-  describe('animationNameValueRegex', () => {
-    it('given a declaration block, when matched, then captures the animation name only', () => {
-      const match = animationNameValueRegex.exec('color: red; animation-name: spin; top: 0;')
-
-      expect(match?.[1]).toBe('spin')
-    })
-  })
-
   describe('supportsConditionTextToScopeRuleText', () => {
     it('given a wrapped condition, when converted, then removes the outer braces', () => {
       expect(supportsConditionTextToScopeRuleText('(@scope (.a) to (.b))')).toBe('@scope (.a) to (.b)')
@@ -71,6 +62,7 @@ describe('scope polyfill scope utils', () => {
       const selectors = nodeToStyleIdSelectors(styleNode({ 'data-style-id': 'app' }))
 
       expect(selectors).toEqual([
+        '[data-style-id="app"]',
         '[data-style-id="app"]:is([data-no-portal-layout-styles], [data-mfe-element])',
         portalLayoutStylesSheetId
       ])
@@ -80,6 +72,7 @@ describe('scope polyfill scope utils', () => {
       const node = styleNode({ 'data-style-id': 'app', 'data-no-portal-layout-styles': '' })
 
       expect(nodeToStyleIdSelectors(node)).toEqual([
+        '[data-style-id="app"]',
         '[data-style-id="app"]:is([data-no-portal-layout-styles], [data-mfe-element])',
         '[data-style-id="app"][data-no-portal-layout-styles]'
       ])

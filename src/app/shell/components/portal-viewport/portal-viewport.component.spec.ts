@@ -1,6 +1,10 @@
+import { TestBed } from '@angular/core/testing'
+import { By } from '@angular/platform-browser'
+import { SlotService } from '@onecx/angular-remote-components'
 import { UserProfile } from '@onecx/integration-interface'
 
-import { createViewport, renderViewport } from './portal-viewport.harness'
+import { SlotGroupComponent } from '../slot-group/slot-group.component'
+import { createViewport, renderViewport, SlotServiceStub } from './portal-viewport.harness'
 
 describe('PortalViewportComponent', () => {
   afterEach(() => {
@@ -67,5 +71,46 @@ describe('PortalViewportComponent', () => {
     component.slotHeaderOutputs.imageLoadingFailed.emit(true)
 
     expect(component.themeLogoLoadingFailed).toBe(true)
+  })
+
+  it('given a new viewport, when no logo failed, then the logo failure is not remembered', () => {
+    const { component } = createViewport()
+
+    expect(component.themeLogoLoadingFailed).toBe(false)
+  })
+
+  it('given a rendered theme, when the header is shown, then its slot group styles the logo image', () => {
+    const { fixture } = renderViewport({ theme: { name: 'theme' } })
+
+    const header = fixture.debugElement
+      .queryAll(By.directive(SlotGroupComponent))
+      .find((group) => group.componentInstance.name() === 'onecx-shell-header')
+
+    expect(header?.componentInstance.slotInputs()).toEqual({
+      imageStyleClass: 'max-h-3rem max-w-9rem vertical-align-middle'
+    })
+  })
+
+  it('given a slot group observed twice, when its content changes in between, then the later observer only gets the latest state', () => {
+    const { component } = createViewport()
+    const slots = TestBed.inject(SlotService) as unknown as SlotServiceStub
+    const late: boolean[] = []
+    component.headerHasContent$.subscribe()
+    slots.slotsWithContent$.next(['onecx-shell-header.start'])
+    slots.slotsWithContent$.next([])
+
+    component.headerHasContent$.subscribe((hasContent) => late.push(hasContent))
+
+    expect(late).toEqual([false])
+  })
+
+  it('given an observed slot group, when nobody observes it any more, then the slot service is not observed either', () => {
+    const { component } = createViewport()
+    const slots = TestBed.inject(SlotService) as unknown as SlotServiceStub
+    const subscription = component.headerHasContent$.subscribe()
+
+    subscription.unsubscribe()
+
+    expect(slots.slotsWithContent$.observed).toBe(false)
   })
 })

@@ -61,7 +61,7 @@ export class SlotGroupComponent implements OnInit, OnDestroy {
     const baseClasses = directionClasses[this.direction()]
     const customClasses = normalizeClassesToString(this.slotGroupClasses())
 
-    return `${baseClasses} ${customClasses}`.trim()
+    return `${baseClasses} ${customClasses}`
   })
 
   // Compute slot classes with direction
@@ -76,7 +76,7 @@ export class SlotGroupComponent implements OnInit, OnDestroy {
     const baseClasses = directionClasses[this.direction()]
     const customClasses = normalizeClassesToString(this.slotClasses())
 
-    return `${baseClasses} ${customClasses}`.trim()
+    return `${baseClasses} ${customClasses}`
   })
 
   // we need to control one input of the slots individually later

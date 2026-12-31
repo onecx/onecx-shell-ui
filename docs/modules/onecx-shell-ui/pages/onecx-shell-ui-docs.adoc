@@ -401,6 +401,8 @@ include::shell-version-info.adoc[]
 
 include::module-federation-runtime-plugin.adoc[]
 
+include::application-styles.adoc[]
+
 === Focus ring baseline
 
 The shell ships a global focus-ring baseline (`focus-ring.scss`, part of `global-styles`) for keyboard focus (`:focus-visible`) on links, buttons, form controls and elements with a `tabindex`. It is defined with `:where()` and therefore has lowest specificity (one pseudo-class): any focus style of a remote application or component overrides it. A remote rule written at the same specificity, such as a single class like `.p-button:focus-visible`, ties with the baseline and wins by stylesheet order: the shell's global styles load once at startup, so a stylesheet a remote adds afterwards overrides the ring.

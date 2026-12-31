@@ -26,7 +26,7 @@ import { appRoutes, MFE_ROUTE_DATA_KEY } from 'src/app/app.routes'
 import { Route as BffGeneratedRoute, PathMatch, PermissionBffService, Technologies } from 'src/app/shared/generated'
 
 import { WebcomponentLoaderModule } from '../web-component-loader/webcomponent-loader.module'
-import { updateStylesForMfeChange } from '@onecx/angular-utils/style'
+import { updateAppStyles } from '../utils/styles/app-styles.utils'
 import { HttpClient } from '@angular/common/http'
 import { PermissionsCacheService } from './permissions-cache.service'
 import { toLoadRemoteEntryOptions } from '@onecx/angular-utils'
@@ -139,8 +139,11 @@ export class RoutesService {
   }
 
   private async updateAppEnvironment(r: BffGeneratedRoute, joinedBaseUrl: string): Promise<boolean> {
-    this.updateAppStyles(r).catch((err) => console.error(err))
-    return this.updateAppState(r, joinedBaseUrl)
+    const [isActivated] = await Promise.all([
+      this.updateAppState(r, joinedBaseUrl),
+      updateAppStyles(r, this.httpClient, this.configurationService).catch((err) => console.error(err))
+    ])
+    return isActivated
   }
 
   private async updateAppState(r: BffGeneratedRoute, joinedBaseUrl: string): Promise<boolean> {
@@ -164,10 +167,6 @@ export class RoutesService {
       }
     }
     return true
-  }
-
-  private async updateAppStyles(r: BffGeneratedRoute) {
-    await updateStylesForMfeChange(r.productName, r.appId, this.httpClient, r.url)
   }
 
   private async updateMfeInfo(r: BffGeneratedRoute, joinedBaseUrl: string) {

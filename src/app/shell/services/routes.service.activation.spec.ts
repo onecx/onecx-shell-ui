@@ -136,4 +136,32 @@ describe('RoutesService application activation', () => {
     expect(harness.appState.currentMfe$.getValue()?.remoteBaseUrl).toBe(route.url)
     consoleError.mockRestore()
   })
+
+  it('given styles that are still loading, when activated, then the activation waits for them', async () => {
+    let finishStyles!: () => void
+    updateStyles.mockReturnValue(new Promise<void>((resolve) => (finishStyles = resolve)))
+    const completed = vi.fn()
+
+    const activation = harness.activate('admin/welcome').then(completed)
+    await vi.waitFor(() => expect(harness.appState.currentMfe$.getValue()?.remoteBaseUrl).toBe(route.url))
+    await new Promise((resolve) => setTimeout(resolve))
+
+    expect(completed).not.toHaveBeenCalled()
+    finishStyles()
+    await activation
+    expect(completed).toHaveBeenCalledWith(true)
+  })
+
+  it('given styles that never load, when activated, then a timeout is logged and the activation succeeds', async () => {
+    vi.useFakeTimers()
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    updateStyles.mockReturnValue(new Promise<void>(() => undefined))
+
+    const activation = harness.activate('admin/welcome')
+    await vi.advanceTimersByTimeAsync(5000)
+
+    await expect(activation).resolves.toBe(true)
+    expect(consoleError).toHaveBeenCalledWith(new Error(`The styles of ${route.appId} did not load within 5000 ms`))
+    vi.useRealTimers()
+  })
 })

@@ -116,6 +116,7 @@
                     "paths": [
                       "src/app/shell/utils/styles/shell-styles.utils.ts",
                       "src/app/shell/utils/styles/legacy-style.utils.ts",
+                      "src/app/shell/utils/styles/app-styles.utils.ts",
                       "src/app/shell/utils/styles/runtime-style.utils.ts",
                       "src/app/shell/utils/styles/stylesheet-asset-url.interceptor.ts"
                     ]
@@ -361,6 +362,7 @@
     "src/app/remotes/shell-toast/toast-policy.ts": "How long toasts stay, by severity.",
     "src/app/shell/utils/styles/shell-styles.utils.ts": "Fetches and scopes the shell's own stylesheet.",
     "src/app/shell/utils/styles/legacy-style.utils.ts": "Fetches and scopes legacy portal layout styles.",
+    "src/app/shell/utils/styles/app-styles.utils.ts": "Loads application styles with a configurable timeout.",
     "src/app/shell/utils/styles/runtime-style.utils.ts": "Resolves hashed style bundle URLs and fetches CSS.",
     "src/app/shell/utils/styles/stylesheet-asset-url.interceptor.ts": "Rewrites relative asset URLs in fetched stylesheets.",
     "src/app/shell/utils/styles/body-overwrites.utils.ts": "Wraps elements apps append to body with style data.",

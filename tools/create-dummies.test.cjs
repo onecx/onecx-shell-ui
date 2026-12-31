@@ -51,6 +51,20 @@ test('given exported subpaths, when run, then each is imported after its package
   )
 })
 
+test('given a string exports field, when run, then only the package itself is imported', () => {
+  const result = run(preloader({ dep: '1' }, installed('dep', { exports: './index.js' })))
+
+  assert.equal(result.dummy, 'import("dep");\nexport default {};\n')
+})
+
+test('given exports without subpath keys, when run, then only the packages themselves are imported', () => {
+  const extra = { ...installed('list', { exports: ['./a.js', './b.js'] }), ...installed('none', { exports: null }) }
+  const result = run(preloader({ list: '1', none: '1' }, extra))
+
+  assert.equal(result.dummy, 'import("list");\nimport("none");\nexport default {};\n')
+  assert.equal(result.stderr, '')
+})
+
 test('given blacklisted packages and subpaths, when run, then they are not imported', () => {
   const exports = { './upgrade': './u.js', './http': './h.js' }
   const result = run(

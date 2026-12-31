@@ -1,3 +1,12 @@
+import { resolve } from 'node:path'
+
+// The same loader as the shell uses: it fails the build if Angular cannot be patched
+export const angularSourcePatchRule = {
+  test: /[/\\]node_modules[/\\]@angular[/\\]platform-browser[/\\]/,
+  enforce: 'pre' as const,
+  loader: resolve(__dirname, '../source-patch.loader.js')
+}
+
 export interface PreloaderModuleRule {
   test: (module: { resource?: string }) => boolean
   operations: unknown[]
@@ -37,24 +46,6 @@ function createPrimeNgModifyPlugin(options: PreloaderWebpackOptions): unknown {
   })
 }
 
-function createAngularCoreModifyPlugin(options: PreloaderWebpackOptions): unknown {
-  const { ModifySourcePlugin, ReplaceOperation } = options
-  return new ModifySourcePlugin({
-    rules: [
-      {
-        test: (module: { resource?: string }) => Boolean(module.resource?.includes('@angular/platform-browser')),
-        operations: [
-          new ReplaceOperation(
-            'all',
-            "this\\.doc\\.createElement\\(\\'style\\'",
-            "this.doc.createElementFromSharedStylesHost({'this': this, 'arguments': Array.from(arguments)},'style'"
-          )
-        ]
-      }
-    ]
-  })
-}
-
 function toPreloaderConfig(webpackConfig: any, options: PreloaderWebpackOptions, modifyPlugins: unknown[]) {
   const { devtool = 'source-map' } = options
   return {
@@ -69,6 +60,7 @@ function toPreloaderConfig(webpackConfig: any, options: PreloaderWebpackOptions,
     },
     module: {
       ...webpackConfig.module,
+      rules: [...(webpackConfig.module?.rules ?? []), angularSourcePatchRule],
       parser: {
         ...webpackConfig.module?.parser,
         javascript: { ...webpackConfig.module?.parser?.javascript, importMeta: false }
@@ -78,7 +70,7 @@ function toPreloaderConfig(webpackConfig: any, options: PreloaderWebpackOptions,
 }
 
 export function createPreloaderWebpackConfig(options: PreloaderWebpackOptions) {
-  const modifyPlugins = [createPrimeNgModifyPlugin(options), createAngularCoreModifyPlugin(options)]
+  const modifyPlugins = [createPrimeNgModifyPlugin(options)]
   const { shareScope = 'default' } = options
   return async function (baseConfig: any) {
     const withMf = await options.withModuleFederation(options.config, { shareScope })

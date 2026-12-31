@@ -106,18 +106,18 @@ describe('updateRequiredWrappingStyles', () => {
     expect(style.dataset[MARKED_FOR_WRAPPING]).toBeUndefined()
   })
 
-  it('given native scope support, when an unscoped style is processed, then it is replaced by a scoped one', () => {
+  it('given native scope support, when an unscoped style is processed, then the same element is scoped', () => {
     enableNativeScopeSupport()
     const style = createMarkedStyle('html, :root { color: red; }')
 
     updateRequiredWrappingStyles(addToHead(style))
 
-    expect(headStyle()).not.toBe(style)
+    expect(headStyle()).toBe(style)
     expect(headStyle()?.textContent?.trim().startsWith(scopeRule)).toBe(true)
     expect(headStyle()?.textContent).toContain(':scope, :scope { color: red; }')
   })
 
-  it('given a style with data attributes, when it is wrapped, then they move to the new style', () => {
+  it('given a style with data attributes, when it is wrapped, then it keeps them', () => {
     enableNativeScopeSupport()
     const style = createMarkedStyle('body {}')
     style.dataset['source'] = 'test'
@@ -146,6 +146,7 @@ describe('updateRequiredWrappingStyles', () => {
     updateRequiredWrappingStyles(addToHead(style))
 
     expect(headStyle()).toBe(style)
+    expect(style.textContent).toBe(`${scopeRule} {}`)
     expect(style.dataset[MARKED_AS_WRAPPED]).toBe('')
   })
 
@@ -155,6 +156,7 @@ describe('updateRequiredWrappingStyles', () => {
     updateRequiredWrappingStyles(addToHead(style))
 
     expect(headStyle()).toBe(style)
+    expect(style.textContent).toBe(`@supports(${scopeRule}) {}`)
     expect(style.dataset[MARKED_AS_WRAPPED]).toBe('')
   })
 })

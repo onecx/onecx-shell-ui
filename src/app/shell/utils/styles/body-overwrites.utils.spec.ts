@@ -33,6 +33,8 @@ function resetBodyOverwrites() {
 function cleanupBodyOverwrites() {
   Reflect.deleteProperty(document.body, 'appendChild')
   Reflect.deleteProperty(document.body, 'removeChild')
+  Reflect.deleteProperty(document.body, 'insertBefore')
+  Reflect.deleteProperty(document.body, 'replaceChild')
   setNativeScopeSupport(false)
 }
 
@@ -98,8 +100,9 @@ describe('body style wrapper lifecycle', () => {
     ensureBodyChangesIncludeStyleData(undefined)
     const child = document.createElement('main')
 
-    const wrapper = document.body.appendChild(child) as HTMLElement
+    document.body.appendChild(child)
 
+    const wrapper = document.body.lastElementChild as HTMLElement
     expect(wrapper).not.toBe(child)
     expect(wrapper.dataset[dataStyleIdKey]).toBeUndefined()
     expect(child.parentElement).toBe(wrapper)
@@ -271,8 +274,9 @@ describe('precision polyfill updates', () => {
     silenceWarnings()
     ensureBodyChangesIncludeStyleData(POLYFILL_SCOPE_MODE.PRECISION)
 
-    const wrapper = document.body.appendChild(document.createElement('div'))
+    document.body.appendChild(document.createElement('div'))
 
+    const wrapper = document.body.lastElementChild
     expect(updateStyleSheets).toHaveBeenCalledWith([
       expect.objectContaining({ type: 'childList', target: document.body, addedNodes: [wrapper] })
     ])

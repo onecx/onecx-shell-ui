@@ -17,9 +17,8 @@ export function updateRequiredWrappingStyles(mutationList: MutationRecord[]) {
     .filter(doesStyleRequireWrapping)
 
   newStyleNodesRequiringWrapping.forEach((styleElement) => {
-    const markedForWrapping = styleElement.dataset[MARKED_FOR_WRAPPING]
-    // The marker is gone if the same style was reported twice.
-    if (markedForWrapping) replaceAndWrapStyle(styleElement, markedForWrapping)
+    // The marker is gone if the same style was reported twice: it is marked as wrapped then, so it stays as it is.
+    wrapStyleInPlace(styleElement, styleElement.dataset[MARKED_FOR_WRAPPING] as string)
   })
 }
 
@@ -51,50 +50,43 @@ function markAsWrapped(styleElement: HTMLStyleElement) {
 }
 
 /**
- * Replaces and wraps style content with scope rule.
- * @param styleElement - style element to replace
+ * Wraps the content of the style element with a scope rule. The element is rewritten in place, because Angular keeps a
+ * reference to it and removes it when the last component using it is destroyed.
+ * @param styleElement - style element to wrap
  * @param styleId - style id to use for wrapping
  * @returns {void}
  */
-function replaceAndWrapStyle(styleElement: HTMLStyleElement, styleId: string) {
+function wrapStyleInPlace(styleElement: HTMLStyleElement, styleId: string) {
   if (!styleElement.textContent || isStyleWrapped(styleElement, styleId)) {
     markAsWrapped(styleElement)
     return
   }
 
-  const newStyleElement = createScopedStyleElement(styleElement.textContent, styleId)
-
-  copyDataset(styleElement.dataset, newStyleElement.dataset)
-  markAsWrapped(newStyleElement)
-
-  styleElement.replaceWith(newStyleElement)
+  setScopedContent(styleElement, styleElement.textContent, styleId)
+  markAsWrapped(styleElement)
 }
 
 /**
- * Creates a style element with the content wrapped by a scope rule, or by a supports rule if scope rules are not supported.
+ * Sets the css wrapped by a scope rule, or by a supports rule if scope rules are not supported, as content of the style element.
+ * @param styleElement - style element to write to
  * @param css - style content to wrap
  * @param styleId - style id to use for wrapping
- * @returns new style element
  */
-function createScopedStyleElement(css: string, styleId: string): HTMLStyleElement {
-  const newStyleElement = document.createElement('style')
+function setScopedContent(styleElement: HTMLStyleElement, css: string, styleId: string) {
   if (isCssScopeRuleSupported()) {
-    const content = `
+    styleElement.textContent = `
       @scope([${dataStyleIdAttribute}="${styleId}"]) to ([${dataStyleIsolationAttribute}]) {
         ${replaceRootAndHtmlWithScope(css)}
       }
       `
-    newStyleElement.appendChild(document.createTextNode(content))
-  } else {
-    const content = `
+    return
+  }
+  ;(styleElement as any).onecxOriginalCss = css
+  styleElement.textContent = `
       @supports(@scope([${dataStyleIdAttribute}="${styleId}"]) to ([${dataStyleIsolationAttribute}])) {
         ${replaceRootAndHtmlWithScope(css)}
       }
       `
-    newStyleElement.appendChild(document.createTextNode(content))
-    ;(newStyleElement as any).onecxOriginalCss = css
-  }
-  return newStyleElement
 }
 
 /**
@@ -118,15 +110,4 @@ function isStyleWrapped(styleElement: HTMLStyleElement, styleId: string): boolea
   } else {
     return styleElement.textContent.includes(`@supports(@scope([${dataStyleIdAttribute}="${styleId}"]`)
   }
-}
-
-/**
- * Copies dataset from source to target.
- * @param source - source dataset
- * @param target - target dataset
- */
-function copyDataset(source: DOMStringMap, target: DOMStringMap) {
-  Object.keys(source).forEach((key) => {
-    target[key] = source[key]
-  })
 }

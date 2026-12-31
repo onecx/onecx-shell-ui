@@ -1,6 +1,15 @@
 import { inject, Injectable } from '@angular/core'
 import { Location } from '@angular/common'
-import { NavigationCancel, NavigationEnd, NavigationError, NavigationSkipped, Route, Router } from '@angular/router'
+import {
+  Event,
+  NavigationCancel,
+  NavigationCancellationCode,
+  NavigationEnd,
+  NavigationError,
+  NavigationSkipped,
+  Route,
+  Router
+} from '@angular/router'
 import { BehaviorSubject, filter, firstValueFrom, map } from 'rxjs'
 import { loadRemote, registerRemotes } from '@module-federation/enhanced/runtime'
 
@@ -29,6 +38,13 @@ export const DEFAULT_CATCH_ALL_ROUTE: Route = {
 }
 
 const NAVIGATION_END_EVENTS = [NavigationEnd, NavigationSkipped, NavigationCancel, NavigationError]
+// After these cancellations another navigation is running, whose application must not be rendered too early
+const FOLLOW_UP_CODES = [NavigationCancellationCode.SupersededByNewNavigation, NavigationCancellationCode.Redirect]
+
+const isLastNavigationEvent = (event: Event) => {
+  if (event instanceof NavigationCancel && FOLLOW_UP_CODES.some((code) => code === event.code)) return false
+  return NAVIGATION_END_EVENTS.some((endEvent) => event instanceof endEvent)
+}
 
 type WorkspaceRoute = Route & { path: string }
 
@@ -51,7 +67,7 @@ export class RoutesService {
   constructor() {
     this.router.events
       .pipe(
-        filter((e) => NAVIGATION_END_EVENTS.some((endEvent) => e instanceof endEvent)),
+        filter(isLastNavigationEvent),
         map(() => true)
       )
       .subscribe(this.showContent$)

@@ -1,9 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
-import { toSignal } from '@angular/core/rxjs-interop'
 import { Location } from '@angular/common'
 import { ActivatedRoute } from '@angular/router'
 import { TranslateModule } from '@ngx-translate/core'
-import { map } from 'rxjs'
 
 import { getLocation } from '@onecx/accelerator'
 
@@ -18,7 +16,7 @@ import { getLocation } from '@onecx/accelerator'
         <p class="mb-1">{{ 'ERROR_PAGE.DETAILS' | translate }}</p>
         <p>
           <span class="font-bold"> {{ 'ERROR_PAGE.REQUESTED_PAGE' | translate }} </span>
-          <i>{{ requestedApplicationPath() }}</i>
+          <i>{{ requestedApplicationPath }}</i>
         </p>
       </div>
       <button
@@ -35,18 +33,21 @@ import { getLocation } from '@onecx/accelerator'
   `
 })
 export class ErrorPageComponent {
+  requestedApplicationPath = ''
+
   private readonly route: ActivatedRoute = inject(ActivatedRoute)
 
-  // A stream, not the snapshot: the router reuses this page for the next failure
-  readonly requestedApplicationPath = toSignal(
-    this.route.paramMap.pipe(map((params) => params.get('requestedApplicationPath') ?? '')),
-    { requireSync: true }
-  )
+  constructor() {
+    // A stream, not the snapshot: the router reuses this page for the next failure
+    this.route.paramMap.subscribe((params) => {
+      this.requestedApplicationPath = params.get('requestedApplicationPath') ?? ''
+    })
+  }
 
   public onReloadPage() {
     const pageLocation = getLocation()
     const reloadBaseUrl = Location.joinWithSlash(pageLocation.origin, pageLocation.deploymentPath)
-    const reloadHref = Location.joinWithSlash(reloadBaseUrl, this.requestedApplicationPath())
+    const reloadHref = Location.joinWithSlash(reloadBaseUrl, this.requestedApplicationPath)
     globalThis.location.href = reloadHref
   }
 }

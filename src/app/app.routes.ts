@@ -25,5 +25,16 @@ export const appRoutes: Route[] = [
     resolve: { preloaders: loadAvailablePreloaders },
     loadChildren: () => import('src/app/about/about.module').then((m) => m.AboutModule),
     title: 'PAGE_TITLES.ABOUT'
+  },
+  {
+    // No workspace routes are loaded on internal shell routes, so they need their own catch-all
+    path: internalShellRoute,
+    children: [
+      {
+        path: '**',
+        loadChildren: () => import('src/app/not-found/not-found.module').then((m) => m.NotFoundModule),
+        title: 'PAGE_TITLES.NOT_FOUND'
+      }
+    ]
   }
 ]

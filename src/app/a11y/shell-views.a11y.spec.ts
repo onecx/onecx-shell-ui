@@ -1,6 +1,6 @@
 import { Provider } from '@angular/core'
 import { ComponentFixture, TestBed } from '@angular/core/testing'
-import { ActivatedRoute, provideRouter } from '@angular/router'
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router'
 import { BehaviorSubject, of } from 'rxjs'
 
 import { AppStateService } from '@onecx/angular-integration-interface'
@@ -126,7 +126,10 @@ describe('Shell views accessibility (axe)', () => {
     'given a requested path, when the generic error page is rendered, then it has a heading and no violations',
     async () => {
       const element = await render(ErrorPageComponent, [
-        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => 'some/path' } } } }
+        {
+          provide: ActivatedRoute,
+          useValue: { paramMap: of(convertToParamMap({ requestedApplicationPath: 'some/path' })) }
+        }
       ])
       expectSingleH1(element)
       await expectNoA11yViolations(element)

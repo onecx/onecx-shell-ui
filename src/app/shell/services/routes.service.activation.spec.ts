@@ -136,4 +136,19 @@ describe('RoutesService application activation', () => {
     expect(harness.appState.currentMfe$.getValue()?.remoteBaseUrl).toBe(route.url)
     consoleError.mockRestore()
   })
+
+  it('given styles that are still loading, when activated, then the activation waits for them', async () => {
+    let finishStyles!: () => void
+    updateStyles.mockReturnValue(new Promise<void>((resolve) => (finishStyles = resolve)))
+    const completed = vi.fn()
+
+    const activation = harness.activate('admin/welcome').then(completed)
+    await vi.waitFor(() => expect(harness.appState.currentMfe$.getValue()?.remoteBaseUrl).toBe(route.url))
+    await new Promise((resolve) => setTimeout(resolve))
+
+    expect(completed).not.toHaveBeenCalled()
+    finishStyles()
+    await activation
+    expect(completed).toHaveBeenCalledWith(true)
+  })
 })

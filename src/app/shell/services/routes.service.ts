@@ -139,8 +139,11 @@ export class RoutesService {
   }
 
   private async updateAppEnvironment(r: BffGeneratedRoute, joinedBaseUrl: string): Promise<boolean> {
-    this.updateAppStyles(r).catch((err) => console.error(err))
-    return this.updateAppState(r, joinedBaseUrl)
+    const [isActivated] = await Promise.all([
+      this.updateAppState(r, joinedBaseUrl),
+      this.updateAppStyles(r).catch((err) => console.error(err))
+    ])
+    return isActivated
   }
 
   private async updateAppState(r: BffGeneratedRoute, joinedBaseUrl: string): Promise<boolean> {

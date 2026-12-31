@@ -45,7 +45,7 @@ const FOLLOW_UP_CODES: (NavigationCancellationCode | undefined)[] = [
 ]
 
 const isLastNavigationEvent = (event: Event) => {
-  if (event instanceof NavigationCancel && FOLLOW_UP_CODES.includes(event.code)) return false
+  if (event instanceof NavigationCancel && FOLLOW_UP_CODES.has(event.code)) return false
   return NAVIGATION_END_EVENTS.some((endEvent) => event instanceof endEvent)
 }
 

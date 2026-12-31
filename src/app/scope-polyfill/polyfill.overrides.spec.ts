@@ -1,6 +1,14 @@
 import { overrideHtmlElementAppendAndClassChanges } from 'src/scope-polyfill/polyfill'
 import { FakeStyleSheet, installFakeCssRuleClasses } from './cssom.fake'
-import { createSheet, firstPath, asStyleSheetList, renderApp, scopedCss, secondPath } from './polyfill.fixtures'
+import {
+  createSheet,
+  firstPath,
+  asStyleSheetList,
+  rememberDomMembers,
+  renderApp,
+  scopedCss,
+  secondPath
+} from './polyfill.fixtures'
 
 const firstOnly = `.a:where(${firstPath}) {color: red;}`
 const secondOnly = `.a:where(${secondPath}) {color: red;}`
@@ -13,10 +21,9 @@ describe('scope polyfill DOM overrides', () => {
     return Array.from(renderApp(content).children) as HTMLElement[]
   }
 
-  beforeAll(() => {
-    installFakeCssRuleClasses()
-    overrideHtmlElementAppendAndClassChanges()
-  })
+  beforeAll(() => installFakeCssRuleClasses())
+  beforeAll(() => rememberDomMembers())
+  beforeAll(() => overrideHtmlElementAppendAndClassChanges())
 
   beforeEach(() => {
     sheet = createSheet(scopedCss('.a {color: red;}'))

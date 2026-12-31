@@ -1,3 +1,5 @@
+import { rememberProperties } from './restore.fixtures'
+
 /**
  * Minimal CSSOM stand-in for browsers' constructable rules. jsdom neither exposes the grouping rule classes
  * nor parses nested style rules, both of which the scope polyfill relies on.
@@ -128,13 +130,17 @@ export class FakeStyleSheet {
   }
 }
 
+/** Installs the fake rule classes. Returns a function that puts back what was there before. */
 export function installFakeCssRuleClasses() {
-  Object.assign(globalThis, {
+  const fakes = {
     CSSSupportsRule: FakeSupportsRule,
     CSSMediaRule: FakeMediaRule,
     CSSLayerBlockRule: FakeLayerRule,
     CSSKeyframesRule: FakeKeyframesRule,
     CSSFontFaceRule: FakeFontFaceRule,
     CSSStyleRule: FakeStyleRule
-  })
+  }
+  const restore = rememberProperties(globalThis, Object.keys(fakes))
+  Object.assign(globalThis, fakes)
+  return restore
 }

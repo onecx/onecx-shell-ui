@@ -16,11 +16,11 @@ describe('ErrorPageComponent', () => {
   })
 
   it('given a requested path in the route, when the page is created, then the path is exposed', () => {
-    expect(createComponent('#reload').requestedApplicationPath).toBe('#reload')
+    expect(createComponent('#reload').requestedApplicationPath()).toBe('#reload')
   })
 
   it('given no requested path in the route, when the page is created, then the path is empty', () => {
-    expect(createComponent(null).requestedApplicationPath).toBe('')
+    expect(createComponent(null).requestedApplicationPath()).toBe('')
   })
 
   it('given a requested path, when the page is reloaded, then the browser navigates to it under the deployment path', () => {

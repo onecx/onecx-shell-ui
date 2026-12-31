@@ -39,6 +39,18 @@ describe('initializeOnecxTriggerElementListener', () => {
     }
   )
 
+  it('given a hovered and then focused element, when requested, then the latest one is the trigger element', () => {
+    setupTriggerListener()
+    const hovered = document.createElement('button')
+    const focused = document.createElement('input')
+    document.body.append(hovered, focused)
+
+    hovered.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
+    focused.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+
+    expect(getOnecxTriggerElement()).toBe(focused)
+  })
+
   it('given an interacted element is removed, when navigation ends, then its trigger reference is cleared', () => {
     const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const routerEvents = setupTriggerListener()

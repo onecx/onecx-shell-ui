@@ -14,9 +14,13 @@ export interface UserProfileInitializerDependencies {
   router: Router
 }
 
-/** Returns a copy, so that the response is left as received. */
+/**
+ * Returns a copy, so that the response is left as received. Locales stay unset if the account has a locale, because
+ * consumers fall back to it only then.
+ */
 function withNormalizedLocales(userProfile: UserProfile): UserProfile {
   const locales = userProfile.settings?.locales
+  if (!locales && userProfile.accountSettings?.localeAndTimeSettings?.locale) return userProfile
   const normalized = locales ? normalizeLocales(locales) : getNormalizedBrowserLocales()
   return { ...userProfile, settings: { ...userProfile.settings, locales: normalized } }
 }

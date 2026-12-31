@@ -69,7 +69,19 @@ it('given a profile with locales, when initialized, then it is published with no
 })
 
 it.each([{ settings: undefined }, { settings: {} }])(
-  'given a profile with settings $settings, when initialized, then the browser locales are published',
+  'given an account locale and settings $settings, when initialized, then the locales stay unset for it to apply',
+  async (given) => {
+    const userProfile = { userId: 'jane', accountSettings: { localeAndTimeSettings: { locale: 'de' } }, ...given }
+    const { dependencies, userService } = setup(of({ userProfile: structuredClone(userProfile) }))
+
+    await initialize(dependencies)
+
+    expect(userService.profile$.publish).toHaveBeenCalledWith(userProfile)
+  }
+)
+
+it.each([{ settings: undefined }, { settings: {}, accountSettings: { localeAndTimeSettings: {} } }])(
+  'given a profile with settings $settings and no account locale, when initialized, then the browser locales are published',
   async (given) => {
     vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['fr-FR'])
     const { dependencies, userService } = setup(of({ userProfile: { userId: 'jane', ...given } }))
@@ -77,6 +89,7 @@ it.each([{ settings: undefined }, { settings: {} }])(
     await initialize(dependencies)
 
     expect(userService.profile$.publish).toHaveBeenCalledWith({
+      ...given,
       userId: 'jane',
       settings: { locales: ['fr-FR', 'fr'] }
     })

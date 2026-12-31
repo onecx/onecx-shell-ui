@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http'
 import { inject, Injectable } from '@angular/core'
 import { bufferTime, filter, firstValueFrom, map, mergeMap } from 'rxjs'
 import { generateClassName, IconRequested, IconCache } from '@onecx/integration-interface'
@@ -16,7 +17,7 @@ export class ShellIconLoaderService {
 
   init(): void {
     this.themeRefPromise = firstValueFrom(this.themeService.currentTheme$)
-      .then((t) => t?.name)
+      .then((t) => this.themeReference(t?.name))
       .catch((err) => {
         console.error('Error fetching current theme during initialization:', err)
         return undefined
@@ -33,44 +34,67 @@ export class ShellIconLoaderService {
       .subscribe()
   }
 
+  /** Without a reference no icon can ever be requested, so this is reported once. */
+  private themeReference(name?: string): string | undefined {
+    if (!name) console.error('No theme reference ID available for icon requests')
+    return name
+  }
+
   private async loadIcons(iconNames: string[]) {
     const g = ensureProperty(globalThis, ['onecxIcons'], {})
     const missingIcons = iconNames.filter((name: string) => g.onecxIcons[name] === undefined)
 
     if (missingIcons.length === 0) return
 
-    await this.loadMissingIcons(missingIcons)
+    const failedIcons = await this.loadMissingIcons(missingIcons)
+    // Resolves once the announcement is delivered, so waiting applications have seen the missing icons
     await this.iconService.iconTopic.publish({ type: 'IconsReceived' })
+    this.forgetIcons(failedIcons)
   }
 
-  private async loadMissingIcons(missingIcons: string[]): Promise<void> {
+  /** Returns the icons whose request failed and may succeed later. */
+  private async loadMissingIcons(missingIcons: string[]): Promise<string[]> {
     const response = await this.fetchIcons(missingIcons)
-    if (response) this.cacheIcons(missingIcons, response.icons)
-    else this.forgetIcons(missingIcons)
+    this.cacheIcons(missingIcons, response?.icons)
+    return response ? [] : missingIcons
   }
 
+  /** `undefined` means that the request is worth repeating. */
   private async fetchIcons(names: string[]): Promise<{ icons?: IconCache[] } | undefined> {
     try {
       const refId = await this.themeRefPromise
-      if (!refId) throw new Error('No theme reference ID available for icon request')
+      if (!refId) return {}
       const res = await firstValueFrom(this.iconBffService.findIconsByNamesAndRefId(refId, { names }))
       return { ...res }
     } catch (err) {
       console.error('Error loading missing icons:', err)
-      return undefined
+      return this.isRejectedRequest(err) ? {} : undefined
     }
+  }
+
+  /** The backend refuses the request itself; timeouts and throttling pass. */
+  private isRejectedRequest(error: unknown): boolean {
+    if (!(error instanceof HttpErrorResponse)) return false
+    return error.status >= 400 && error.status < 500 && error.status !== 408 && error.status !== 429
   }
 
   private cacheIcons(names: string[], icons?: IconCache[]): void {
     const iconMap = new Map(icons?.map((i) => [i.name, i]))
     const style = this.ensureGlobalStyle()
     names.forEach((name) => {
-      const icon = iconMap.get(name) ?? null
-      ensureProperty(globalThis, ['onecxIcons', name], icon)
-      if (icon?.body) {
-        this.injectCss(name, icon, style)
-      }
+      ensureProperty(globalThis, ['onecxIcons', name], this.styledIcon(name, style, iconMap.get(name)))
     })
+  }
+
+  /** An icon that cannot be styled counts as missing and must not stop the other icons. */
+  private styledIcon(name: string, style: HTMLStyleElement, icon?: IconCache): IconCache | null {
+    try {
+      if (icon?.body) this.injectCss(name, icon, style)
+      return icon ?? null
+    } catch (err) {
+      console.error('Error styling the icon', name, err)
+      return null
+    }
   }
 
   /** Requesting an icon leaves an empty entry behind, which would keep applications from asking again. */

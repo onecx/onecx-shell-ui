@@ -35,5 +35,5 @@ export function setupIconLoader({ findIcons, currentTheme$ = of({ name: 'dark' }
     names.forEach((name) => iconTopic.publish({ type: 'IconRequested', name }))
     await vi.advanceTimersByTimeAsync(100)
   }
-  return { published, requestIcons }
+  return { published, requestIcons, iconTopic }
 }

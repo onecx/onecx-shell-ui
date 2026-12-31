@@ -22,7 +22,7 @@ bootstrapRemoteComponent(OneCXShellToastComponent, 'ocx-shell-toast-component', 
   { provide: REMOTE_COMPONENT_CONFIG, useValue: new ReplaySubject<RemoteComponentConfig>(1) },
   importProvidersFrom(AngularAcceleratorModule),
   provideTranslateService({
-    defaultLanguage: 'en',
+    fallbackLang: 'en',
     loader: provideTranslateLoader(OnecxTranslateLoader),
     missingTranslationHandler: provideMissingTranslationHandler(MultiLanguageMissingTranslationHandler)
   }),

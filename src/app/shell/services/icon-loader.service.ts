@@ -44,26 +44,39 @@ export class ShellIconLoaderService {
   }
 
   private async loadMissingIcons(missingIcons: string[]): Promise<void> {
-    let res: { icons?: IconCache[] } | undefined
+    const response = await this.fetchIcons(missingIcons)
+    if (response) this.cacheIcons(missingIcons, response.icons)
+    else this.forgetIcons(missingIcons)
+  }
+
+  private async fetchIcons(names: string[]): Promise<{ icons?: IconCache[] } | undefined> {
     try {
       const refId = await this.themeRefPromise
       if (!refId) throw new Error('No theme reference ID available for icon request')
-      res = await firstValueFrom(this.iconBffService.findIconsByNamesAndRefId(refId, { names: missingIcons }))
+      const res = await firstValueFrom(this.iconBffService.findIconsByNamesAndRefId(refId, { names }))
+      return { ...res }
     } catch (err) {
       console.error('Error loading missing icons:', err)
+      return undefined
     }
+  }
 
-    const iconMap = new Map<string, IconCache>()
-    res?.icons?.forEach((i) => iconMap.set(i.name, i))
-
+  private cacheIcons(names: string[], icons?: IconCache[]): void {
+    const iconMap = new Map(icons?.map((i) => [i.name, i]))
     const style = this.ensureGlobalStyle()
-    missingIcons.forEach((name) => {
+    names.forEach((name) => {
       const icon = iconMap.get(name) ?? null
       ensureProperty(globalThis, ['onecxIcons', name], icon)
       if (icon?.body) {
         this.injectCss(name, icon, style)
       }
     })
+  }
+
+  /** Requesting an icon leaves an empty entry behind, which would keep applications from asking again. */
+  private forgetIcons(names: string[]): void {
+    const cache = globalThis.onecxIcons as Record<string, unknown>
+    names.forEach((name) => delete cache[name])
   }
 
   private ensureGlobalStyle(): HTMLStyleElement {
@@ -83,13 +96,21 @@ export class ShellIconLoaderService {
     const svg =
       `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">` +
       `${icon.body}</svg>`
-    const encoded = btoa(svg)
+    const encoded = this.toBase64(svg)
 
     style.textContent += `
     ${this.getSvgCss(iconName, encoded)}
     ${this.getBackgroundCss(iconName, encoded)}
     ${this.getBackgroundBeforeCss(iconName, encoded)}
   `
+  }
+
+  /** `btoa` accepts Latin1 only, so the UTF-8 bytes are encoded. */
+  private toBase64(svg: string): string {
+    const bytes = encodeURIComponent(svg).replaceAll(/%([0-9A-F]{2})/g, (_, hex) =>
+      String.fromCodePoint(Number.parseInt(hex, 16))
+    )
+    return btoa(bytes)
   }
 
   private getBackgroundBeforeCss(iconName: string, encoded: string): string {

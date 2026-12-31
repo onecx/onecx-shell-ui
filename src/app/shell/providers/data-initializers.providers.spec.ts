@@ -51,7 +51,7 @@ it('given an authenticated user, when started, then the user profile is publishe
   shell.requests('userProfile')[0].flush({ userProfile: { userId: 'jane' } })
   await shell.done
 
-  expect(shell.userService.profile$.publish).toHaveBeenCalledWith({ userId: 'jane' })
+  expect(shell.userService.profile$.publish).toHaveBeenCalledWith(expect.objectContaining({ userId: 'jane' }))
 })
 
 it('given a pending authentication, when started, then the user profile is not requested', async () => {

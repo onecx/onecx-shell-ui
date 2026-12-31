@@ -14,12 +14,11 @@ export interface UserProfileInitializerDependencies {
   router: Router
 }
 
-// The normalized locales are discarded: the profile is published as received
-function normalizeProfileLocales(userProfile: UserProfile) {
-  const profile: UserProfile = { ...userProfile }
-  profile.settings ??= {}
-  if (profile.settings.locales) normalizeLocales(profile.settings.locales)
-  else getNormalizedBrowserLocales()
+/** Returns a copy, so that the response is left as received. */
+function withNormalizedLocales(userProfile: UserProfile): UserProfile {
+  const locales = userProfile.settings?.locales
+  const normalized = locales ? normalizeLocales(locales) : getNormalizedBrowserLocales()
+  return { ...userProfile, settings: { ...userProfile.settings, locales: normalized } }
 }
 
 export async function userProfileInitializer({
@@ -38,6 +37,5 @@ export async function userProfileInitializer({
   if (!response) return
 
   console.log('ORGANIZATION : ', response.userProfile.organization)
-  normalizeProfileLocales(response.userProfile)
-  await userService.profile$.publish(response.userProfile)
+  await userService.profile$.publish(withNormalizedLocales(response.userProfile))
 }

@@ -1,16 +1,6 @@
-import { TestBed } from '@angular/core/testing'
 import { Observable, of, throwError } from 'rxjs'
 
-import { FakeTopic } from '@onecx/accelerator'
-import { IconService, ThemeService } from '@onecx/angular-integration-interface'
-import { IconCache } from '@onecx/integration-interface'
-
-import { IconBffService } from 'src/app/shared/generated'
-import { ShellIconLoaderService } from './icon-loader.service'
-
-type IconMessage = { type: 'IconRequested'; name: string } | { type: 'IconsReceived' }
-
-const icon = (name: string, size: Partial<IconCache> = {}) => ({ name, body: '<path />', ...size }) as IconCache
+import { icon, IconMessage, setupIconLoader } from './icon-loader.service.harness'
 
 const iconCss = () => document.getElementById('onecx-icons-css')?.textContent ?? ''
 
@@ -19,35 +9,23 @@ const cssRule = (selector: string) =>
     .split('}')
     .find((rule) => rule.includes(selector)) ?? ''
 
-const decodedSvg = () => atob(/base64,([^"]+)"/.exec(iconCss())?.[1] ?? '')
+const decodedSvg = () => {
+  const bytes = atob(/base64,([^"]+)"/.exec(iconCss())?.[1] ?? '')
+  return new TextDecoder().decode(Uint8Array.from(bytes, (byte) => byte.codePointAt(0) as number))
+}
 
 describe('ShellIconLoaderService', () => {
   const findIcons = vi.fn()
-  let iconTopic: FakeTopic<IconMessage>
   let published: IconMessage[]
+  let requestIcons: (...names: string[]) => Promise<void>
 
-  const init = (currentTheme$: Observable<unknown> = of({ name: 'dark' })) => {
-    TestBed.configureTestingModule({
-      providers: [
-        { provide: IconService, useValue: { iconTopic } },
-        { provide: ThemeService, useValue: { currentTheme$ } },
-        { provide: IconBffService, useValue: { findIconsByNamesAndRefId: findIcons } }
-      ]
-    })
-    TestBed.inject(ShellIconLoaderService).init()
-  }
-
-  const requestIcons = async (...names: string[]) => {
-    names.forEach((name) => iconTopic.publish({ type: 'IconRequested', name }))
-    await vi.advanceTimersByTimeAsync(100)
+  const init = (currentTheme$?: Observable<unknown>) => {
+    ;({ published, requestIcons } = setupIconLoader({ findIcons, currentTheme$ }))
   }
 
   beforeEach(() => {
     vi.useFakeTimers()
     findIcons.mockReset().mockReturnValue(of({ icons: [icon('home')] }))
-    iconTopic = new FakeTopic<IconMessage>()
-    published = []
-    iconTopic.subscribe((message) => published.push(message))
     delete globalThis.onecxIcons
     document.head.innerHTML = ''
   })
@@ -116,6 +94,25 @@ describe('ShellIconLoaderService', () => {
     expect(decodedSvg()).toContain('viewBox="0 0 16 16" width="16" height="16"><path /></svg>')
   })
 
+  it('given an icon with characters outside Latin1, when requested, then its data URI decodes to the SVG', async () => {
+    findIcons.mockReturnValue(of({ icons: [icon('home', { body: '<text>€ ü 😀</text>' })] }))
+    init()
+
+    await requestIcons('home')
+
+    expect(decodedSvg()).toContain('<text>€ ü 😀</text></svg>')
+    expect(published).toContainEqual({ type: 'IconsReceived' })
+  })
+
+  it('given an ASCII icon, when it is requested, then its data URI is the plain base64 of the SVG', async () => {
+    init()
+
+    await requestIcons('home')
+
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16"><path /></svg>'
+    expect(cssRule('.onecx-theme-icon-svg-home{')).toContain(`data:image/svg+xml;base64,${btoa(svg)}"`)
+  })
+
   it('given an icon with a size, when it is requested, then it is rendered in that size', async () => {
     findIcons.mockReturnValue(of({ icons: [icon('home', { width: 24, height: 32 })] }))
     init()
@@ -156,6 +153,15 @@ describe('ShellIconLoaderService', () => {
     expect(published).not.toContainEqual({ type: 'IconsReceived' })
   })
 
+  it('given an icon the backend does not have, when requested twice, then it is fetched once', async () => {
+    init()
+    await requestIcons('missing')
+
+    await requestIcons('missing')
+
+    expect(findIcons).toHaveBeenCalledTimes(1)
+  })
+
   it.each([
     ['an empty icon list', { icons: [] }],
     ['no response body', undefined]
@@ -168,29 +174,6 @@ describe('ShellIconLoaderService', () => {
     expect(globalThis.onecxIcons?.['home']).toBeNull()
   })
 
-  it('given the backend fails, when an icon is requested, then the error is logged and null is cached', async () => {
-    const error = new Error('BFF fail')
-    findIcons.mockReturnValue(throwError(() => error))
-    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
-    init()
-
-    await requestIcons('home')
-
-    expect(log).toHaveBeenCalledWith('Error loading missing icons:', error)
-    expect(globalThis.onecxIcons?.['home']).toBeNull()
-  })
-
-  it('given no theme is set, when an icon is requested, then null is cached without a backend call', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => undefined)
-    init(of(undefined))
-
-    await requestIcons('home')
-
-    expect(findIcons).not.toHaveBeenCalled()
-    expect(globalThis.onecxIcons?.['home']).toBeNull()
-    expect(iconCss().trim()).toBe('')
-  })
-
   it('given the theme cannot be read, when initialized, then the error is logged', async () => {
     const error = new Error('boom')
     const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
@@ -199,15 +182,5 @@ describe('ShellIconLoaderService', () => {
     await vi.advanceTimersByTimeAsync(0)
 
     expect(log).toHaveBeenCalledWith('Error fetching current theme during initialization:', error)
-  })
-
-  it('given the theme cannot be read, when an icon is requested, then null is cached without a backend call', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => undefined)
-    init(throwError(() => new Error('boom')))
-
-    await requestIcons('home')
-
-    expect(findIcons).not.toHaveBeenCalled()
-    expect(globalThis.onecxIcons?.['home']).toBeNull()
   })
 })

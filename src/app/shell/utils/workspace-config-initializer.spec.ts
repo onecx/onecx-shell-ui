@@ -126,6 +126,16 @@ it('given an available workspace, when initialized, then it is published with ro
   expect(workspace.initParameters).toHaveBeenCalled()
 })
 
+it('given invalid theme properties, when initialized, then it is logged and started without theme variables', async () => {
+  const workspace = configureWorkspace(of({ ...response, theme: { name: 'broken', properties: '{' } }))
+
+  await initialize(workspace)
+
+  expect(console.error).toHaveBeenCalledWith('Unable to parse the theme properties', expect.any(SyntaxError))
+  expect(workspace.applyTheme).toHaveBeenCalledWith({ name: 'broken', properties: {} })
+  expect(workspace.publishComponents).toHaveBeenCalled()
+})
+
 it('given a temporarily failing backend, when initialized, then the workspace is published after retrying', async () => {
   const notYet$ = throwError(() => new Error('not yet'))
   const attempt = vi.fn((): Observable<LoadWorkspaceConfigResponse> => of(response))

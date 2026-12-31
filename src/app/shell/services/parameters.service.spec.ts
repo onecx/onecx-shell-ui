@@ -89,14 +89,24 @@ describe('ParametersService', () => {
     expect(destroyTopic).toHaveBeenCalled()
   })
 
-  it('given the backend fails, when initialized, then the error is logged', async () => {
+  it('given the backend fails, when initialized, then the error is logged and nothing is rejected', async () => {
     const error = new Error('init failed')
     getParameters.mockReturnValue(throwError(() => error))
     const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
 
     await initialize([app('product1', 'appId1')], [])
 
-    expect(log).toHaveBeenCalledWith(error)
+    expect(log).toHaveBeenCalledWith('Unable to load the parameters', error)
+  })
+
+  it('given the backend fails, when initialized, then subscribers are answered without parameters', async () => {
+    getParameters.mockReturnValue(throwError(() => new Error('init failed')))
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+
+    const payload = await initialize([app('product1', 'appId1')], [])
+
+    expect(payload).toEqual({ parameters: [] })
+    expect(localStorage.getItem(CACHE_KEY)).toBeNull()
   })
 
   it('given no apps in the workspace, when initialized, then the backend is not called', async () => {

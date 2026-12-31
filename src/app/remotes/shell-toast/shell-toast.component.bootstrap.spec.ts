@@ -1,11 +1,10 @@
-import { HTTP_INTERCEPTORS, HttpHandler, HttpRequest } from '@angular/common/http'
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing'
+import { HTTP_INTERCEPTORS, HttpRequest, HttpResponse } from '@angular/common/http'
 import { TestBed } from '@angular/core/testing'
 import { TranslateService } from '@ngx-translate/core'
 import { DynamicTranslationService, UserService } from '@onecx/angular-integration-interface'
 import { REMOTE_COMPONENT_CONFIG } from '@onecx/angular-utils'
 import { bootstrapRemoteComponent } from '@onecx/angular-webcomponents'
-import { NEVER, of, ReplaySubject } from 'rxjs'
+import { firstValueFrom, NEVER, of, ReplaySubject } from 'rxjs'
 
 import { OneCXShellToastComponent } from './shell-toast.component'
 import './shell-toast.component.bootstrap'
@@ -16,32 +15,24 @@ vi.mock('@onecx/angular-webcomponents', async (importOriginal) => ({
 }))
 
 const intercepted: string[] = []
+/** Only the toast has texts, and only in English. */
 const interceptor = {
-  intercept: (request: HttpRequest<unknown>, next: HttpHandler) => {
+  intercept: (request: HttpRequest<unknown>) => {
     intercepted.push(request.url)
-    return next.handle(request)
+    const texts = request.url === 'assets/i18n/en.json' ? { TOAST: { CLOSE: 'Close' } } : {}
+    return of(new HttpResponse({ body: texts }))
   }
 }
 
-/** The toast's own providers, for a user who prefers German over English. */
+/** The toast's own providers, for a user who only prefers German. */
 function configureToast() {
   TestBed.configureTestingModule({
     providers: [
       ...vi.mocked(bootstrapRemoteComponent).mock.calls[0][3],
-      provideHttpClientTesting(),
       { provide: HTTP_INTERCEPTORS, useValue: interceptor, multi: true },
-      { provide: UserService, useValue: { lang$: NEVER, profile$: of({ settings: { locales: ['de', 'en'] } }) } },
+      { provide: UserService, useValue: { lang$: NEVER, profile$: of({ settings: { locales: ['de'] } }) } },
       { provide: DynamicTranslationService, useValue: { getTranslations: () => of({}) } }
     ]
-  })
-}
-
-/** Answers the requests for the texts of the toast and its libraries. Only the toast has any. */
-function answer(language: string, texts: object) {
-  return vi.waitFor(() => {
-    const requests = TestBed.inject(HttpTestingController).match(({ url }) => url.endsWith(`/${language}.json`))
-    expect(requests).not.toEqual([])
-    requests.forEach((request) => request.flush(request.request.url === `assets/i18n/${language}.json` ? texts : {}))
   })
 }
 
@@ -59,14 +50,11 @@ it('given the toast, when bootstrapped, then its element is registered with a co
 
 it('given a text missing in German, when translated, then the toast loads and uses the English one', async () => {
   configureToast()
-  let text: string | undefined
+  const translate = TestBed.inject(TranslateService)
 
-  TestBed.inject(TranslateService)
-    .get('TOAST.CLOSE')
-    .subscribe((translated) => (text = translated))
-  await answer('de', {})
-  await answer('en', { TOAST: { CLOSE: 'Close' } })
+  translate.use('de')
+  const text = await firstValueFrom(translate.get('TOAST.CLOSE'))
 
-  await vi.waitFor(() => expect(text).toBe('Close'))
+  expect(text).toBe('Close')
   expect(intercepted).toEqual(expect.arrayContaining(['assets/i18n/de.json', 'assets/i18n/en.json']))
 })

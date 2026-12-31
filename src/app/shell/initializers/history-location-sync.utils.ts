@@ -36,7 +36,7 @@ function patchPushState(topic: CurrentLocationTopic) {
   const pushState = globalThis.history.pushState
   globalThis.history.pushState = (data: any, unused: string, url?: string) => {
     const isRouterSync = takeRouterSyncFlag(data)
-    if (isInvalidNavigation(data.navigationId)) return
+    if (isInvalidNavigation(data?.navigationId)) return
     pushState.bind(globalThis.history)(data, unused, url)
     if (!isRouterSync) publishLocation(topic, url)
   }

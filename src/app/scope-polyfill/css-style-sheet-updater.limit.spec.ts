@@ -25,13 +25,23 @@ describe('CssStyleSheetHandler scope limit', () => {
     expect(Array.from(selected)).toEqual([app.querySelector('p')])
   })
 
-  it('given a root nested as limit in a root of the same scope, when styled, then it and its content are selected', () => {
+  it('given a root nested as limit in a root of the same scope, when styled, then only its content is selected', () => {
     const app = renderApp('<div class="a" data-style-id="app" data-style-isolation><p class="a"></p></div>')
     const sheet = createScopedSheet('.a {color: red;}')
 
     updateSheet(sheet)
 
     const selected = document.querySelectorAll(sheet.texts()[0].split(' {')[0])
-    expect(Array.from(selected)).toEqual(Array.from(app.querySelectorAll('.a')))
+    expect(Array.from(selected)).toEqual([app.querySelector('p')])
+  })
+
+  it('given a root nested as limit in a root of the same scope, when the root is styled, then both roots are selected', () => {
+    const app = renderApp('<div data-style-id="app" data-style-isolation></div>')
+    const sheet = createScopedSheet(':scope {color: red;}')
+
+    updateSheet(sheet)
+
+    const selected = document.querySelectorAll(sheet.texts()[0].split(' {')[0])
+    expect(Array.from(selected)).toEqual([app, app.firstElementChild])
   })
 })

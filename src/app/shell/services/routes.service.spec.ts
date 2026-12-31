@@ -36,15 +36,14 @@ describe('RoutesService route registration', () => {
     expect(harness.findRoute('admin/welcome')?.data?.['breadcrumb']).toBe('onecx-welcome')
   })
 
-  it('given routes of different url lengths, when initialized, then longer urls are registered first', async () => {
+  it('given routes of different path lengths, when initialized, then longer paths are registered first', async () => {
     await harness.service.init([
-      createBffRoute({ url: undefined, baseUrl: '/no-url-1' }),
-      createBffRoute({ url: '/a', baseUrl: '/short' }),
-      createBffRoute({ url: undefined, baseUrl: '/no-url-2' }),
-      createBffRoute({ url: '/very/long/url', baseUrl: '/long' })
+      createBffRoute({ url: '/very/long/url', baseUrl: '/b' }),
+      createBffRoute({ url: undefined, baseUrl: '/longest-path' }),
+      createBffRoute({ url: '/a', baseUrl: '/middle/' })
     ])
 
-    expect(workspacePaths()).toEqual(['long', 'short', 'no-url-1', 'no-url-2', ''])
+    expect(workspacePaths()).toEqual(['longest-path', 'middle', 'b', ''])
   })
 
   it('given workspace routes, when initialized, then the registered urls are logged', async () => {

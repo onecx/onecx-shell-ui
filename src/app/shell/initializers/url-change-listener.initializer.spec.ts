@@ -61,6 +61,16 @@ it('given a later location change, when received, then the router follows it as 
   expect(router.navigateByUrl).toHaveBeenCalledWith('second', { replaceUrl: true, state: { isRouterSync: true } })
 })
 
+it('given a start on the root url, when the location changes first, then the router follows it', async () => {
+  history.replaceState(null, '', '/')
+  const { router, changeLocation } = await startListening()
+  changeLocation('/')
+
+  changeLocation('/second')
+
+  expect(router.navigateByUrl).toHaveBeenCalledWith('second', { replaceUrl: true, state: { isRouterSync: true } })
+})
+
 it('given an unchanged location, when reported again, then the router does not navigate', async () => {
   const { router, changeLocation } = await startListening()
   changeLocation('/first')

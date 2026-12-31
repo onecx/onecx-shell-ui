@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core'
 import { Location } from '@angular/common'
-import { NavigationEnd, NavigationSkipped, Route, Router } from '@angular/router'
+import { NavigationCancel, NavigationEnd, NavigationError, NavigationSkipped, Route, Router } from '@angular/router'
 import { BehaviorSubject, filter, firstValueFrom, map } from 'rxjs'
 import { loadRemote, registerRemotes } from '@module-federation/enhanced/runtime'
 
@@ -28,6 +28,12 @@ export const DEFAULT_CATCH_ALL_ROUTE: Route = {
   title: 'PAGE_TITLES.NOT_FOUND'
 }
 
+const NAVIGATION_END_EVENTS = [NavigationEnd, NavigationSkipped, NavigationCancel, NavigationError]
+
+type WorkspaceRoute = Route & { path: string }
+
+const longestPathFirst = (a: WorkspaceRoute, b: WorkspaceRoute) => b.path.length - a.path.length
+
 @Injectable({ providedIn: 'root' })
 export class RoutesService {
   private readonly permissionsTopic$ = new PermissionsTopic()
@@ -45,16 +51,15 @@ export class RoutesService {
   constructor() {
     this.router.events
       .pipe(
-        filter((e) => e instanceof NavigationEnd || e instanceof NavigationSkipped),
+        filter((e) => NAVIGATION_END_EVENTS.some((endEvent) => e instanceof endEvent)),
         map(() => true)
       )
       .subscribe(this.showContent$)
   }
 
   async init(routes: BffGeneratedRoute[]): Promise<void> {
-    routes.sort(this.sortRoutes)
-    const generatedRoutes = await Promise.all(routes.map((r) => this.convertToRoute(r)))
-    if (!(await this.containsRouteForWorkspace(routes))) {
+    const generatedRoutes: Route[] = await this.createWorkspaceRoutes(routes)
+    if (!(await this.containsRouteForWorkspace(generatedRoutes))) {
       console.log('🧭 Adding fallback route')
       generatedRoutes.push(await this.createFallbackRoute())
     }
@@ -66,11 +71,13 @@ export class RoutesService {
     return routes.map((lr) => `\t${lr.url} -> ${JSON.stringify(lr.baseUrl)}`).join('\n')
   }
 
-  private sortRoutes(a: BffGeneratedRoute, b: BffGeneratedRoute): number {
-    return (b.url ?? '').length - (a.url ?? '').length
+  /** The router takes the first match, so a path has to precede every path that is its prefix. */
+  private async createWorkspaceRoutes(routes: BffGeneratedRoute[]): Promise<WorkspaceRoute[]> {
+    const generatedRoutes = await Promise.all(routes.map((r) => this.convertToRoute(r)))
+    return generatedRoutes.sort(longestPathFirst)
   }
 
-  private async convertToRoute(r: BffGeneratedRoute): Promise<Route> {
+  private async convertToRoute(r: BffGeneratedRoute): Promise<WorkspaceRoute> {
     return {
       path: await this.toRouteUrl(r.baseUrl),
       data: {
@@ -176,11 +183,17 @@ export class RoutesService {
     })
 
     const routerParams = {
-      requestedApplicationPath: getLocation().applicationPath
+      requestedApplicationPath: this.requestedApplicationPath()
     }
 
     this.router.navigate(['remote-loading-error-page', routerParams])
     throw err
+  }
+
+  /** The address bar still holds the old URL while the router matches the routes of the new one. */
+  private requestedApplicationPath(): string {
+    const url = this.router.currentNavigation()?.extractedUrl
+    return url ? this.router.serializeUrl(url) : getLocation().applicationPath
   }
 
   private async toRouteUrl(url: string) {
@@ -201,10 +214,10 @@ export class RoutesService {
     return url
   }
 
-  private async containsRouteForWorkspace(routes: BffGeneratedRoute[]): Promise<boolean> {
+  private async containsRouteForWorkspace(generatedRoutes: Route[]): Promise<boolean> {
     const baseUrl = (await firstValueFrom(this.appStateService.currentWorkspace$.asObservable())).baseUrl
     const routeUrl = await this.toRouteUrl(baseUrl)
-    return routes.some((r) => r.baseUrl === routeUrl)
+    return generatedRoutes.some((route) => route.path === routeUrl)
   }
 
   private async createFallbackRoute(): Promise<Route> {

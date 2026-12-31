@@ -32,11 +32,11 @@ describe('RoutesService content visibility', () => {
     expect(harness.service.showContent$.getValue()).toBe(true)
   })
 
-  it('given hidden content, when a navigation is cancelled, then the content stays hidden', async () => {
+  it('given hidden content, when a navigation is cancelled, then the content is shown', async () => {
     harness.service.showContent$.next(false)
 
     await harness.router.navigateByUrl('/blocked')
 
-    expect(harness.service.showContent$.getValue()).toBe(false)
+    expect(harness.service.showContent$.getValue()).toBe(true)
   })
 })

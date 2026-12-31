@@ -1,14 +1,12 @@
 import { TestBed } from '@angular/core/testing'
-import { ActivatedRoute } from '@angular/router'
+import { ActivatedRoute, convertToParamMap } from '@angular/router'
+import { of } from 'rxjs'
 
 import { ErrorPageComponent } from './error-page.component'
 
 function createComponent(requestedApplicationPath: string | null) {
-  TestBed.configureTestingModule({
-    providers: [
-      { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => requestedApplicationPath } } } }
-    ]
-  })
+  const paramMap = of(convertToParamMap(requestedApplicationPath === null ? {} : { requestedApplicationPath }))
+  TestBed.configureTestingModule({ providers: [{ provide: ActivatedRoute, useValue: { paramMap } }] })
   return TestBed.runInInjectionContext(() => new ErrorPageComponent())
 }
 
@@ -18,11 +16,11 @@ describe('ErrorPageComponent', () => {
   })
 
   it('given a requested path in the route, when the page is created, then the path is exposed', () => {
-    expect(createComponent('#reload').requestedApplicationPath).toBe('#reload')
+    expect(createComponent('#reload').requestedApplicationPath()).toBe('#reload')
   })
 
   it('given no requested path in the route, when the page is created, then the path is empty', () => {
-    expect(createComponent(null).requestedApplicationPath).toBe('')
+    expect(createComponent(null).requestedApplicationPath()).toBe('')
   })
 
   it('given a requested path, when the page is reloaded, then the browser navigates to it under the deployment path', () => {

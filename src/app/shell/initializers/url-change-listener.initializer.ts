@@ -1,18 +1,17 @@
 import type { Router } from '@angular/router'
 import type { AppStateService } from '@onecx/angular-integration-interface'
 import { CurrentLocationTopic, EventsTopic } from '@onecx/integration-interface'
-import { distinctUntilChanged, filter, map, skip, startWith } from 'rxjs'
+import { distinctUntilChanged, filter, map, skip } from 'rxjs'
 
 import { constructCurrentUrl } from './history-location-sync.utils'
 
 function followLocationChanges(router: Router, appStateService: AppStateService) {
   const changedUrls$ = appStateService.currentLocation$.pipe(
     map(() => constructCurrentUrl()),
-    startWith(''),
     distinctUntilChanged()
   )
-  // the router already shows the first location, so skip the start value and that location
-  changedUrls$.pipe(skip(2)).subscribe((routerUrl) => {
+  // the router already shows the first location, so skip it
+  changedUrls$.pipe(skip(1)).subscribe((routerUrl) => {
     router.navigateByUrl(routerUrl, { replaceUrl: true, state: { isRouterSync: true } })
   })
 }

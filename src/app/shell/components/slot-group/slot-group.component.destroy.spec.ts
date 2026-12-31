@@ -32,12 +32,15 @@ describe('SlotGroupComponent destroy', () => {
     expect(published.filter((event) => event.type === ResizedEventType.SLOT_GROUP_RESIZED)).toEqual([])
   })
 
-  it('given a slot group, when destroyed, then its event topic is closed', () => {
+  it('given a slot group, when destroyed, then the event topic it listens on is closed', () => {
     const close = vi.spyOn(ResizedEventsTopic.prototype, 'destroy')
     const fixture = createSlotGroup()
 
+    // The child slots close topics of their own: the first listener is the slot group itself
+    const [ownTopic] = vi.mocked(ResizedEventsTopic.prototype.pipe).mock.contexts
+
     fixture.destroy()
 
-    expect(close).toHaveBeenCalled()
+    expect(close.mock.contexts).toContain(ownTopic)
   })
 })

@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing'
 
-import { ResizedEventType, TopicResizedEventType } from '@onecx/integration-interface'
+import { ResizedEventsTopic, ResizedEventType, TopicResizedEventType } from '@onecx/integration-interface'
 
 import { createSlotGroup, fakeSlotGroupEnvironment, ResizeObserverMock } from './slot-group-test-setup.harness'
 
@@ -30,5 +30,14 @@ describe('SlotGroupComponent destroy', () => {
     vi.advanceTimersByTime(1000)
 
     expect(published.filter((event) => event.type === ResizedEventType.SLOT_GROUP_RESIZED)).toEqual([])
+  })
+
+  it('given a slot group, when destroyed, then its event topic is closed', () => {
+    const close = vi.spyOn(ResizedEventsTopic.prototype, 'destroy')
+    const fixture = createSlotGroup()
+
+    fixture.destroy()
+
+    expect(close).toHaveBeenCalled()
   })
 })

@@ -39,10 +39,13 @@ export const DEFAULT_CATCH_ALL_ROUTE: Route = {
 
 const NAVIGATION_END_EVENTS = [NavigationEnd, NavigationSkipped, NavigationCancel, NavigationError]
 // After these cancellations another navigation is running, whose application must not be rendered too early
-const FOLLOW_UP_CODES = [NavigationCancellationCode.SupersededByNewNavigation, NavigationCancellationCode.Redirect]
+const FOLLOW_UP_CODES: (NavigationCancellationCode | undefined)[] = [
+  NavigationCancellationCode.SupersededByNewNavigation,
+  NavigationCancellationCode.Redirect
+]
 
 const isLastNavigationEvent = (event: Event) => {
-  if (event instanceof NavigationCancel && FOLLOW_UP_CODES.some((code) => code === event.code)) return false
+  if (event instanceof NavigationCancel && FOLLOW_UP_CODES.includes(event.code)) return false
   return NAVIGATION_END_EVENTS.some((endEvent) => event instanceof endEvent)
 }
 

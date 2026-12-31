@@ -127,18 +127,6 @@ describe('SlotGroupComponent resizing', () => {
     expect(groupEvents()).toEqual([groupResized(-1, -1)])
   })
 
-  it('given a pending size change, when the slot group is destroyed, then the size is published once and not again later', () => {
-    recordFromSettledState()
-    observer.resize(100, 50)
-
-    fixture.destroy()
-    const publishedOnDestroy = groupEvents()
-    vi.advanceTimersByTime(settleTimeMs)
-
-    expect(publishedOnDestroy).toEqual([groupResized(100, 50)])
-    expect(groupEvents()).toEqual(publishedOnDestroy)
-  })
-
   it('given a slot group that was never initialized, when it is destroyed, then nothing fails', () => {
     const uninitialized = TestBed.createComponent(SlotGroupComponent)
 

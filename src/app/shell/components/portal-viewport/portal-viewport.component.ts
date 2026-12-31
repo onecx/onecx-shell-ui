@@ -8,7 +8,7 @@ import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy'
 import { AppStateService, Theme, ThemeService, UserService } from '@onecx/angular-integration-interface'
 import { AngularRemoteComponentsModule, SLOT_SERVICE } from '@onecx/angular-remote-components'
 import type { UserProfile } from '@onecx/integration-interface'
-import { combineLatest, filter, first, from, map, mergeMap, Observable, of, shareReplay } from 'rxjs'
+import { catchError, combineLatest, EMPTY, filter, first, from, map, mergeMap, Observable, of, shareReplay } from 'rxjs'
 import { WorkspaceConfigBffService } from 'src/app/shared/generated/api/workspaceConfig.service'
 import { RoutesService } from '../../services/routes.service'
 import { AppLoadingSpinnerComponent } from '../app-loading-spinner/app-loading-spinner.component'
@@ -122,7 +122,8 @@ export class PortalViewportComponent implements OnInit {
     this.themeService.currentTheme$
       .pipe(
         first(),
-        mergeMap((theme) => this.loadFaviconAsDataURL(theme))
+        mergeMap((theme) => this.loadFaviconAsDataURL(theme)),
+        catchError((error) => this.keepDefaultFavicon(error))
       )
       .subscribe((url) => this.setFaviconLink(url))
   }
@@ -135,6 +136,11 @@ export class PortalViewportComponent implements OnInit {
       filter((blob) => !!blob),
       mergeMap((blob) => from(this.readBlobAsDataURL(blob)))
     )
+  }
+
+  private keepDefaultFavicon(error: unknown): Observable<never> {
+    console.error('Could not load the theme favicon', error)
+    return EMPTY
   }
 
   private setFaviconLink(url: FaviconDataUrl): void {
@@ -158,8 +164,9 @@ export class PortalViewportComponent implements OnInit {
   }
 
   private readBlobAsDataURL(blob: Blob): Promise<FaviconDataUrl> {
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
       const reader = new FileReader()
+      reader.onerror = () => reject(new Error('Could not read the favicon', { cause: reader.error }))
       reader.onload = (e) => resolve(e.target?.result ?? null)
       reader.readAsDataURL(blob)
     })

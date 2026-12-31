@@ -125,13 +125,12 @@ export class SlotGroupComponent implements OnInit, OnDestroy {
     this.resizedEventsTopic.destroy()
     this.subscriptions.forEach((sub) => sub.unsubscribe())
     this.resizeObserver?.disconnect()
-    this.componentSize$.complete()
   }
 
   private observeSlotSizeChanges() {
     this.resizeObserver = new ResizeObserver((entries) => this.updateComponentSize(entries[0]))
 
-    this.componentSize$
+    const sizeChangedSub = this.componentSize$
       .pipe(debounceTime(this.resizeDebounceTimeMs))
       .subscribe((size) => this.publishSlotGroupResized(size))
 
@@ -139,7 +138,7 @@ export class SlotGroupComponent implements OnInit, OnDestroy {
 
     const requestedEventsChangedSub = this.requestedEventsChanged$.subscribe((event) => this.answerSizeRequest(event))
 
-    this.subscriptions.push(requestedEventsChangedSub)
+    this.subscriptions.push(sizeChangedSub, requestedEventsChangedSub)
   }
 
   private updateComponentSize(entry: ResizeObserverEntry | undefined) {

@@ -1,4 +1,3 @@
-$overlay-bg-color: rgba(0, 0, 0, 0.5);
 $loader-border-bottom-color: transparent;
 
 @keyframes rotation {
@@ -9,17 +8,13 @@ $loader-border-bottom-color: transparent;
     transform: rotate(360deg);
   }
 }
+:host {
+  // An inline host would collapse the overlay to height 0 and put the spinner right below the header
+  display: block;
+  height: 100%;
+}
+
 .element-overlay {
-  &::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background-color: $overlay-bg-color;
-    z-index: 1;
-  }
   position: relative;
   width: 100%;
   cursor: default;
@@ -34,10 +29,10 @@ $loader-border-bottom-color: transparent;
   display: inline-block;
   box-sizing: border-box;
   animation: rotation 1s linear infinite;
+  // Centered without a transform, because the rotation animation replaces the transform
   position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
+  inset: 0;
+  margin: auto;
   z-index: 2;
 }
 
@@ -52,7 +47,7 @@ $loader-border-bottom-color: transparent;
   padding: 0.25rem 0.5rem;
   border-radius: var(--p-border-radius-sm, 4px);
   white-space: nowrap;
-  // Colours come from the active theme (surface background/text pair), readable on top of the dimmed overlay
+  // Colours come from the active theme (surface background/text pair), readable on top of any page content
   background-color: var(--content-bg-color, var(--p-content-background));
   color: var(--text-color, var(--p-text-color));
 }

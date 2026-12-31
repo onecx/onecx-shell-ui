@@ -99,6 +99,18 @@ describe('scope polyfill performance mode', () => {
     expect(sheet.texts()).toEqual(['.a {color: red;}'])
   })
 
+  it('given a style that left the document before it is processed, when observed, then it is left alone', async () => {
+    applyPerformancePolyfill()
+    const style = document.createElement('style')
+    style.textContent = scopedCss('.a {color: red;}')
+
+    document.head.appendChild(style)
+    style.remove()
+    await flushObservers()
+
+    expect(style.textContent).toBe(scopedCss('.a {color: red;}'))
+  })
+
   it('given performance mode, when a scoped style is added to the head, then it is rewritten', async () => {
     applyPerformancePolyfill()
 

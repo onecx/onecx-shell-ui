@@ -220,6 +220,7 @@
                   "rspack.shared-map.ts",
                   "module-federation.config.ts",
                   "source-patch.loader.js",
+                  "rspack.source-patch-check.js",
                   "create-dummies.js",
                   "scripts/**"
                 ]

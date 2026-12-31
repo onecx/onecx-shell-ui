@@ -130,7 +130,7 @@ export class FakeStyleSheet {
   }
 }
 
-/** Installs the rule classes jsdom lacks. Returns a function that removes them again. */
+/** Installs the fake rule classes. Returns a function that puts back what was there before. */
 export function installFakeCssRuleClasses() {
   const fakes = {
     CSSSupportsRule: FakeSupportsRule,

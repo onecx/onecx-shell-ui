@@ -1,0 +1,19 @@
+[#application-styles]
+=== Application Styles
+
+When a user opens an application, the Shell loads the `styles.css` of the application and shows the application once the styles are applied. An application without `styles.css`, or with a failed request for it, opens without these styles.
+
+==== Timeout
+
+`STYLES_LOAD_TIMEOUT_MS` limits how long the Shell waits for the styles, in milliseconds. The default is `5000`.
+
+[source,yaml]
+----
+env:
+  - name: STYLES_LOAD_TIMEOUT_MS
+    value: "3000"
+----
+
+After this time the Shell logs the error `The styles of <appId> did not load within 3000 ms` in the browser console and opens the application without the styles. Styles that arrive later are still applied.
+
+The value has to be a number between 1 and 2147483647. The Shell uses the default for any other value, so the timeout cannot be turned off with `0`.

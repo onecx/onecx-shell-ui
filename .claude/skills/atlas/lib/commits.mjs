@@ -15,7 +15,7 @@ function commitOf(rec, placeOf) {
 }
 export function readCommits({ git, argVal }, placeOf) {
   const n = +(argVal("--commits") || 100), since = argVal("--since");
-  const log = git(["log", "--first-parent", "--diff-merges=first-parent", "-M", `-n${n}`, ...(since ? [`--since=${since}`] : []), "--format=%x1e%H%x1f%h%x1f%an%x1f%aI%x1f%s", "--numstat", "--summary"]).toString();
+  const log = git(["log", "--first-parent", "--diff-merges=first-parent", "-M", `-n${n}`, ...(since ? [`--since=${since}`] : []), "--format=%x1e%H%x1f%h%x1f%an%x1f%aI%x1f%s", "--numstat", "--summary"])?.toString() ?? ""; // git log fails before the first commit
   const commits = log.split("\x1e").slice(1).map((rec) => commitOf(rec, placeOf)).filter(Boolean);
   return commits.reverse(); // oldest first, left to right
 }

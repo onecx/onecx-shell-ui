@@ -47,6 +47,20 @@ describe('mfRuntimePlugin required version of a section', () => {
     expect(alignedVersion(givenInitializedApp(declared), { scope })).toBe('2.5.0')
   })
 
+  it.each([
+    ['after', ['^1.0.0', undefined]],
+    ['before', [undefined, '^1.0.0']]
+  ])(
+    'given a package without requiredVersion declared %s one with it, when loaded, then the declared major is used',
+    (_order, [first, second]) => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+      const declared = { [packages[0]]: first, [packages[1]]: second }
+
+      expect(alignedVersion(givenInitializedApp(declared), { scope })).toBe('1.5.0')
+      expect(error).not.toHaveBeenCalled()
+    }
+  )
+
   it('given no major in the requiredVersion, when a package is loaded, then the highest major is used', () => {
     expect(alignedVersionFor(['*'])).toBe('3.5.0')
   })

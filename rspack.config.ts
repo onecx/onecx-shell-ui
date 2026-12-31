@@ -9,6 +9,7 @@ import { workspaceRoot } from '@nx/devkit'
 import mfConfig from './module-federation.config'
 import { buildAngularRspackOptions } from './rspack.angular-options'
 import { EmitStyleManifestPlugin, SuppressJsForCssOnlyEntryPlugin } from './rspack.plugins'
+import { resolveRuntimePlugins } from './rspack.runtime-plugins.js'
 import { buildSharedMap } from './rspack.shared-map'
 
 /**
@@ -131,18 +132,12 @@ function applyContainerSettings(browserConfig: Configuration) {
   }
 }
 
-function resolveRuntimePlugins(): string[] | undefined {
-  return process.env.NX_MF_DEV_REMOTES && !mfConfig.disableNxRuntimeLibraryControlPlugin
-    ? [require.resolve('@nx/module-federation/src/utils/plugins/runtime-library-control.plugin.js')]
-    : undefined
-}
-
 // Module Federation (direct, via @module-federation/enhanced/rspack).
 // Mirrors `@nx/module-federation`'s Rspack `withModuleFederation` wrapper.
 function addModuleFederation(browserConfig: Configuration, { shared, sharedLibraries }: SharedMapResult) {
   applyContainerSettings(browserConfig)
 
-  const runtimePlugins = resolveRuntimePlugins()
+  const runtimePlugins = resolveRuntimePlugins(process.env, mfConfig)
 
   browserConfig.plugins.push(
     new ModuleFederationPlugin(

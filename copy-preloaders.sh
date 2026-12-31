@@ -10,6 +10,14 @@ PRELOADER_PATHS=(
   "./pre_loaders/react-19/dist/onecx-react-19-loader"
 )
 
+# Names given as arguments (e.g. angular-18) limit the copy to these preloaders
+if [ $# -gt 0 ]; then
+  PRELOADER_PATHS=()
+  for name in "$@"; do
+    PRELOADER_PATHS+=("./pre_loaders/$name/dist/onecx-$name-loader")
+  done
+fi
+
 # Define destination base path
 SHELL_DIST_PRELOADERS_PATH="./dist/onecx-shell-ui/pre_loaders"
 
@@ -26,13 +34,20 @@ copy_preloader() {
     cp -r "$src/"* "$dest/"
     echo "Copied $name to $dest"
   else
-    echo "Warning: Source path $src does not exist."
+    echo "Error: Source path $src does not exist." >&2
+    FAILED=1
   fi
 }
+
+FAILED=0
 
 # Loop through all defined paths
 for path in "${PRELOADER_PATHS[@]}"; do
   copy_preloader "$path"
 done
+
+if [ "$FAILED" -ne 0 ]; then
+  exit 1
+fi
 
 echo "All preloaders copied to shell dist."

@@ -41,7 +41,9 @@ function createShellTailwindPlugin() {
         tailwind = require('@tailwindcss/postcss')
       }
       // Tailwind resolves `@source` and `@import`s relative to the entry file, so pass its path as `from`.
-      await postcss([tailwind()]).process(root, { from: file, map: false })
+      const inner = await postcss([tailwind()]).process(root, { from: file, map: false })
+      // the scanned files and folders arrive as messages: the bundler watches them only if they reach its result
+      for (const message of inner.messages) result.messages.push({ ...message, plugin: 'onecx-shell-tailwind' })
     }
   }
 }

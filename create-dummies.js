@@ -101,8 +101,10 @@ async function generateImportsForSubpackages(dependency, folder) {
     const dependencyPackage = await fs.readFile(dependencyPackagePath, 'utf-8')
     const packageContent = JSON.parse(dependencyPackage)
 
-    if (!('exports' in packageContent)) return ''
-    return generateImportsForExports(dependency, Object.keys(packageContent.exports))
+    // only an exports map has subpaths: a string or a fallback array stands for the package itself
+    const { exports } = packageContent
+    if (!exports || typeof exports !== 'object' || Array.isArray(exports)) return ''
+    return generateImportsForExports(dependency, Object.keys(exports))
   } catch (err) {
     console.error(`Could not find package.json for dependency ${dependency}`, err)
     return ''

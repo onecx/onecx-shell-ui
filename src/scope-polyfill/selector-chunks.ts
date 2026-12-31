@@ -1,3 +1,5 @@
+import { SelectorTextTracker } from './selector-syntax'
+
 const combinators = new Set(['+', '>', '~'])
 
 /**
@@ -7,6 +9,7 @@ class SelectorToChunksMapper {
   private currentSelector = ''
   private readonly chunks: string[] = []
   private pseudoDepth = 0
+  private readonly textTracker = new SelectorTextTracker()
 
   /**
    * Maps css selector to sub selector chunks
@@ -24,6 +27,10 @@ class SelectorToChunksMapper {
    */
   private mapCharacterAt(selectorText: string, index: number) {
     const character = selectorText[index]
+    if (this.textTracker.isText(character)) {
+      this.currentSelector += character
+      return index
+    }
     if (combinators.has(character)) return this.mapCombinator(selectorText, index)
 
     switch (character) {
@@ -31,7 +38,7 @@ class SelectorToChunksMapper {
         this.pseudoDepth++
         break
       case ')':
-        this.closeBrace()
+        this.pseudoDepth--
         break
       case '#':
       case '.':
@@ -43,10 +50,6 @@ class SelectorToChunksMapper {
     }
     this.currentSelector += character
     return index
-  }
-
-  private closeBrace() {
-    if (this.pseudoDepth > 0) this.pseudoDepth--
   }
 
   private splitBeforeClassOrId(previousCharacter: string) {

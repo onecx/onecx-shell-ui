@@ -1,5 +1,6 @@
 import { OcxCSSStyleSheet } from './data'
 import { mapSelectorToChunks } from './selector-chunks'
+import { splitSelectorList } from './selector-syntax'
 
 // Duplicate definitions for some constants because cannot import libs in polyfill
 export const shellScopeId = 'shell-ui'
@@ -113,7 +114,7 @@ export function appendBeforeFirstPseudoElement(selectorText: string, valueToAppe
  * Example: ".pi, .pi .pi-chevron-right" -> [[".pi"], [".pi", ".pi pi-chevron-right"]]
  */
 export function splitSelectorToSubSelectors(selectorText: string) {
-  const uniqueSelectors = splitSelectorToUniqueSelectors(selectorText)
+  const uniqueSelectors = splitSelectorList(selectorText)
   const subSelectors: Array<Array<string>> = []
   for (const selector of uniqueSelectors) {
     const chunks = mapSelectorToChunks(selector)
@@ -130,9 +131,8 @@ export function splitSelectorToSubSelectors(selectorText: string) {
  * Example: ".pi, .pi pi-chevron-right" with value: ":where(:nth-child(1))" -> ".pi:where(:nth-child(1)), .pi pi-chevron-right:where(:nth-child(1))"
  */
 export function appendToUniqueSelectors(selectorText: string, valueToAppend: string) {
-  return selectorText
-    .split(',')
-    .map((s) => appendBeforeFirstPseudoElement(s.trim(), valueToAppend))
+  return splitSelectorList(selectorText)
+    .map((s) => appendBeforeFirstPseudoElement(s, valueToAppend))
     .join(',')
 }
 
@@ -214,19 +214,12 @@ function attributeMutationToNodes(mutation: MutationRecord): Element[] {
  * Map mutation type 'children' to elements
  */
 function childMutationToNodes(mutation: MutationRecord) {
-  let nodes: Element[] = []
   if (mutation.target === document.body) {
     return bodyMutationToNodes(mutation)
   }
 
-  if (mutation.addedNodes.length > 0) {
-    nodes = mutationWithAddedNodesToNodes(mutation)
-  }
-  if (mutation.removedNodes.length > 0) {
-    nodes = mutationWithRemovedNodesToNodes(mutation)
-  }
-
-  return nodes
+  const nodes = mutation.addedNodes.length > 0 ? mutationWithAddedNodesToNodes(mutation) : []
+  return [...nodes, ...mutationWithRemovedNodesToNodes(mutation)]
 }
 
 /**
@@ -258,13 +251,6 @@ function mutationWithRemovedNodesToNodes(mutation: MutationRecord) {
 function takeTargeNodeParentIfExistElseTargetNode(mutation: MutationRecord) {
   const node = mutation.target.parentElement ?? mutation.target
   return node.nodeType === Node.ELEMENT_NODE ? [node as Element] : []
-}
-
-/**
- * Returns selector list from selector by splitting them via comma
- */
-function splitSelectorToUniqueSelectors(selectorText: string) {
-  return selectorText.split(',').map((s) => s.trim())
 }
 
 /**

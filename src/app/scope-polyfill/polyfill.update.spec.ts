@@ -39,6 +39,16 @@ describe('scope polyfill updateStyleSheets', () => {
     vi.restoreAllMocks()
   })
 
+  it('given an attribute selector with a dot, when its link is added, then the rule points to it', () => {
+    const app = renderApp('<a href="file.pdf"></a>')
+    const sheet = createSheet(scopedCss('a[href$=".pdf"] {color: red;}'))
+    vi.spyOn(document, 'styleSheets', 'get').mockReturnValue(asStyleSheetList(sheet))
+
+    updateStyleSheets([childListMutation(app, Array.from(app.children))])
+
+    expect(sheet.texts()).toEqual([`a[href$=".pdf"]:where(${firstPath}) {color: red;}`])
+  })
+
   it('given no changed elements, when updated, then scoped css is left untouched', () => {
     const sheet = createSheet(scopedCss('.a {color: red;}'))
     vi.spyOn(document, 'styleSheets', 'get').mockReturnValue(asStyleSheetList(sheet))

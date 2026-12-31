@@ -67,6 +67,20 @@ describe('scope polyfill performance mode', () => {
     )
   })
 
+  it.each([
+    ['.html-content {}', '.html-content {}'],
+    ['.root, xhtml, my-root, html-x, .a\\:root {}', '.root, xhtml, my-root, html-x, .a\\:root {}'],
+    ['#html, a.html, [data-html] {}', '#html, a.html, [data-html] {}'],
+    ['html:root, html.dark, :root:hover {}', '&&, &.dark, &:hover {}']
+  ])('given the original css %s, when applied, then only :root and html are replaced', (original, expected) => {
+    const { style } = addStyle(scopedCss(rules))
+    Object.assign(style, { onecxOriginalCss: original })
+
+    applyPerformancePolyfill()
+
+    expect(document.head.querySelector('style')?.textContent).toContain(`{${expected}}`)
+  })
+
   it('given a supports rule without a scope, when applied, then it is kept without a warning', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const { sheet } = addStyle('@supports (display: grid) {.a {color: red;}}')

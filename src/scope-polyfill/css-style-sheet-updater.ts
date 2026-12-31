@@ -142,7 +142,8 @@ export class CssStyleSheetHandler {
 
   private static setOcxSelectorText(rule: CSSRule) {
     const ruleSelectorText = (rule as any).selectorText
-    if (ruleSelectorText) {
+    // A rule that was processed before keeps its original: its selector may hold element paths by now
+    if (ruleSelectorText && (rule as any).ocxSelectorText === undefined) {
       const selectorText = constructOriginalSelector(ruleSelectorText)
       ;(rule as any).ocxSelectorText = selectorText
       ;(rule as any).ocxQuerySelectorText = removePseudoElements(selectorText)

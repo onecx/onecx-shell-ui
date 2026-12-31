@@ -4,7 +4,7 @@ import { FakeStyleSheet } from './cssom.fake'
 
 const scopeCondition = '(@scope([data-style-id="app"]) to ([data-style-isolation]))'
 
-function scopedCss(rules: string) {
+export function scopedCss(rules: string) {
   return `@supports ${scopeCondition} {${rules}}`
 }
 

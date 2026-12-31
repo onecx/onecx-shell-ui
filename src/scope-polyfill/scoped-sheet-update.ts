@@ -49,7 +49,9 @@ export class ScopedSheetUpdate {
   private updateScopeSelector(cssRule: CSSStyleRule & CSSGroupingRule) {
     // :scope selector has to be replaced with the selection of found @scope root elements
     // e.g., :scope {} -> :where(:nth-child(1) > :nth-child(2)) {}
-    cssRule.selectorText = computeRootSelectorsForElements(this.context.fromNodes).join(', ')
+    // Without a root the rule must match nothing: an empty selector is ignored and would keep the previous one
+    const rootSelectors = computeRootSelectorsForElements(this.context.fromNodes).join(', ')
+    cssRule.selectorText = rootSelectors || ':scope:where(0)'
     this.updateChildren(cssRule)
   }
 

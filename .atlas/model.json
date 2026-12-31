@@ -306,6 +306,7 @@
     "src/scope-polyfill/original-selector.ts": "Removes scoping from a rewritten selector.",
     "src/scope-polyfill/scoped-sheet-update.ts": "Updates the rule selectors of one scoped stylesheet.",
     "src/scope-polyfill/selector-chunks.ts": "Splits CSS selectors into sub selector chunks.",
+    "src/scope-polyfill/selector-syntax.ts": "Splits selector lists and marks quoted or escaped text.",
     "src/main.ts": "Registers federation plugin, loads preloaders, then boots shell.",
     "src/bootstrap.ts": "Declares shell capabilities and bootstraps the Angular module.",
     "src/environments/environment.ts": "Local defaults: Keycloak client, realm and URL.",

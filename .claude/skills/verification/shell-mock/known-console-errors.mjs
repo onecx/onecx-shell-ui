@@ -7,12 +7,6 @@ const KNOWN = [
     reason: 'the released app has no styles.css, in production too'
   },
   {
-    // Seen at some shell starts, when the shell's own chunk with this function arrives late.
-    pattern:
-      /^ERROR TypeError: this\.document\.createOnecxElement is not a function\n +at \S+ \(\S+\/pre_loaders\/onecx-angular-22-loader\//,
-    reason: 'open bug onecx/internal-tasks#2019'
-  },
-  {
     pattern: /^VERIFY \S+ #\d+$/,
     reason: 'marker, see "Run your changed lines" in running-app.md'
   }

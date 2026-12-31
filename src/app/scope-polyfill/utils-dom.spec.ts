@@ -81,6 +81,17 @@ describe('scope polyfill DOM utils', () => {
   })
 
   describe('mutationListToUniqueNodes', () => {
+    it('given a node added and one removed, when mapped, then returns the parent and the removed node', () => {
+      const { container, child } = containerWithChild()
+      const added = document.createElement('b')
+
+      child.replaceChildren(added)
+
+      const replaced = recordMutations(child, () => child.replaceChildren(document.createElement('i')))
+
+      expect(mutationListToUniqueNodes(replaced)).toEqual([container, added])
+    })
+
     it('given repeated attribute changes, when mapped, then returns the parent once', () => {
       const { container, child } = containerWithChild()
       const records = recordMutations(container, () => {

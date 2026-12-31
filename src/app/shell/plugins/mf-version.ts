@@ -34,9 +34,10 @@ export function compareVersions(a: string, b: string): number {
  * If packages in the same section ever declare different requiredVersion values, the most
  * frequently declared one wins; ties are broken by picking the highest version.
  */
-export function pickRequiredVersion(versions: string[]): string {
+export function pickRequiredVersion(versions: unknown[]): string {
   const occurrencesByVersion = new Map<string, number>()
-  for (const version of versions) {
+  // Module Federation also allows a missing or `false` requiredVersion, which is no version to pick
+  for (const version of versions.filter((value) => typeof value === 'string')) {
     occurrencesByVersion.set(version, (occurrencesByVersion.get(version) ?? 0) + 1)
   }
 

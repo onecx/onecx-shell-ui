@@ -1,30 +1,12 @@
-const whereOpening = ':where('
-const combinatorCharacters = [' ', '+', '>', '~']
-const parenthesisDepthChange: Record<string, number> = { '(': 1, ')': -1 }
+/** The empty selection the polyfill appends to a selector, as written or as a browser serializes it. */
+const emptySelection = /:where\(0?\)/g
+// No lookbehind: Safari before 16.4 cannot parse it. The first group holds the character before the empty selection
+const standaloneEmptySelection = /(^|[\s+>~,]):where\(0?\)/g
 
 /**
- * Parses a scoped selector and removes any scoping, i.e., every :where(...) part.
- * A :where(...) that stands on its own is replaced with the universal selector.
+ * Removes the empty selection appended by the polyfill from a scoped selector. A :where(...) of the author stays.
+ * An empty selection that stands on its own is replaced with the universal selector.
  */
 export function constructOriginalSelector(selectorText: string) {
-  let result = ''
-  let depth = 0
-  let i = 0
-  while (i < selectorText.length) {
-    if (selectorText.startsWith(whereOpening, i)) {
-      if (startsCompoundSelector(selectorText, i)) result += '*'
-      depth++
-      i += whereOpening.length - 1
-    } else if (depth > 0) {
-      depth += parenthesisDepthChange[selectorText[i]] ?? 0
-    } else {
-      result += selectorText[i]
-    }
-    i++
-  }
-  return result
-}
-
-function startsCompoundSelector(selectorText: string, index: number) {
-  return index === 0 || combinatorCharacters.includes(selectorText[index - 1])
+  return selectorText.replace(standaloneEmptySelection, '$1*').replace(emptySelection, '')
 }

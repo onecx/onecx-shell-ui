@@ -21,15 +21,6 @@ test('given another missing file, when checking, then it is unexpected and shows
   assert.equal(knownReason(line), undefined)
 })
 
-test('given the open bug of the Angular 22 pre-loader, when checking, then the reason names its issue', async () => {
-  const { knownReason } = await load()
-  const at = (loader) =>
-    `ERROR TypeError: this.document.createOnecxElement is not a function\n    at x.use (http://localhost:5055/pre_loaders/${loader}/3.js:1:519)`
-
-  assert.match(knownReason(at('onecx-angular-22-loader')), /internal-tasks#2019/)
-  assert.equal(knownReason(at('onecx-angular-21-loader')), undefined)
-})
-
 test('given a marker for changed lines, when checking, then it is known', async () => {
   const { knownReason } = await load()
 

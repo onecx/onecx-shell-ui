@@ -2,9 +2,17 @@ import { CssStyleSheetHandler } from 'src/scope-polyfill/css-style-sheet-updater
 import { MutationData, OcxCSSStyleSheet, SelectorPresenceMap } from 'src/scope-polyfill/data'
 import { FakeStyleSheet } from './cssom.fake'
 
+/** Path of the first element inside the application rendered by `renderApp`. */
+export const firstChild = ':root  > :nth-child(2)  > :nth-child(1)  > :nth-child(1) '
+
+export function renderApp(content: string) {
+  document.body.innerHTML = `<div data-style-id="app">${content}</div>`
+  return document.body.firstElementChild as Element
+}
+
 const scopeCondition = '(@scope([data-style-id="app"]) to ([data-style-isolation]))'
 
-function scopedCss(rules: string) {
+export function scopedCss(rules: string) {
   return `@supports ${scopeCondition} {${rules}}`
 }
 

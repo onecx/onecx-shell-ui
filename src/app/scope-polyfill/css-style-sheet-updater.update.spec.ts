@@ -1,12 +1,12 @@
 import { installFakeCssRuleClasses } from './cssom.fake'
-import { checkedMutation, createScopedSheet, uncheckedMutation, updateSheet } from './scoped-sheet.fixtures'
-
-const firstChild = ':root  > :nth-child(2)  > :nth-child(1)  > :nth-child(1) '
-
-function renderApp(content: string) {
-  document.body.innerHTML = `<div data-style-id="app">${content}</div>`
-  return document.body.firstElementChild as Element
-}
+import {
+  checkedMutation,
+  createScopedSheet,
+  firstChild,
+  renderApp,
+  uncheckedMutation,
+  updateSheet
+} from './scoped-sheet.fixtures'
 
 describe('CssStyleSheetHandler.updateScopedSheet', () => {
   beforeAll(() => installFakeCssRuleClasses())

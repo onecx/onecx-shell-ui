@@ -43,12 +43,14 @@ function angularMajor(preloader: (typeof allPreloaders)[number]): string | undef
 
 describe('app routes', () => {
   it('given the shell routes, when their modules are loaded, then every route has one', async () => {
-    const modules = await Promise.all(appRoutes.map((route) => route.loadChildren?.()))
+    const lazyRoutes = appRoutes.filter((route) => route.loadChildren)
+    const modules = await Promise.all(lazyRoutes.map((route) => route.loadChildren?.()))
 
     expect(appRoutes.map((route) => route.path)).toEqual([
       'portal-initialization-error-page',
       'remote-loading-error-page',
-      `${internalShellRoute}/about-shell`
+      `${internalShellRoute}/about-shell`,
+      internalShellRoute
     ])
     expect(modules).toEqual([expect.any(Function), expect.any(Function), expect.any(Function)])
   })

@@ -2,9 +2,10 @@ import {
   computeRootSelectorsForElements,
   containsSupportsRule,
   findSupportsRule,
-  isScopedStyleSheet,
-  mutationListToUniqueNodes
+  isScopedStyleSheet
 } from '../../scope-polyfill/utils'
+import { mutationListToUniqueNodes } from '../../scope-polyfill/mutation-nodes'
+import { recordMutations } from './mutation-records.fixtures'
 
 class SupportsRuleFake {
   constructor(readonly conditionText = '(@scope(.a) to (.b))') {}
@@ -12,15 +13,6 @@ class SupportsRuleFake {
 
 function sheetWith(...cssRules: object[]): CSSStyleSheet {
   return { cssRules } as unknown as CSSStyleSheet
-}
-
-function recordMutations(target: Node, change: () => void): MutationRecord[] {
-  const observer = new MutationObserver(() => undefined)
-  observer.observe(target, { attributes: true, childList: true, subtree: true })
-  change()
-  const records = observer.takeRecords()
-  observer.disconnect()
-  return records
 }
 
 function containerWithChild() {
@@ -126,6 +118,14 @@ describe('scope polyfill DOM utils', () => {
       expect(mutationListToUniqueNodes(records)).toEqual([child.parentElement])
     })
 
+    it('given only a text removed below the body, when mapped, then returns nothing', () => {
+      const { child } = containerWithChild()
+      child.append('text')
+      const records = recordMutations(child, () => child.firstChild?.remove())
+
+      expect(mutationListToUniqueNodes(records)).toEqual([])
+    })
+
     it('given a node added to a document fragment, when mapped, then returns nothing', () => {
       const fragment = document.createDocumentFragment()
       const records = recordMutations(fragment, () => fragment.append('text'))
@@ -133,11 +133,11 @@ describe('scope polyfill DOM utils', () => {
       expect(mutationListToUniqueNodes(records)).toEqual([])
     })
 
-    it('given an element removed below the body, when mapped, then returns the removed element', () => {
+    it('given an element removed below the body, when mapped, then returns it and the surrounding node', () => {
       const { container, child } = containerWithChild()
       const records = recordMutations(container, () => child.remove())
 
-      expect(mutationListToUniqueNodes(records)).toEqual([child])
+      expect(mutationListToUniqueNodes(records)).toEqual([document.body, child])
     })
   })
 

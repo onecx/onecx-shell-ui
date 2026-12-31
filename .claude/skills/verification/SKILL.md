@@ -252,7 +252,7 @@ If the name of a failed test contains one of these texts, do the steps below:
 3. Stage your changes and start again at the first command on your list, with the same rules from step A.
 
 A guardrail number over its limit may stay but not grow: move code into a new file, keep the test, or ask.
-**Stop and ask a person** (except for the "Known failure" in [running-app.md](running-app.md#run-your-changed-lines)) when: the same check still fails after three different fixes; it also fails on main;
+**Stop and ask a person** when: the same check still fails after three different fixes; it also fails on main;
 passing would need a configuration, baseline, suppression or weaker test; or the intended behaviour is unclear.
 
 ## 5. Evidence for the pull request

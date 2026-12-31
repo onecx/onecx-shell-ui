@@ -2,14 +2,8 @@ import { CssStyleSheetHandler } from './css-style-sheet-updater'
 import { OcxCSSStyleSheet, OcxOwnerNode, ScopeSelectorPresenceMap } from './data'
 import { overrideHtmlElementClassChanges } from './class-change-overrides'
 import { deconstructExistingStyleSheets, deconstructScopeRule } from './scope-rule-deconstruction'
-import {
-  dataStyleIdKey,
-  containsSupportsRule,
-  isScopedStyleSheet,
-  mutationListToUniqueNodes,
-  nodeToStyleIdSelectors,
-  normalize
-} from './utils'
+import { dataStyleIdKey, containsSupportsRule, isScopedStyleSheet, nodeToStyleIdSelectors, normalize } from './utils'
+import { bodyMutationToNodes, mutationListToUniqueNodes } from './mutation-nodes'
 
 const scopedSheetNodes = new Set()
 
@@ -215,8 +209,7 @@ function getChangedStyleIdSelectors(mutationList: MutationRecord[]) {
   for (const mutation of mutationList) {
     // If mutation was made to the body, we assume that its addition or removal of the wrapper
     if (mutation.target === document.body) {
-      const styleIdSelectors = getChangedStyleIdSelectorForWrapper(mutation)
-      styleIdSelectors && styleIdSelectors.forEach((selector) => set.add(selector))
+      getChangedStyleIdSelectorsForWrappers(mutation).forEach((selector) => set.add(selector))
       continue
     }
 
@@ -234,13 +227,10 @@ function getChangedStyleIdSelectors(mutationList: MutationRecord[]) {
 }
 
 /**
- * Find style id for body change based on added and removed nodes
+ * Find style ids for body change based on all added and removed elements
  */
-function getChangedStyleIdSelectorForWrapper(record: MutationRecord) {
-  const node = (record.addedNodes.item(0) ?? record.removedNodes.item(0)) as HTMLElement
-  if (!node) return null
-
-  return nodeToStyleIdSelectors(node)
+function getChangedStyleIdSelectorsForWrappers(record: MutationRecord) {
+  return bodyMutationToNodes(record).flatMap((node) => nodeToStyleIdSelectors(node as HTMLElement))
 }
 
 function isNotChildOfBodyAndHasNoStyleId(node: Node) {

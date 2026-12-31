@@ -1,4 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http'
+import type { HttpErrorResponse } from '@angular/common/http'
 import { inject, Injectable } from '@angular/core'
 import { bufferTime, filter, firstValueFrom, map, mergeMap } from 'rxjs'
 import { generateClassName, IconRequested, IconCache } from '@onecx/integration-interface'
@@ -46,17 +46,17 @@ export class ShellIconLoaderService {
 
     if (missingIcons.length === 0) return
 
-    const failedIcons = await this.loadMissingIcons(missingIcons)
+    const failed = await this.loadMissingIcons(missingIcons)
     // Resolves once the announcement is delivered, so waiting applications have seen the missing icons
     await this.iconService.iconTopic.publish({ type: 'IconsReceived' })
-    this.forgetIcons(failedIcons)
+    if (failed) this.forgetIcons(missingIcons)
   }
 
-  /** Returns the icons whose request failed and may succeed later. */
-  private async loadMissingIcons(missingIcons: string[]): Promise<string[]> {
+  /** Returns whether the request failed and may succeed later. */
+  private async loadMissingIcons(missingIcons: string[]): Promise<boolean> {
     const response = await this.fetchIcons(missingIcons)
     this.cacheIcons(missingIcons, response?.icons)
-    return response ? [] : missingIcons
+    return !response
   }
 
   /** `undefined` means that the request is worth repeating. */
@@ -74,8 +74,9 @@ export class ShellIconLoaderService {
 
   /** The backend refuses the request itself; timeouts and throttling pass. */
   private isRejectedRequest(error: unknown): boolean {
-    if (!(error instanceof HttpErrorResponse)) return false
-    return error.status >= 400 && error.status < 500 && error.status !== 408 && error.status !== 429
+    // Other errors have no status
+    const { status } = error as HttpErrorResponse
+    return status >= 400 && status < 500 && status !== 408 && status !== 429
   }
 
   private cacheIcons(names: string[], icons?: IconCache[]): void {

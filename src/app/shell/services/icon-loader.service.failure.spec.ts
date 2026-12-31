@@ -104,6 +104,14 @@ describe('ShellIconLoaderService with failing requests', () => {
     expect(console.error).toHaveBeenCalledWith('No theme reference ID available for icon requests')
   })
 
+  it('given a theme, when the loader starts and loads an icon, then no error is logged', async () => {
+    const { requestIcons } = setupIconLoader({ findIcons: vi.fn(() => of({ icons: [icon('home')] })) })
+
+    await requestIcons('home')
+
+    expect(console.error).not.toHaveBeenCalled()
+  })
+
   it('given one icon that cannot be styled, when icons are requested, then the other ones are still styled', async () => {
     const findIcons = vi.fn(() => of({ icons: [icon('broken', { body: '\uD800' }), icon('home')] }))
     const { requestIcons, published } = setupIconLoader({ findIcons })

@@ -41,6 +41,7 @@ describe('scope polyfill selector utils', () => {
       ['a comma inside an attribute value', '[a="1,2"], .b', [['[a="1,2"]'], ['.b']]],
       ['a parenthesis inside an attribute value', '[a="("], .b', [['[a="("]'], ['.b']]],
       ['a bracket inside a single quoted value', "[a=']'] .c", [["[a=']']", "[a=']'] .c"]]],
+      ['a parenthesis inside a single quoted value', ":lang('('), .b", [[":lang('(')"], ['.b']]],
       ['an escaped backslash before a class', '.a\\\\ .b', [['.a\\\\', '.a\\\\ .b']]]
     ])('given %s, when split, then returns its sub selectors', (_name, selector, expected) => {
       expect(splitSelectorToSubSelectors(selector)).toEqual(expected)

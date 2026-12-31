@@ -240,4 +240,13 @@ describe('CssStyleSheetHandler.updateScopedSheet', () => {
 
     expect(sheet.texts()).toEqual([`.a:where(${firstChild}) {color: red;}`])
   })
+
+  it('given a standalone empty selection as a browser serializes it, when updated, then it selects any element', () => {
+    renderApp('<div class="a"><p></p></div>')
+    const sheet = createScopedSheet('.a :where() {color: red;}')
+
+    updateSheet(sheet)
+
+    expect(sheet.texts()).toEqual([`.a *:where(${firstChild} > :nth-child(1) ) {color: red;}`])
+  })
 })

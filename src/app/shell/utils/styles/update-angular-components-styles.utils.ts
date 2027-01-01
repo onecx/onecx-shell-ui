@@ -20,7 +20,7 @@ export function updateAngularComponentsStyles(mutationList: MutationRecord[]) {
     }
 
     const scopeData = findScopeData(css)
-    if (!scopeData || scopeData.noPortalLayoutStyles !== '') {
+    if (!scopeData?.styleId || scopeData.noPortalLayoutStyles !== '') {
       return
     }
 

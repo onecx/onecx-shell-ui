@@ -120,6 +120,13 @@ describe('GlobalErrorComponent rendering', () => {
     expect(textOf(fixture, 'button')).toBe('Erneut versuchen')
   })
 
+  it('given German is used, when rendered, then the description and the error code label are German', () => {
+    const fixture = render('de')
+
+    expect(textOf(fixture, '.pages-description')).toBe('Beschreibung')
+    expect(textOf(fixture, '.pages-detail span')).toBe('Fehlercode:')
+  })
+
   it('given the view appears, when rendered, then the focus is on the heading', () => {
     const fixture = render('en')
 
@@ -158,4 +165,23 @@ describe('GlobalErrorComponent failing translation lookups', () => {
       )
     }
   )
+})
+
+describe('GlobalErrorComponent lifetime', () => {
+  it('given pending translation lookups, when the view is destroyed, then every lookup is released', () => {
+    configureRenderTestBed()
+    let released = 0
+    vi.spyOn(TestBed.inject(TranslateService), 'get').mockImplementation(
+      () =>
+        new Observable<string>(() => {
+          return () => released++
+        })
+    )
+    const fixture = mountRendered()
+    fixture.detectChanges()
+
+    fixture.destroy()
+
+    expect(released).toBe(4)
+  })
 })

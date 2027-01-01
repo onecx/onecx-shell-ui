@@ -50,7 +50,7 @@ export class GlobalErrorComponent implements AfterViewInit, OnDestroy, OnInit {
   action = 'Try again'
 
   @ViewChild('heading', { static: true })
-  heading?: ElementRef<HTMLElement>
+  heading!: ElementRef<HTMLElement>
 
   @Input()
   errCode: string | undefined
@@ -74,7 +74,7 @@ export class GlobalErrorComponent implements AfterViewInit, OnDestroy, OnInit {
 
   ngAfterViewInit() {
     // Move focus to the heading so assistive technology announces the error when the view appears
-    this.heading?.nativeElement.focus()
+    this.heading.nativeElement.focus()
   }
 
   // keep the English default until a real translation arrives; an unresolvable key resolves back to itself

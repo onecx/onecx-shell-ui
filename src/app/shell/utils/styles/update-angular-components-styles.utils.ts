@@ -19,65 +19,29 @@ export function updateAngularComponentsStyles(mutationList: MutationRecord[]) {
       return
     }
 
-    const { styleId, noPortalLayoutStyles } = getStyleDataFromNodeContent(css)
-    if (!styleId || noPortalLayoutStyles !== '') {
+    const scopeData = findScopeData(css)
+    if (!scopeData?.styleId || scopeData.noPortalLayoutStyles !== '') {
       return
     }
 
-    node.textContent = replaceOptimusPrefix(css, styleId)
+    node.textContent = replaceOptimusPrefix(css, scopeData.styleId)
   })
 }
 
-function getStyleDataFromNodeContent(nodeContent: string): {
-  styleId: string | null
-  noPortalLayoutStyles: string | null | undefined
-} {
-  const ngHostAttribute = getNgHostAttributeFromNodeContent(nodeContent)
-  if (!ngHostAttribute)
-    return {
-      styleId: null,
-      noPortalLayoutStyles: null
-    }
-
-  const ngHostElement = getElementWithNgHostAttribute(ngHostAttribute)
-  if (!ngHostElement)
-    return {
-      styleId: null,
-      noPortalLayoutStyles: null
-    }
-
-  return getScopeDataForElement(ngHostElement)
+interface ScopeData {
+  styleId: string
+  noPortalLayoutStyles: string | undefined
 }
 
-function getNgHostAttributeFromNodeContent(css: string): string | null {
-  const ngHostAttributeRegex = /_nghost-([^\]]*)/
-  const ngHostAttributeMatch = css.match(ngHostAttributeRegex) // NOSONAR
-  if (ngHostAttributeMatch) {
-    return ngHostAttributeMatch[0]
-  }
+function findScopeData(css: string): ScopeData | undefined {
+  const ngHostAttribute = /_nghost-([^\]]*)/.exec(css)
+  if (!ngHostAttribute) return undefined
 
-  return null
-}
-
-function getElementWithNgHostAttribute(ngHostAttribute: string): HTMLElement | null {
-  return document.querySelector(`[${ngHostAttribute}]`)
-}
-
-function getScopeDataForElement(element: HTMLElement): {
-  styleId: string | null
-  noPortalLayoutStyles: string | null | undefined
-} {
-  let currentElement: HTMLElement | null = element
-  while (currentElement) {
-    if (currentElement.dataset[dataStyleIdKey])
-      return {
-        styleId: currentElement.dataset[dataStyleIdKey],
-        noPortalLayoutStyles: currentElement.dataset[dataNoPortalLayoutStylesKey]
-      }
-    currentElement = currentElement.parentElement
+  let element = document.querySelector<HTMLElement>(`[${ngHostAttribute[0]}]`)
+  while (element) {
+    const styleId = element.dataset[dataStyleIdKey]
+    if (styleId) return { styleId, noPortalLayoutStyles: element.dataset[dataNoPortalLayoutStylesKey] }
+    element = element.parentElement
   }
-  return {
-    styleId: null,
-    noPortalLayoutStyles: null
-  }
+  return undefined
 }

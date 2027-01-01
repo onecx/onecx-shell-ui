@@ -20,7 +20,7 @@ export function updateAngularComponentsStyles(mutationList: MutationRecord[]) {
     }
 
     const scopeData = findScopeData(css)
-    if (!scopeData?.styleId || scopeData.noPortalLayoutStyles !== '') {
+    if (!scopeData || scopeData.noPortalLayoutStyles !== '') {
       return
     }
 
@@ -34,10 +34,10 @@ interface ScopeData {
 }
 
 function findScopeData(css: string): ScopeData | undefined {
-  const ngHostAttribute = /_nghost-([^\]]*)/.exec(css)
-  if (!ngHostAttribute) return undefined
+  const ngHostMatch = /_nghost-([^\]]*)/.exec(css)
+  if (!ngHostMatch) return undefined
 
-  let element = document.querySelector<HTMLElement>(`[${ngHostAttribute[0]}]`)
+  let element = document.querySelector<HTMLElement>(`[${ngHostMatch[0]}]`)
   while (element) {
     const styleId = element.dataset[dataStyleIdKey]
     if (styleId) return { styleId, noPortalLayoutStyles: element.dataset[dataNoPortalLayoutStylesKey] }

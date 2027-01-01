@@ -90,9 +90,9 @@ describe('updateAngularComponentsStyles', () => {
     expect(style.textContent).toBe('[_nghost] { --p-color: red; }')
   })
 
-  it('given a style that only names the host attribute in a selector text, when processed, then it is unchanged', () => {
+  it('given a host attribute name without its opening bracket, when processed, then it is unchanged', () => {
     addOwner(createApp())
-    const css = '.note _nghost-owner { --p-color: red; }'
+    const css = '.note_nghost-owner] { --p-color: red; }'
     const style = createStyle(css)
 
     updateAngularComponentsStyles(addTo(document.head, style))

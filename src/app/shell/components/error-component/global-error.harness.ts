@@ -10,7 +10,7 @@ export const EN_TRANSLATIONS = {
 export const DE_TRANSLATIONS = {
   GLOBAL_ERROR: {
     TITLE: 'Etwas ist schiefgelaufen',
-    DESCRIPTION: 'desc',
+    DESCRIPTION: 'Beschreibung',
     ERROR_CODE: 'Fehlercode:',
     ACTION: 'Erneut versuchen'
   }

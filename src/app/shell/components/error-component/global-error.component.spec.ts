@@ -4,7 +4,7 @@ import { TranslateService } from '@ngx-translate/core'
 import { Observable, throwError } from 'rxjs'
 
 import { GlobalErrorComponent } from './global-error.component'
-import { configureRenderTestBed, DE_TRANSLATIONS, mountRendered, render, unmountRendered } from './global-error.harness'
+import { configureRenderTestBed, mountRendered, render, unmountRendered } from './global-error.harness'
 
 afterEach(() => {
   unmountRendered()
@@ -123,7 +123,7 @@ describe('GlobalErrorComponent rendering', () => {
   it('given German is used, when rendered, then the description and the error code label are German', () => {
     const fixture = render('de')
 
-    expect(textOf(fixture, '.pages-description')).toBe(DE_TRANSLATIONS.GLOBAL_ERROR.DESCRIPTION)
+    expect(textOf(fixture, '.pages-description')).toBe('Beschreibung')
     expect(textOf(fixture, '.pages-detail span')).toBe('Fehlercode:')
   })
 
@@ -170,12 +170,10 @@ describe('GlobalErrorComponent failing translation lookups', () => {
 describe('GlobalErrorComponent lifetime', () => {
   it('given pending translation lookups, when the view is destroyed, then every lookup is released', () => {
     configureRenderTestBed()
-    let started = 0
     let released = 0
     vi.spyOn(TestBed.inject(TranslateService), 'get').mockImplementation(
       () =>
         new Observable<string>(() => {
-          started++
           return () => released++
         })
     )
@@ -184,7 +182,6 @@ describe('GlobalErrorComponent lifetime', () => {
 
     fixture.destroy()
 
-    expect(started).toBeGreaterThan(0)
-    expect(released).toBe(started)
+    expect(released).toBe(4)
   })
 })

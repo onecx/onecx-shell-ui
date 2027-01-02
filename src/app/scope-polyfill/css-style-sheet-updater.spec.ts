@@ -54,6 +54,28 @@ describe('CssStyleSheetHandler.changeToScopedSheet', () => {
     expect(sheet.texts()).toEqual(['.a:where(0),.b:where(0)::before {color: red;}', ':scope:where(0) {color: blue;}'])
   })
 
+  it('given a rule after the supports rule, when changed, then only the supports rule is replaced', () => {
+    const sheet = new FakeStyleSheet(
+      '@supports (@scope([data-style-id="app"]) to ([data-style-isolation])) {.a {color: red;}} .z {color: red;}'
+    )
+
+    CssStyleSheetHandler.changeToScopedSheet(asSheet(sheet))
+
+    expect(sheet.texts()).toEqual(['.z {color: red;}', '.a:where(0) {color: red;}'])
+  })
+
+  it('given a nested rule without text, when changed, then it is left out of its parent', () => {
+    const sheet = new FakeStyleSheet(
+      '@supports (@scope([data-style-id="app"]) to ([data-style-isolation])) {.a {color: red; @media (min-width: 1px) {.b {color: blue;}}}}'
+    )
+    const parent = (sheet.cssRules[0] as unknown as { cssRules: { cssRules: object[] }[] }).cssRules[0]
+    Object.defineProperty(parent.cssRules[0], 'cssText', { value: '' })
+
+    CssStyleSheetHandler.changeToScopedSheet(asSheet(sheet))
+
+    expect(sheet.texts()).toEqual(['.a:where(0) {color: red;}'])
+  })
+
   it('given a rule outside the supports rule, when changed, then the scoped rules are appended after it', () => {
     const sheet = new FakeStyleSheet(
       '.z {color: red;} @supports (@scope([data-style-id="app"]) to ([data-style-isolation])) {.a {color: red;}}'

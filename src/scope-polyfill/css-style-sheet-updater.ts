@@ -50,10 +50,7 @@ export class CssStyleSheetHandler {
   ) {
     sheet.deleteRule(Array.from(sheet.cssRules).findIndex((rule) => rule === supportsRule))
     for (const supportsChildRule of Array.from(supportsRule.cssRules)) {
-      sheet.insertRule(
-        this.createSheetDefaultRuleText(supportsChildRule, sheet),
-        sheet.cssRules.length <= 0 ? 0 : sheet.cssRules.length
-      )
+      sheet.insertRule(this.createSheetDefaultRuleText(supportsChildRule, sheet), sheet.cssRules.length)
     }
 
     // Save the original selector data for making updates
@@ -112,17 +109,11 @@ export class CssStyleSheetHandler {
   }
 
   private static constructStyleRuleText(rule: CSSStyleRule, childrenCss: string, sheet: OcxCSSStyleSheet) {
-    if (childrenCss) {
-      const ruleStyleText = this.applyAnimationChangesToCssText(rule.style.cssText, sheet)
-      return `${this.constructDefaultSelector(rule)} {${ruleStyleText}${childrenCss}}`
-    }
-
-    const updatedRuleText = rule.cssText.replace(rule.selectorText, this.constructDefaultSelector(rule))
-    return this.applyAnimationChangesToCssText(updatedRuleText, sheet)
+    const ruleStyleText = this.applyAnimationChangesToCssText(rule.style.cssText, sheet)
+    return `${this.constructDefaultSelector(rule)} {${ruleStyleText}${childrenCss}}`
   }
 
   private static constructDefaultSelector(rule: CSSStyleRule) {
-    if (rule.selectorText === ':scope') return `${rule.selectorText}:where(0)`
     return appendToUniqueSelectors(rule.selectorText, ':where(0)')
   }
 

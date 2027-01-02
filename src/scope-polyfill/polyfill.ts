@@ -63,16 +63,9 @@ function updateStyleSheetsForPerformanceMode(mutationList: MutationRecord[]) {
 }
 
 function getStyleElementsToCheck(mutationList: MutationRecord[]) {
-  const styleElements: HTMLStyleElement[] = []
-  for (const mutation of mutationList) {
-    const nodesToCheck = [...Array.from(mutation.addedNodes), mutation.target]
-    for (const node of nodesToCheck) {
-      if (node.nodeType === Node.ELEMENT_NODE && (node as HTMLElement).tagName === 'STYLE') {
-        styleElements.push(node as HTMLStyleElement)
-      }
-    }
-  }
-  return styleElements
+  return mutationList
+    .flatMap((mutation) => [...Array.from(mutation.addedNodes), mutation.target])
+    .filter((node): node is HTMLStyleElement => (node as HTMLElement).tagName === 'STYLE')
 }
 
 /**
@@ -234,7 +227,7 @@ function getChangedStyleIdSelectorsForWrappers(record: MutationRecord) {
 }
 
 function isNotChildOfBodyAndHasNoStyleId(node: Node) {
-  return node.parentElement !== document.body && !(node as any)?.dataset[dataStyleIdKey]
+  return node.parentElement !== document.body && !(node as HTMLElement).dataset[dataStyleIdKey]
 }
 
 /**

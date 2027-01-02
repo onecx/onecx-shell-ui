@@ -114,6 +114,47 @@ describe('scope polyfill performance mode', () => {
     expect(style.textContent).toBe(scopedCss('.a {color: red;}'))
   })
 
+  it('given performance mode, when a link with a scoped sheet is added to the head, then its sheet is left untouched', async () => {
+    applyPerformancePolyfill()
+    const sheet = createSheet(scopedCss(rules))
+    const link = document.createElement('link')
+    Object.defineProperty(link, 'sheet', { get: () => sheet })
+
+    document.head.appendChild(link)
+    await flushObservers()
+
+    expect(sheet.texts()[0]).toContain('@supports')
+  })
+
+  it('given performance mode, when a scoped style is added below an element of the head, then it is rewritten', async () => {
+    applyPerformancePolyfill()
+    const container = document.createElement('div')
+    document.head.appendChild(container)
+    await flushObservers()
+    const { style, sheet } = createStyle(scopedCss('.a {color: red;}'))
+
+    container.appendChild(style)
+    await flushObservers()
+
+    expect(sheet.texts()).toEqual([`${wrapper} { .a {color: red;}}`])
+  })
+
+  it('given performance mode, when an attribute of a style in the head changes, then its scoped rules are rewritten', async () => {
+    const plain = createSheet('.a {color: red;}')
+    const scoped = createSheet(scopedCss('.a {color: red;}'))
+    let current = plain
+    const style = document.createElement('style')
+    Object.defineProperty(style, 'sheet', { get: () => current })
+    document.head.appendChild(style)
+    applyPerformancePolyfill()
+    current = scoped
+
+    style.setAttribute('data-changed', '')
+    await flushObservers()
+
+    expect(scoped.texts()).toEqual([`${wrapper} { .a {color: red;}}`])
+  })
+
   it('given performance mode, when a scoped style is added to the head, then it is rewritten', async () => {
     applyPerformancePolyfill()
 

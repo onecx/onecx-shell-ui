@@ -1,13 +1,13 @@
 import { updateStyleSheets } from 'src/scope-polyfill/polyfill'
 import { installFakeCssRuleClasses } from './cssom.fake'
 import {
+  asStyleSheetList,
   createSheet,
   firstPath,
   flushObservers,
   styled,
   trackObservers,
-  unselected,
-  useSheets
+  unselected
 } from './polyfill.fixtures'
 import { recordMutations } from './mutation-records.fixtures'
 
@@ -15,6 +15,10 @@ function appSheet(styleId: string, rules = '.a {color: red;}') {
   return createSheet(
     `@supports (@scope([data-style-id="${styleId}"]:is([data-no-portal-layout-styles], [data-mfe-element])) to ([data-style-isolation])) {${rules}}`
   )
+}
+
+function useSheets(...sheets: ReturnType<typeof createSheet>[]) {
+  vi.spyOn(document, 'styleSheets', 'get').mockReturnValue(asStyleSheetList(...sheets))
 }
 
 function appHtml(styleId: string, content: string) {

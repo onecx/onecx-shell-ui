@@ -1,6 +1,7 @@
 import { createNodeList, updateStyleSheets } from 'src/scope-polyfill/polyfill'
 import { FakeStyleSheet, installFakeCssRuleClasses } from './cssom.fake'
 import {
+  asStyleSheetList,
   createSheet,
   firstPath,
   flushObservers,
@@ -8,9 +9,12 @@ import {
   scopedCss,
   styled,
   trackObservers,
-  unselected,
-  useSheets
+  unselected
 } from './polyfill.fixtures'
+
+function useSheets(...sheets: FakeStyleSheet[]) {
+  vi.spyOn(document, 'styleSheets', 'get').mockReturnValue(asStyleSheetList(...sheets))
+}
 
 function mutation(type: MutationRecordType, target: Node, removed: Node[] = []) {
   return {

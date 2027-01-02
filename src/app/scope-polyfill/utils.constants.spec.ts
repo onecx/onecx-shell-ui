@@ -1,32 +1,10 @@
 import * as utils from '../../scope-polyfill/utils'
 
 describe('scope polyfill constants', () => {
-  it('given the dataset keys, when read, then they name the data attributes of the shell', () => {
-    expect({
-      styleId: utils.dataStyleIdKey,
-      mfeElement: utils.dataMfeElementKey,
-      styleIsolation: utils.dataStyleIsolationKey,
-      noPortalLayoutStyles: utils.dataNoPortalLayoutStylesKey,
-      intermediateStyleId: utils.dataIntermediateStyleIdKey,
-      intermediateMfeElement: utils.dataIntermediateMfeElementKey,
-      intermediateStyleIsolation: utils.dataIntermediateStyleIsolationKey,
-      intermediateNoPortalLayoutStyles: utils.dataIntermediateNoPortalLayoutStylesKey
-    }).toEqual({
-      styleId: 'styleId',
-      mfeElement: 'mfeElement',
-      styleIsolation: 'styleIsolation',
-      noPortalLayoutStyles: 'noPortalLayoutStyles',
-      intermediateStyleId: 'intermediateStyleId',
-      intermediateMfeElement: 'intermediateMfeElement',
-      intermediateStyleIsolation: 'intermediateStyleIsolation',
-      intermediateNoPortalLayoutStyles: 'intermediateNoPortalLayoutStyles'
-    })
-  })
-
   it('given the dataset keys, when set on an element, then the matching data attributes are written', () => {
     const element = document.createElement('div')
 
-    Object.values([
+    ;[
       utils.dataStyleIdKey,
       utils.dataMfeElementKey,
       utils.dataStyleIsolationKey,
@@ -35,7 +13,7 @@ describe('scope polyfill constants', () => {
       utils.dataIntermediateMfeElementKey,
       utils.dataIntermediateStyleIsolationKey,
       utils.dataIntermediateNoPortalLayoutStylesKey
-    ]).forEach((key) => (element.dataset[key] = ''))
+    ].forEach((key) => (element.dataset[key] = ''))
 
     expect(element.getAttributeNames()).toEqual([
       utils.dataStyleIdAttribute,

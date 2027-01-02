@@ -123,7 +123,7 @@ describe('scope polyfill performance mode', () => {
     document.head.appendChild(link)
     await flushObservers()
 
-    expect(sheet.texts()[0]).toContain('@supports')
+    expect(sheet.texts()).toEqual([scopedCss(rules)])
   })
 
   it('given performance mode, when a scoped style is added below an element of the head, then it is rewritten', async () => {

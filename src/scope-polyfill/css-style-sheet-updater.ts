@@ -101,7 +101,7 @@ export class CssStyleSheetHandler {
 
   private static createSheetDefaultStyleRuleText(rule: CSSStyleRule & CSSGroupingRule, sheet: OcxCSSStyleSheet) {
     let childrenCss = ''
-    for (const styleChildRule of Array.from(rule.cssRules).filter((rule) => rule.cssText)) {
+    for (const styleChildRule of Array.from(rule.cssRules)) {
       const ruleText = this.createSheetDefaultRuleText(styleChildRule, sheet)
       childrenCss = `${childrenCss}${ruleText}`
     }

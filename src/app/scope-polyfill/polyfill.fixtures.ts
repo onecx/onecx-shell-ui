@@ -56,3 +56,10 @@ export function trackObservers() {
     MutationObserver.prototype.observe = observe
   }
 }
+
+export const unselected = '.a:where(0) {color: red;}'
+export const styled = `.a:where(${firstPath}) {color: red;}`
+
+export function useSheets(...sheets: FakeStyleSheet[]) {
+  vi.spyOn(document, 'styleSheets', 'get').mockReturnValue(asStyleSheetList(...sheets))
+}

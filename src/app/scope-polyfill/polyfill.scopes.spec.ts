@@ -1,6 +1,14 @@
 import { updateStyleSheets } from 'src/scope-polyfill/polyfill'
-import { FakeStyleSheet, installFakeCssRuleClasses } from './cssom.fake'
-import { asStyleSheetList, createSheet, firstPath, flushObservers, trackObservers } from './polyfill.fixtures'
+import { installFakeCssRuleClasses } from './cssom.fake'
+import {
+  createSheet,
+  firstPath,
+  flushObservers,
+  styled,
+  trackObservers,
+  unselected,
+  useSheets
+} from './polyfill.fixtures'
 import { recordMutations } from './mutation-records.fixtures'
 
 function appSheet(styleId: string, rules = '.a {color: red;}') {
@@ -9,16 +17,10 @@ function appSheet(styleId: string, rules = '.a {color: red;}') {
   )
 }
 
-function useSheets(...sheets: FakeStyleSheet[]) {
-  vi.spyOn(document, 'styleSheets', 'get').mockReturnValue(asStyleSheetList(...sheets))
-}
-
 function appHtml(styleId: string, content: string) {
   return `<div data-style-id="${styleId}" data-mfe-element>${content}</div>`
 }
 
-const unselected = '.a:where(0) {color: red;}'
-const styled = `.a:where(${firstPath}) {color: red;}`
 const secondAppPath = ':root  > :nth-child(2)  > :nth-child(2)  > :nth-child(1) '
 
 describe('scope polyfill updateStyleSheets scope selection', () => {
@@ -48,7 +50,7 @@ describe('scope polyfill updateStyleSheets scope selection', () => {
 
   it('given a change deep inside an application, when updated, then the sheet of the application is updated', () => {
     document.body.innerHTML = appHtml('app', '<section><p class="a"></p></section>')
-    const sheet = appSheet('app', '.a {color: red;}')
+    const sheet = appSheet('app')
     useSheets(sheet)
     const deep = document.querySelector('p') as Element
 

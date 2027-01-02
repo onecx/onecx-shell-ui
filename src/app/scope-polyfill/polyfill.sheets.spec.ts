@@ -7,11 +7,14 @@ import {
   flushObservers,
   renderApp,
   scopedCss,
-  trackObservers
+  styled,
+  trackObservers,
+  unselected
 } from './polyfill.fixtures'
 
-const unselected = '.a:where(0) {color: red;}'
-const styled = `.a:where(${firstPath}) {color: red;}`
+function useSheets(...sheets: FakeStyleSheet[]) {
+  vi.spyOn(document, 'styleSheets', 'get').mockReturnValue(asStyleSheetList(...sheets))
+}
 
 function mutation(type: MutationRecordType, target: Node, removed: Node[] = []) {
   return {
@@ -20,10 +23,6 @@ function mutation(type: MutationRecordType, target: Node, removed: Node[] = []) 
     addedNodes: createNodeList([]),
     removedNodes: createNodeList(removed)
   } as unknown as MutationRecord
-}
-
-function useSheets(...sheets: FakeStyleSheet[]) {
-  vi.spyOn(document, 'styleSheets', 'get').mockReturnValue(asStyleSheetList(...sheets))
 }
 
 async function changeStyleNode(sheet: FakeStyleSheet) {

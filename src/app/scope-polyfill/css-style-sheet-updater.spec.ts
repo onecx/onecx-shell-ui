@@ -2,6 +2,8 @@ import { CssStyleSheetHandler } from 'src/scope-polyfill/css-style-sheet-updater
 import { FakeStyleSheet, installFakeCssRuleClasses } from './cssom.fake'
 import { asSheet, createScopedSheet } from './scoped-sheet.fixtures'
 
+const SCOPED_SUPPORTS = '@supports (@scope([data-style-id="app"]) to ([data-style-isolation])) {.a {color: red;}}'
+
 describe('CssStyleSheetHandler.changeToScopedSheet', () => {
   beforeAll(() => installFakeCssRuleClasses())
 
@@ -26,14 +28,20 @@ describe('CssStyleSheetHandler.changeToScopedSheet', () => {
     expect(sheet.texts()).toEqual(['@supports (display: grid) {.a {color: red;}}'])
   })
 
-  it('given an unscoped supports rule before a scoped one, when changed, then the scoped rules are applied', () => {
-    const sheet = new FakeStyleSheet(
-      '@supports (display: grid) {.z {color: red;}} @supports (@scope([data-style-id="app"]) to ([data-style-isolation])) {.a {color: red;}}'
-    )
+  it.each([
+    [
+      'an unscoped supports rule before a scoped one',
+      '@supports (display: grid) {.z {color: red;}} %s',
+      ['@supports (display: grid) {.z {color: red;}}', '.a:where(0) {color: red;}']
+    ],
+    ['a rule before the supports rule', '.z {color: red;} %s', ['.z {color: red;}', '.a:where(0) {color: red;}']],
+    ['a rule after the supports rule', '%s .z {color: red;}', ['.z {color: red;}', '.a:where(0) {color: red;}']]
+  ])('given %s, when changed, then only the scoped supports rule is replaced', (_name, css, expected) => {
+    const sheet = new FakeStyleSheet(css.replace('%s', SCOPED_SUPPORTS))
 
     CssStyleSheetHandler.changeToScopedSheet(asSheet(sheet))
 
-    expect(sheet.texts()).toEqual(['@supports (display: grid) {.z {color: red;}}', '.a:where(0) {color: red;}'])
+    expect(sheet.texts()).toEqual(expected)
   })
 
   it('given a scoped sheet, when changed, then the scope is recorded on the owner node', () => {
@@ -52,16 +60,6 @@ describe('CssStyleSheetHandler.changeToScopedSheet', () => {
     const sheet = createScopedSheet('.a, .b::before {color: red;} :scope {color: blue;}')
 
     expect(sheet.texts()).toEqual(['.a:where(0),.b:where(0)::before {color: red;}', ':scope:where(0) {color: blue;}'])
-  })
-
-  it('given a rule outside the supports rule, when changed, then the scoped rules are appended after it', () => {
-    const sheet = new FakeStyleSheet(
-      '.z {color: red;} @supports (@scope([data-style-id="app"]) to ([data-style-isolation])) {.a {color: red;}}'
-    )
-
-    CssStyleSheetHandler.changeToScopedSheet(asSheet(sheet))
-
-    expect(sheet.texts()).toEqual(['.z {color: red;}', '.a:where(0) {color: red;}'])
   })
 
   it('given rules in media and layer blocks, when changed, then the inner selectors are scoped', () => {

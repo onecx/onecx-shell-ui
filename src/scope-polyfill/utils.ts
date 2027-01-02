@@ -63,7 +63,7 @@ export function isScopedStyleSheet(sheet: CSSStyleSheet): sheet is OcxCSSStyleSh
  * Finds a match for scope rule in a text.
  */
 export function matchScope(content: string): RegExpMatchArray | null {
-  const scopeRegex = /@scope\s*\((.*)(?=\)\s*)\)\s*to\s*\((.*)(?=\)\s*)\)/
+  const scopeRegex = /@scope\s*\((.*)\)\s*to\s*\((.*)\)/
   return scopeRegex.exec(content)
 }
 
@@ -142,7 +142,7 @@ export function computeRootSelectorsForElements(elements: Array<Element>) {
  * Remove white spaces, new lines, etc. from a string
  */
 export function normalize(str: string): string {
-  const newLineRegexGlobal = /\s+/g
+  const newLineRegexGlobal = /\s/g
   return str.replace(newLineRegexGlobal, '')
 }
 
@@ -203,7 +203,8 @@ function computeRootSelectorForElement(element: Element) {
   let currentElement: Element | null = element
   let selector = ''
   while (currentElement && currentElement !== document.body.parentElement) {
-    const index = Array.prototype.indexOf.call(currentElement.parentElement?.children ?? [], currentElement)
+    const parent: Element | null = currentElement.parentElement
+    const index = parent ? Array.prototype.indexOf.call(parent.children, currentElement) : -1
     selector = ` > :nth-child(${index + 1}) ${selector}`
     currentElement = currentElement.parentElement
   }
